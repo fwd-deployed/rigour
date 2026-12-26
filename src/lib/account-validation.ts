@@ -102,6 +102,9 @@ export function parseAccountFields(input: unknown): Partial<AccountFields> {
         fields.domain = domain;
         break;
       }
+      case "industry":
+        fields.industry = optionalText(value, "Industry", 120);
+        break;
       case "tier":
         if (!member(value, tierValues)) throw new Error("Choose a valid tier.");
         fields.tier = value;

@@ -123,6 +123,7 @@ export function ContactsPanel({
             {contacts.map((row) => (
               <li
                 key={row.id}
+                id={`contact-${row.id}`}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:flex-nowrap"
               >
                 <div className="min-w-0 flex-1">

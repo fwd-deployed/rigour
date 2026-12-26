@@ -173,6 +173,15 @@ export function AccountActions({
                   />
                 </label>
                 <label className="text-sm font-medium">
+                  Industry
+                  <input
+                    className={fieldClass}
+                    name="industry"
+                    defaultValue={account?.industry ?? ""}
+                    maxLength={120}
+                  />
+                </label>
+                <label className="text-sm font-medium">
                   Tier
                   <select
                     className={fieldClass}

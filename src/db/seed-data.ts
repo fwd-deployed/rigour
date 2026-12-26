@@ -48,6 +48,7 @@ export function demoData(now: Date) {
       {
         id: northstar,
         name: "Northstar Health",
+        industry: "Healthcare",
         domain: "northstar.example",
         tier: "Enterprise",
         arr: 240000,
@@ -61,6 +62,7 @@ export function demoData(now: Date) {
       {
         id: meridian,
         name: "Meridian Logistics",
+        industry: "Logistics",
         domain: "meridian.example",
         tier: "Mid-Market",
         arr: 120000,
@@ -74,6 +76,7 @@ export function demoData(now: Date) {
       {
         id: kestrel,
         name: "Kestrel Energy",
+        industry: "Energy",
         domain: "kestrel.example",
         tier: "Startup",
         health: "Red",

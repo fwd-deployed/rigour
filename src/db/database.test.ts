@@ -23,6 +23,7 @@ import {
   InvalidDeploymentAccount,
   updateDeployment,
 } from "@/lib/deployment-store";
+import { searchWorkspace } from "@/lib/search-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
@@ -95,6 +96,90 @@ it.skipIf(!connectionString)(
       expect(first.map((rows) => rows.length)).toEqual([2, 3, 6, 5, 6, 6]);
       await seedDatabase(db);
       expect(await snapshot()).toEqual(first);
+
+      const searchDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+      try {
+        const recent = await searchWorkspace("");
+        expect(recent.accounts).toHaveLength(3);
+        expect(recent.deployments).toHaveLength(5);
+        expect(recent.deployments.map(({ label }) => label)).not.toContain(
+          "Site telemetry pilot",
+        );
+        expect(recent.contacts).toEqual([]);
+        expect(recent.asks).toEqual([]);
+        expect((await searchWorkspace("hEALTHCARE")).accounts[0]).toMatchObject(
+          {
+            label: "Northstar Health",
+            subtitle: "Healthcare",
+          },
+        );
+        expect((await searchWorkspace("95%")).deployments[0]?.label).toBe(
+          "Clinical intake triage",
+        );
+        const contact = first[3].find(({ email }) => email)!;
+        const match = (await searchWorkspace(contact.email!)).contacts[0];
+        expect(match).toMatchObject({
+          label: contact.name,
+          href: `/accounts/${contact.accountId}#contact-${contact.id}`,
+        });
+        const seededAsk = first[4].find(({ title }) =>
+          title.includes("firewall"),
+        )!;
+        expect((await searchWorkspace("FIREWALL")).asks[0]).toMatchObject({
+          label: seededAsk.title,
+          href: `/deployments/${seededAsk.deploymentId}?tab=asks#ask-${seededAsk.id}`,
+        });
+        const [archived] = await db
+          .insert(schema.accounts)
+          .values({
+            name: String.raw`Triage%_C:\ops`,
+            tier: "Startup",
+            fdeOwnerId: first[0][0].id,
+          })
+          .returning();
+        const [deployment] = await db
+          .insert(schema.deployments)
+          .values({
+            accountId: archived.id,
+            title: archived.name,
+            stage: "Building",
+            fdeOwnerId: archived.fdeOwnerId,
+          })
+          .returning();
+        await db.insert(schema.contacts).values({
+          accountId: archived.id,
+          name: archived.name,
+          persona: "Operator",
+        });
+        await db.insert(schema.asks).values({
+          accountId: archived.id,
+          deploymentId: deployment.id,
+          title: archived.name,
+          kind: "Blocker",
+          waitingOn: "FDE",
+          status: "Open",
+          priority: "P1",
+        });
+        const matchLiteral = await searchWorkspace(String.raw`%_C:\ops`);
+        expect(Object.values(matchLiteral).map((rows) => rows.length)).toEqual([
+          1, 1, 1, 1,
+        ]);
+        await db
+          .update(schema.accounts)
+          .set({ archivedAt: new Date() })
+          .where(eq(schema.accounts.id, archived.id));
+        expect(await searchWorkspace(archived.name)).toEqual({
+          accounts: [],
+          deployments: [],
+          contacts: [],
+          asks: [],
+        });
+        await db
+          .delete(schema.accounts)
+          .where(eq(schema.accounts.id, archived.id));
+      } finally {
+        searchDb.mockRestore();
+      }
 
       const firewall = await db.query.asks.findFirst({
         where: eq(schema.asks.title, "Approve staging firewall rule"),

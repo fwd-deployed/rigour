@@ -1,0 +1,136 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import { getDb } from "@/db";
+import { accounts, asks, contacts, deployments } from "@/db/schema";
+import type { SearchResults } from "./search";
+
+const limit = 5;
+
+export function searchPattern(query: string) {
+  return `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+export async function searchWorkspace(query: string): Promise<SearchResults> {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable");
+
+  const pattern = searchPattern(query);
+  const active = isNull(accounts.archivedAt);
+  const [accountRows, deploymentRows, contactRows, askRows] = await Promise.all(
+    [
+      db
+        .select({
+          id: accounts.id,
+          label: accounts.name,
+          subtitle: accounts.industry,
+        })
+        .from(accounts)
+        .where(
+          and(
+            active,
+            query
+              ? or(
+                  ilike(accounts.name, pattern),
+                  ilike(accounts.industry, pattern),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(desc(accounts.updatedAt), asc(accounts.id))
+        .limit(limit),
+      db
+        .select({
+          id: deployments.id,
+          label: deployments.title,
+          subtitle: accounts.name,
+        })
+        .from(deployments)
+        .innerJoin(accounts, eq(deployments.accountId, accounts.id))
+        .where(
+          and(
+            active,
+            query
+              ? or(
+                  ilike(deployments.title, pattern),
+                  ilike(deployments.successCriteria, pattern),
+                  ilike(sql`${deployments.targetGoLiveDate}::text`, pattern),
+                )
+              : notInArray(deployments.stage, ["Paused", "Handover"]),
+          ),
+        )
+        .orderBy(desc(deployments.updatedAt), asc(deployments.id))
+        .limit(limit),
+      query
+        ? db
+            .select({
+              id: contacts.id,
+              label: contacts.name,
+              subtitle: accounts.name,
+              role: contacts.roleTitle,
+              accountId: accounts.id,
+            })
+            .from(contacts)
+            .innerJoin(accounts, eq(contacts.accountId, accounts.id))
+            .where(
+              and(
+                active,
+                or(
+                  ilike(contacts.name, pattern),
+                  ilike(contacts.roleTitle, pattern),
+                  ilike(contacts.email, pattern),
+                ),
+              ),
+            )
+            .orderBy(desc(contacts.updatedAt), asc(contacts.id))
+            .limit(limit)
+        : [],
+      query
+        ? db
+            .select({
+              id: asks.id,
+              label: asks.title,
+              subtitle: accounts.name,
+              accountId: accounts.id,
+              deploymentId: asks.deploymentId,
+            })
+            .from(asks)
+            .innerJoin(accounts, eq(asks.accountId, accounts.id))
+            .where(and(active, ilike(asks.title, pattern)))
+            .orderBy(desc(asks.updatedAt), asc(asks.id))
+            .limit(limit)
+        : [],
+    ],
+  );
+
+  return {
+    accounts: accountRows.map((row) => ({
+      ...row,
+      href: `/accounts/${row.id}`,
+    })),
+    deployments: deploymentRows.map((row) => ({
+      ...row,
+      href: `/deployments/${row.id}`,
+    })),
+    contacts: contactRows.map(({ id, label, subtitle, role, accountId }) => ({
+      id,
+      label,
+      subtitle: role ? `${subtitle} · ${role}` : subtitle,
+      href: `/accounts/${accountId}#contact-${id}`,
+    })),
+    asks: askRows.map(({ id, label, subtitle, accountId, deploymentId }) => ({
+      id,
+      label,
+      subtitle,
+      href: `${deploymentId ? `/deployments/${deploymentId}` : `/accounts/${accountId}`}?tab=asks#ask-${id}`,
+    })),
+  };
+}

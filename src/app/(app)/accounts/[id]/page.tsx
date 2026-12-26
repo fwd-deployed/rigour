@@ -80,9 +80,9 @@ export default async function AccountDetail({
           <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight break-words sm:text-5xl">
             {account.name}
           </h1>
-          {account.domain && (
+          {(account.industry || account.domain) && (
             <p className="mt-2 text-sm text-muted-foreground">
-              {account.domain}
+              {[account.industry, account.domain].filter(Boolean).join(" · ")}
             </p>
           )}
         </div>

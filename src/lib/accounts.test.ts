@@ -15,6 +15,7 @@ const account: AccountFields = {
   health: "Green",
   arr: 0,
   fdeOwnerId: "7269676f-7572-4000-8000-000000000001",
+  industry: null,
   partnerOwner: "Morgan Ellis",
   slackChannelUrl: null,
   docsUrl: "https://example.com/",

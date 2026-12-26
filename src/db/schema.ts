@@ -77,6 +77,7 @@ export const accounts = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     name: text().notNull(),
     domain: text().unique(),
+    industry: text(),
     tier: accountTier().notNull(),
     arr: integer(),
     health: accountHealth().default("Green").notNull(),
