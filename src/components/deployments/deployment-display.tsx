@@ -19,12 +19,12 @@ export function GoLiveDate({
   if (!date) return <>{empty}</>;
   const { text, overdue } = goLiveHorizon(date, now);
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <time dateTime={date}>{formatGoLive(date)}</time>
       {overdue ? (
         <Badge variant="danger">{text}</Badge>
       ) : showHorizon ? (
-        <span className="text-muted-foreground">· {text}</span>
+        <span className="text-muted-foreground">{text}</span>
       ) : null}
     </span>
   );

@@ -74,7 +74,7 @@ export default async function Feedback({
   const metrics = [
     { label: "Open feedback", value: stats.open, icon: MessageSquare },
     { label: "Affected accounts", value: stats.accounts, icon: Layers3 },
-    { label: "Urgent · P0/P1", value: stats.urgent, icon: Flag },
+    { label: "Urgent (P0/P1)", value: stats.urgent, icon: Flag },
     { label: "Unlinked to tracker", value: stats.unlinked, icon: Link2Off },
   ];
   const selectFilters = [
@@ -224,14 +224,14 @@ export default async function Feedback({
                           </Markdown>
                         </div>
                       )}
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <Link
                           className={recordLink}
                           href={`/accounts/${item.account.id}`}
                         >
                           {item.account.name}
                         </Link>
-                        <span>· {item.account.tier}</span>
+                        <span>{item.account.tier}</span>
                         {item.deployment && (
                           <Link
                             className={recordLink}
@@ -240,8 +240,8 @@ export default async function Feedback({
                             {item.deployment.title}
                           </Link>
                         )}
-                        <span>· FDE: {item.ownerName}</span>
-                        <span>· Waiting on {item.waitingOn}</span>
+                        <span>FDE: {item.ownerName}</span>
+                        <span>Waiting on {item.waitingOn}</span>
                       </p>
                       {!!item.tags.length && (
                         <div className="flex flex-wrap gap-1.5">

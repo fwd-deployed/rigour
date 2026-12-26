@@ -75,13 +75,15 @@ export default async function AccountDetail({
           <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
             {account.name}
           </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <HealthStatus health={account.health} />
-            <p className="text-muted-foreground">
-              {[account.tier, account.industry, account.domain]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+            <span className="text-muted-foreground">{account.tier}</span>
+            {account.industry && (
+              <span className="text-muted-foreground">{account.industry}</span>
+            )}
+            {account.domain && (
+              <span className="text-muted-foreground">{account.domain}</span>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

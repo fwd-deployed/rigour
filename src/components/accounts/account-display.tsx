@@ -32,7 +32,7 @@ export function AccountActivity({
 }) {
   const activity = describeActivity(value);
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {activity.date && value ? (
         <time title={activity.date} dateTime={value.toISOString()}>
           {activity.label}
@@ -44,7 +44,7 @@ export function AccountActivity({
         (emphasizeQuiet ? (
           <Badge variant="warning">Quiet</Badge>
         ) : (
-          <span className="text-muted-foreground">· Quiet</span>
+          <span className="text-muted-foreground">Quiet</span>
         ))}
     </div>
   );

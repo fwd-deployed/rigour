@@ -120,7 +120,7 @@ export function AuthScreen({
         </aside>
       </div>
       <footer className="pt-4 text-xs text-muted-foreground">
-        Rigour · Open-source CRM for field engineering
+        Rigour is an open-source CRM for field engineering
       </footer>
     </main>
   );

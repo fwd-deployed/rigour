@@ -286,7 +286,7 @@ export function TriageDashboard({
                 </div>
                 <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
                   {item.priority === "P2" ? (
-                    <span>P2 ·</span>
+                    <span>P2</span>
                   ) : (
                     <Badge variant={priorities[item.priority]}>
                       {item.priority}
@@ -315,13 +315,17 @@ export function TriageDashboard({
                 <p className="text-sm font-semibold break-words">
                   <AccountLink account={item} />
                 </p>
-                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
+                <div
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}
+                >
                   <HealthStatus health={item.health} />
-                  <span>· {item.tier}</span>
+                  <span>{item.tier}</span>
                 </div>
-                <p className={muted}>
-                  {describeActivity(item.lastActivityAt, +data.now).label} ·
-                  FDE: {item.owner}
+                <p className={`flex flex-wrap gap-x-3 gap-y-1 ${muted}`}>
+                  <span>
+                    {describeActivity(item.lastActivityAt, +data.now).label}
+                  </span>
+                  <span>FDE: {item.owner}</span>
                 </p>
               </div>
               <Link
@@ -344,11 +348,14 @@ export function TriageDashboard({
                 <p className="text-sm">
                   <DeploymentLink id={item.id} title={item.title} />
                 </p>
-                <p className={muted}>
-                  <AccountLink account={item.account} /> · FDE: {item.owner}
+                <p className={`flex flex-wrap gap-x-3 gap-y-1 ${muted}`}>
+                  <AccountLink account={item.account} />
+                  <span>FDE: {item.owner}</span>
                 </p>
-                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
-                  <span>{item.stage} ·</span>
+                <div
+                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}
+                >
+                  <span>{item.stage}</span>
                   <GoLiveDate
                     date={item.targetGoLiveDate}
                     now={data.now}
