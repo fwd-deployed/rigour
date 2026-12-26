@@ -14,6 +14,7 @@ export type AccountFilters = {
 export type AccountFields = {
   name: string;
   domain: string | null;
+  industry: string | null;
   tier: Tier;
   health: Health;
   arr: number | null;

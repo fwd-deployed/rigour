@@ -1,0 +1,340 @@
+"use client";
+
+import { Activity, ArrowUpRight, CirclePlus, Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { cn } from "@/lib/utils";
+import type { SearchItem, SearchResults } from "@/lib/search";
+import { QuickAdd, quickAddLabels, type QuickAddKind } from "./quick-add";
+
+type Command = { key: string; label: string; subtitle?: string | null } & (
+  { href: string } | { kind: QuickAddKind }
+);
+
+const actions: Command[] = [
+  { key: "log", kind: "activity", label: quickAddLabels.activity },
+  { key: "ask", kind: "ask", label: quickAddLabels.ask },
+  { key: "account", kind: "account", label: quickAddLabels.account },
+  { key: "home", href: "/", label: "Command Center" },
+  { key: "accounts", href: "/accounts", label: "Accounts" },
+  { key: "deployments", href: "/deployments", label: "Deployments" },
+];
+const groups = [
+  ["accounts", "Accounts"],
+  ["deployments", "Deployments"],
+  ["contacts", "Contacts"],
+  ["asks", "Asks"],
+] as const;
+type SearchState =
+  { query: string; results: SearchResults } | { query: string; error: string };
+
+export function CommandPalette() {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const wasFocused = useRef<HTMLElement | null>(null);
+  const saving = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<QuickAddKind | null>(null);
+  const [value, setValue] = useState("");
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [search, setSearch] = useState<SearchState | null>(null);
+  const query = value.trim();
+  const current = search?.query === query ? search : null;
+  const results = current && "results" in current ? current.results : null;
+  const matched = groups.map(([key, label]) => ({
+    label,
+    items: (results?.[key] ?? []).map((item: SearchItem) => ({
+      ...item,
+      key: `${key}:${item.id}`,
+    })),
+  }));
+  const items = [...actions, ...matched.flatMap(({ items }) => items)];
+  const selected =
+    items.find(({ key }) => key === activeKey) ??
+    (query ? matched.find(({ items }) => items.length)?.items[0] : actions[0]);
+
+  function show() {
+    const modal = dialog.current;
+    if (!modal || document.querySelector("dialog[open]")) return;
+    wasFocused.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setSearch(null);
+    setValue("");
+    setActiveKey(null);
+    setForm(null);
+    modal.showModal();
+    setOpen(true);
+    input.current?.focus();
+  }
+
+  useEffect(() => {
+    function shortcut(event: globalThis.KeyboardEvent) {
+      if (
+        event.key.toLowerCase() !== "k" ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.repeat
+      )
+        return;
+      event.preventDefault();
+      if (dialog.current?.open) {
+        if (!saving.current) dialog.current.close();
+      } else show();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!open || form) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const response = await fetch(
+            `/api/search?${new URLSearchParams({ q: query })}`,
+            { signal: controller.signal },
+          );
+          if (!response.ok) throw new Error("Search is unavailable.");
+          const results = (await response.json()) as SearchResults;
+          if (!controller.signal.aborted) setSearch({ query, results });
+        } catch {
+          if (!controller.signal.aborted)
+            setSearch({
+              query,
+              error: "Search is unavailable. Try again shortly.",
+            });
+        }
+      },
+      query ? 180 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [form, open, query]);
+
+  useEffect(() => {
+    if (open && !form) input.current?.focus();
+  }, [form, open]);
+
+  function select(item: Command) {
+    if ("kind" in item) {
+      setForm(item.kind);
+    } else {
+      dialog.current?.close();
+      router.push(item.href);
+    }
+  }
+
+  function navigate(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter" && selected) {
+      event.preventDefault();
+      select(selected);
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const index = selected ? items.indexOf(selected) : -1;
+    const next =
+      index < 0
+        ? event.key === "ArrowDown"
+          ? 0
+          : items.length - 1
+        : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
+          items.length;
+    const key = items[next].key;
+    setActiveKey(key);
+    document
+      .getElementById(`command-${key}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }
+
+  function row(item: Command) {
+    const active = item.key === selected?.key;
+    const Icon =
+      "kind" in item
+        ? item.kind === "activity"
+          ? Activity
+          : CirclePlus
+        : ArrowUpRight;
+    return (
+      <li
+        key={item.key}
+        id={`command-${item.key}`}
+        role="option"
+        aria-selected={active}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => select(item)}
+        className={cn(
+          "flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-sm hover:bg-secondary",
+          active && "bg-secondary text-primary",
+        )}
+      >
+        <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate font-medium">
+          {item.label}
+        </span>
+        {item.subtitle && (
+          <span className="max-w-[45%] truncate text-xs text-muted-foreground">
+            {item.subtitle}
+          </span>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={show}
+        className="mt-5 flex min-h-10 w-full items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-sm text-muted-foreground hover:bg-secondary hover:text-primary"
+      >
+        <Search aria-hidden className="size-4 shrink-0" />
+        <span className="flex-1 text-left">Search / Quick add</span>
+        <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-xs whitespace-nowrap">
+          ⌘K
+        </kbd>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label={form ? quickAddLabels[form] : "Search and quick add"}
+        onCancel={(event) => {
+          if (saving.current) event.preventDefault();
+        }}
+        onClose={() => {
+          setOpen(false);
+          wasFocused.current?.focus();
+        }}
+        className="inset-x-0 top-[min(12dvh,6rem)] mx-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-xl border border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/45"
+      >
+        {open &&
+          (form ? (
+            <QuickAdd
+              key={form}
+              kind={form}
+              onBack={() => setForm(null)}
+              onSaving={(value) => {
+                saving.current = value;
+              }}
+              onSave={(href) => {
+                dialog.current?.close();
+                if (href) router.push(href);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <>
+              <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+                <Search aria-hidden className="size-5 shrink-0 text-primary" />
+                <input
+                  ref={input}
+                  role="combobox"
+                  aria-label="Search workspace"
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls="workspace-commands"
+                  aria-activedescendant={
+                    selected ? `command-${selected.key}` : undefined
+                  }
+                  value={value}
+                  maxLength={200}
+                  onChange={(event) => {
+                    setValue(event.target.value);
+                    setActiveKey(null);
+                  }}
+                  onKeyDown={navigate}
+                  placeholder="Search accounts, deployments, contacts, asks…"
+                  className="min-w-0 flex-1 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
+                />
+                <button
+                  type="button"
+                  onClick={() => dialog.current?.close()}
+                  aria-label="Close palette"
+                  className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
+                >
+                  <X aria-hidden className="size-4" />
+                </button>
+              </div>
+              <div className="max-h-[min(62dvh,32rem)] overflow-y-auto px-3 py-2">
+                <div
+                  id="workspace-commands"
+                  role="listbox"
+                  aria-label="Commands and search results"
+                >
+                  <ul role="group" aria-label="Quick actions">
+                    <li
+                      role="presentation"
+                      className="px-2.5 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                    >
+                      Quick actions
+                    </li>
+                    {actions.map(row)}
+                  </ul>
+                  {matched
+                    .filter(({ items }) => items.length)
+                    .map(({ label, items }) => (
+                      <ul
+                        key={label}
+                        role="group"
+                        aria-label={label}
+                        className="mt-2 border-t border-border pt-1"
+                      >
+                        <li
+                          role="presentation"
+                          className="px-2.5 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                        >
+                          {label}
+                        </li>
+                        {items.map(row)}
+                      </ul>
+                    ))}
+                </div>
+                {!current && (
+                  <p
+                    role="status"
+                    className="px-2.5 py-2 text-sm text-muted-foreground"
+                  >
+                    Searching…
+                  </p>
+                )}
+                {current && "error" in current && (
+                  <p
+                    role="alert"
+                    className="px-2.5 py-2 text-sm text-destructive"
+                  >
+                    {current.error}
+                  </p>
+                )}
+                {results && !matched.some(({ items }) => items.length) && (
+                  <p
+                    role="status"
+                    className="px-2.5 py-2 text-sm text-muted-foreground"
+                  >
+                    {query ? "No matching records." : "No recent records."}
+                  </p>
+                )}
+              </div>
+              <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+                <span>
+                  <kbd>↑ ↓</kbd> Navigate
+                </span>
+                <span>
+                  <kbd>Enter</kbd> Select
+                </span>
+                <span>
+                  <kbd>Esc</kbd> Close
+                </span>
+              </footer>
+            </>
+          ))}
+      </dialog>
+    </>
+  );
+}

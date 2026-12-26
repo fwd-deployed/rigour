@@ -13,6 +13,7 @@ import {
 import type { WorkspaceUser } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./brand";
+import { CommandPalette } from "./command-palette/command-palette";
 
 const links = [
   { href: "/", label: "Command Center", icon: CommandCenterIcon },
@@ -53,7 +54,8 @@ export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
       <Link href="/" className="w-fit rounded-lg">
         <BrandLogo />
       </Link>
-      <p className="mt-6 mb-2 px-2 text-xs font-semibold tracking-[.12em] text-muted-foreground uppercase md:mt-10">
+      <CommandPalette />
+      <p className="mt-6 mb-2 px-2 text-xs font-semibold tracking-[.12em] text-muted-foreground uppercase">
         Workspace
       </p>
       <nav

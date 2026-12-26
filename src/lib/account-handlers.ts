@@ -101,6 +101,7 @@ export function postAccount(request: NextRequest) {
       health: fields.health ?? "Green",
       fdeOwnerId: fields.fdeOwnerId ?? user.id,
       domain: fields.domain ?? null,
+      industry: fields.industry ?? null,
       arr: fields.arr ?? null,
       partnerOwner: fields.partnerOwner ?? null,
       slackChannelUrl: fields.slackChannelUrl ?? null,
