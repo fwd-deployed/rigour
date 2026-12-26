@@ -171,8 +171,13 @@ it.skipIf(!connectionString)(
           }),
         ).toEqual(initialActivity);
 
-        const createdAsk = await createAsk({ ...askFields, tags: [] });
+        const createdAsk = await createAsk({
+          ...askFields,
+          accountId: originalAccount.toUpperCase(),
+          tags: [],
+        });
         expect(createdAsk?.title).toBe(askFields.title);
+        expect(createdAsk?.accountId).toBe(originalAccount);
         const bumped = await db.query.accounts.findFirst({
           where: eq(schema.accounts.id, originalAccount),
         });
@@ -199,6 +204,32 @@ it.skipIf(!connectionString)(
           firewall!.id,
         ]);
         expect(await deleteAsk(createdAsk!.id)).toBe(true);
+
+        const otherDeployment = first[2].find(
+          (row) => row.accountId === originalAccount && row.id !== deploymentId,
+        )!;
+        const [linkedActivity] = firewall!.activities;
+        const activitiesSnapshot = async () => (await snapshot())[5];
+        const activitiesBefore = await activitiesSnapshot();
+        await expect(
+          updateAsk(firewall!.id, { deploymentId: unlinkedDeployment.id }),
+        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+        expect(await activitiesSnapshot()).toEqual(activitiesBefore);
+
+        for (const nextId of [otherDeployment.id, null, deploymentId]) {
+          expect(
+            await updateAsk(firewall!.id, { deploymentId: nextId }),
+          ).toMatchObject({
+            deploymentId: nextId,
+          });
+          expect(await activitiesSnapshot()).toEqual(
+            activitiesBefore.map((row) =>
+              row.id === linkedActivity.id
+                ? { ...row, deploymentId: nextId }
+                : row,
+            ),
+          );
+        }
       } finally {
         getDb.mockRestore();
       }

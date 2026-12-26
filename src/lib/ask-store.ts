@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, asks, deployments } from "@/db/schema";
+import { accounts, activities, asks, deployments } from "@/db/schema";
 import type { AskChanges, AskFields, AskFilters } from "./asks";
 
 function database() {
@@ -61,7 +61,7 @@ export function createAsk(fields: AskFields) {
     if (!account) return undefined;
     if (
       fields.deploymentId &&
-      (await deploymentAccount(tx, fields.deploymentId)) !== fields.accountId
+      (await deploymentAccount(tx, fields.deploymentId)) !== account.id
     )
       throw new InvalidAskDeployment();
     const [ask] = await tx.insert(asks).values(fields).returning();
@@ -89,6 +89,12 @@ export function updateAsk(id: string, fields: AskChanges) {
       .set({ ...fields, updatedAt: sql`now()` })
       .where(and(eq(asks.id, id), inArray(asks.accountId, activeAccounts(tx))))
       .returning();
+    if (updated && fields.deploymentId !== undefined) {
+      await tx
+        .update(activities)
+        .set({ deploymentId: updated.deploymentId })
+        .where(eq(activities.askId, id));
+    }
     return updated;
   });
 }

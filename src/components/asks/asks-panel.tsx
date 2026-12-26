@@ -280,7 +280,10 @@ export function AsksPanel({
                     </div>
                     {ask.description && (
                       <div className="space-y-2 text-sm break-words text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
-                        <Markdown urlTransform={accountMarkdownUrl}>
+                        <Markdown
+                          disallowedElements={["img"]}
+                          urlTransform={accountMarkdownUrl}
+                        >
                           {ask.description}
                         </Markdown>
                       </div>
