@@ -6,11 +6,21 @@
 
 # Rigour
 
-Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
+Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-**Current status: foundation preview.** You can sign in to a single workspace, manage customer accounts and their contacts, and load demo data into PostgreSQL. Deployment management, ask and activity workflows, and product feedback views are still planned.
+## What you can do
 
-Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
+- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and target go-live dates. Switch between All and Mine, and complete follow-ups or mark blockers done from the dashboard.
+- **Manage accounts and contacts** (`/accounts`): search and filter accounts, track health and ownership, add customer contacts, and archive accounts without deleting their history.
+- **Manage deployments** (`/deployments`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
+- **Track asks and activity**: use the Asks and Activity tabs on account and deployment detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
+- **Search or add records from anywhere in the signed-in workspace**: press Cmd+K (macOS) or Ctrl+K to find accounts, deployments, contacts, and asks, or to log an activity, create an ask, or add an account.
+- **Turn field feedback into a product digest** (`/feedback`): filter Product Feedback asks by account, theme, status, priority, or issue-link status, then copy or download a Markdown digest.
+- **Share account or deployment status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
+
+Slack channels, repositories, and tracker issues are links, not synced integrations.
+
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
 
 ## Quick start
 
@@ -31,7 +41,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000/signup](http://localhost:3000/signup) to create the first workspace account, then use [localhost:3000/login](http://localhost:3000/login) to sign in on subsequent visits. See [local setup](docs/local-setup.md) for session configuration and database verification.
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. Docker Compose runs PostgreSQL only; the app runs on your host. See [local setup](docs/local-setup.md) for session configuration, database verification, and a walkthrough with demo data.
 
 ## Documentation
 
@@ -41,13 +51,14 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the first w
 
 ## Repository layout
 
-| Path                                 | Purpose                                            |
-| ------------------------------------ | -------------------------------------------------- |
-| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles              |
-| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI                  |
-| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed         |
-| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata              |
-| [`public/`](public/)                 | Static brand assets, icons, and link preview image |
+| Path                                 | Purpose                                             |
+| ------------------------------------ | --------------------------------------------------- |
+| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles               |
+| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI                   |
+| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed          |
+| [`src/lib/`](src/lib/)               | Sessions, record queries and mutations, and exports |
+| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata               |
+| [`public/`](public/)                 | Static brand assets, icons, and link preview image  |
 
 ## License
 
