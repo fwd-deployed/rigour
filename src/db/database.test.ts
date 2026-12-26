@@ -18,6 +18,7 @@ import {
   listAsks,
   updateAsk,
 } from "@/lib/ask-store";
+import { getCommandCenter, triageDayMs } from "@/lib/command-center";
 import {
   InvalidDeploymentAccount,
   updateDeployment,
@@ -91,7 +92,7 @@ it.skipIf(!connectionString)(
         ]);
       await seedDatabase(db);
       const first = await snapshot();
-      expect(first.map((rows) => rows.length)).toEqual([2, 3, 5, 5, 6, 6]);
+      expect(first.map((rows) => rows.length)).toEqual([2, 3, 6, 5, 6, 6]);
       await seedDatabase(db);
       expect(await snapshot()).toEqual(first);
 
@@ -334,6 +335,147 @@ it.skipIf(!connectionString)(
           expect(account?.lastActivityAt).toEqual(expected);
           expect(await deleteActivity(historical!.id)).toBe(true);
         }
+
+        const asOf = logged!.occurredAt;
+        const kestrel = first[1].find(({ name }) => name === "Kestrel Energy")!;
+        const diag = first[2].find(
+          ({ title }) => title === "Field diagnostics rollout",
+        )!;
+        const alex = linkedActivity.authorId;
+        const maya = northstar.fdeOwnerId;
+        const cutoff = new Date(+asOf - 7 * triageDayMs);
+        await db
+          .update(schema.accounts)
+          .set({ lastActivityAt: cutoff })
+          .where(eq(schema.accounts.id, originalAccount));
+        const setKestrelStage = (stage: schema.Deployment["stage"]) =>
+          db
+            .update(schema.deployments)
+            .set({ stage, targetGoLiveDate: "2027-05-01" })
+            .where(eq(schema.deployments.id, diag.id));
+        for (const stage of ["Paused", "Handover"] as const) {
+          await setKestrelStage(stage);
+          const gated = await getCommandCenter("all", alex, asOf);
+          expect(gated.quietAccounts).toEqual([]);
+          expect(gated.goLives.some(({ id }) => id === diag.id)).toBe(false);
+        }
+        await setKestrelStage("Scoping");
+        await db
+          .update(schema.accounts)
+          .set({ lastActivityAt: null })
+          .where(eq(schema.accounts.id, northstar.id));
+        const [unlinkedFollowup, tiedFollowup] = await db
+          .insert(schema.activities)
+          .values([
+            {
+              accountId: originalAccount,
+              kind: "Follow-up",
+              summary: "Unlinked follow-up",
+              authorId: maya,
+              occurredAt: asOf,
+            },
+            {
+              accountId: originalAccount,
+              deploymentId,
+              kind: "Follow-up",
+              summary: "Recent follow-up",
+              authorId: alex,
+              occurredAt: asOf,
+              dueAt: linkedActivity.dueAt,
+            },
+          ])
+          .returning();
+        const askBase = {
+          accountId: originalAccount,
+          waitingOn: "Core Product",
+          priority: "P0",
+        } as const;
+        const [blockedTask] = await db
+          .insert(schema.asks)
+          .values([
+            {
+              ...askBase,
+              title: "Blocked task",
+              kind: "Delivery Task",
+              status: "Blocked",
+              updatedAt: asOf,
+            },
+            {
+              ...askBase,
+              title: "Closed blocker",
+              kind: "Blocker",
+              status: "Done",
+            },
+            {
+              ...askBase,
+              title: "Declined blocker",
+              kind: "Blocker",
+              status: "Won't Do",
+            },
+          ])
+          .returning();
+        await db
+          .update(schema.asks)
+          .set({ updatedAt: new Date(+asOf - triageDayMs) })
+          .where(eq(schema.asks.id, firewall!.id));
+        await db
+          .update(schema.deployments)
+          .set({ fdeOwnerId: maya })
+          .where(eq(schema.deployments.id, deploymentId));
+
+        const all = await getCommandCenter("all", alex, asOf);
+        const seededUpcoming = first[5].find(({ summary }) =>
+          summary.includes("holdout set"),
+        )!;
+        expect(all.followups.map(({ id, overdue }) => [id, overdue])).toEqual([
+          [tiedFollowup.id, true],
+          [linkedActivity.id, true],
+          [seededUpcoming.id, false],
+          [unlinkedFollowup.id, false],
+        ]);
+        expect(all.blockers.map(({ title }) => title)).toEqual([
+          "Blocked task",
+          firewall!.title,
+          "Share a representative telemetry sample",
+        ]);
+        expect(all.quietAccounts.map(({ id }) => id)).toEqual([
+          northstar.id,
+          kestrel.id,
+        ]);
+        const sortedDates = all.goLives.map(
+          ({ targetGoLiveDate }) => targetGoLiveDate,
+        );
+        expect(sortedDates).toEqual([...sortedDates].sort());
+        expect(all.goLives.map(({ title }) => title).sort()).toEqual([
+          "Clinical intake triage",
+          "Exception routing",
+          "Field diagnostics rollout",
+          "Safety escalation evals",
+          "Warehouse dispatch events",
+        ]);
+        const mine = await getCommandCenter("mine", alex, asOf);
+        expect(mine.followups.map(({ id }) => id)).toEqual([
+          unlinkedFollowup.id,
+        ]);
+        expect(mine.blockers.map(({ id }) => id)).toEqual([blockedTask.id]);
+        expect(mine.quietAccounts).toEqual([]);
+        expect(mine.goLives.map(({ title }) => title)).toEqual([
+          "Exception routing",
+        ]);
+        await db
+          .update(schema.accounts)
+          .set({ archivedAt: asOf })
+          .where(eq(schema.accounts.id, kestrel.id));
+        const active = await getCommandCenter("all", alex, asOf);
+        expect(active.quietAccounts.map(({ id }) => id)).toEqual([
+          northstar.id,
+        ]);
+        expect(
+          active.blockers.some(({ account }) => account.id === kestrel.id),
+        ).toBe(false);
+        expect(
+          active.goLives.some(({ account }) => account.id === kestrel.id),
+        ).toBe(false);
       } finally {
         getDb.mockRestore();
       }
