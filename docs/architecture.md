@@ -186,7 +186,26 @@ Archiving an account sets `accounts.archived_at` and excludes it and its related
 | [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal                                    |
 | [`public/`](../public/)                 | Static logos, icons, and Open Graph image                                 |
 
-Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, and seed fixtures without PostgreSQL. An [opt-in integration test](../src/db/database.test.ts) exercises the actual migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, and seed fixtures without PostgreSQL. A [database integration test](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+
+[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, and feedback and status exports.
+
+## Deployment
+
+For [local development](local-setup.md), PostgreSQL runs in Docker Compose and Next.js runs directly on the host. The [production Compose stack](../compose.production.yml) runs both in containers. The app's port is published only on loopback for a trusted HTTPS reverse proxy, and PostgreSQL has no published host port. Run the one-off `tools` service to apply migrations before starting the app. See [Self-host Rigour](self-hosting.md) for setup and operations.
+
+```mermaid
+flowchart LR
+    Team["Team browser"] -->|"HTTPS"| Proxy["Trusted reverse proxy"]
+    Proxy -->|"Loopback host port"| App
+    subgraph Production["Production Docker Compose"]
+        App["Next.js app"]
+        Tools["One-off migration service"]
+        Data[("PostgreSQL 16")]
+        App -->|"Application queries"| Data
+        Tools -->|"Drizzle migrations"| Data
+    end
+```
 
 ## Branding and scope
 

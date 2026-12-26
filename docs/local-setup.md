@@ -65,13 +65,13 @@ A connected status confirms **connectivity only**. It does not confirm migration
 
 If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
 
-Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image.
+Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 
 ## Try the workspace with demo data
 
 After seeding and signing in:
 
-1. Open the [Command Center](http://localhost:3000/) with **All** selected to see triage queues across the workspace. **Mine** filters by record ownership; your new sign-in user does not own the seeded records.
+1. Open the [Command Center](http://localhost:3000/) with **All** selected to see triage queues across the workspace. **My Accounts** filters by record ownership; your new sign-in user does not own the seeded records.
 2. In [Accounts](http://localhost:3000/accounts), open **Northstar Health** to see its contacts and deployments. Open **Asks** or **Activity** to review requests and log an interaction or complete a follow-up.
 3. In [Deployments](http://localhost:3000/deployments), switch between the stage board and list, then open a deployment to review its go-live target and scoped asks and activity. Select **Export Status** from an account or deployment overview to preview, copy, or download its Markdown report.
 4. Press **Cmd+K** (macOS) or **Ctrl+K** to search across records or select **Log Activity**, **New Ask**, or **New Account**.
@@ -79,7 +79,7 @@ After seeding and signing in:
 
 ## Checks and tests
 
-Run the same checks as CI:
+Run the core checks:
 
 ```sh
 npm run lint
@@ -96,6 +96,8 @@ node --env-file=.env node_modules/vitest/vitest.mjs run
 ```
 
 Use a local role with `CREATEDB` permission (the default Compose role can create databases). The integration test connects using `DATABASE_URL`, creates a disposable database to test the migrations and seed, then drops it. It does not apply migrations or fixtures to the database named in the URL.
+
+CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests).
 
 ## Stop or reset PostgreSQL
 

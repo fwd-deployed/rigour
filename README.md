@@ -10,7 +10,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 ## What you can do
 
-- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and target go-live dates. Switch between All and Mine, and complete follow-ups or mark blockers done from the dashboard.
+- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and target go-live dates. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
 - **Manage accounts and contacts** (`/accounts`): search and filter accounts, track health and ownership, add customer contacts, and archive accounts without deleting their history.
 - **Manage deployments** (`/deployments`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
 - **Track asks and activity**: use the Asks and Activity tabs on account and deployment detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
@@ -41,13 +41,15 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. Docker Compose runs PostgreSQL only; the app runs on your host. See [local setup](docs/local-setup.md) for session configuration, database verification, and a walkthrough with demo data.
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. The local Compose file runs PostgreSQL only; the app runs on your host. See [local setup](docs/local-setup.md) for a demo walkthrough or [self-hosting](docs/self-hosting.md) for the separate production Compose stack.
 
 ## Documentation
 
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
+- [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
+- [v1 release checklist](docs/v1-release-checklist.md) — verify workflows and release readiness.
 
 ## Repository layout
 
@@ -58,7 +60,21 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 | [`src/db/`](src/db/)                 | Database connection, schema, and demo seed          |
 | [`src/lib/`](src/lib/)               | Sessions, record queries and mutations, and exports |
 | [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata               |
+| [`e2e/`](e2e/)                       | Playwright workspace workflows                      |
 | [`public/`](public/)                 | Static brand assets, icons, and link preview image  |
+
+## End-to-end tests
+
+Run the Playwright workflows against a production build with a local PostgreSQL role that can create databases:
+
+```sh
+docker compose up -d --wait postgres
+npm run build
+npx playwright install chromium
+E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
+```
+
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
 
 ## License
 
