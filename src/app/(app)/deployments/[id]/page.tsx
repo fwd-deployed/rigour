@@ -2,6 +2,12 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { HealthBadge } from "@/components/accounts/account-display";
+import {
+  askTabFilters,
+  AskTabs,
+  ScopedAsks,
+  type DetailSearch,
+} from "@/components/asks/ask-tabs";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import {
   DeploymentNotes,
@@ -16,24 +22,29 @@ import { currentUser } from "@/lib/session";
 
 export default async function DeploymentDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: DetailSearch;
 }) {
   if (!(await currentUser())) redirect("/login");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const deployment = await getDeployment(id);
   if (!deployment) notFound();
-  const [accounts, owners] = await Promise.all([
+  const [accounts, owners, query] = await Promise.all([
     listDeploymentAccounts(),
     listAccountOwners(),
+    searchParams,
   ]);
+  const showingAsks = query.tab === "asks";
+  const path = `/deployments/${id}`;
   const links = [
     { label: "Repository", href: accountLinkOut(deployment.repoUrl) },
     { label: "Project tracker", href: accountLinkOut(deployment.trackerUrl) },
   ];
 
-  return (
+  const heading = (
     <>
       <Link
         href="/deployments"
@@ -65,6 +76,25 @@ export default async function DeploymentDetail({
           owners={owners}
         />
       </header>
+      <AskTabs path={path} active={showingAsks} />
+    </>
+  );
+  if (showingAsks)
+    return (
+      <>
+        {heading}
+        <ScopedAsks
+          accountId={deployment.accountId}
+          deploymentId={id}
+          path={path}
+          filters={askTabFilters(query)}
+        />
+      </>
+    );
+
+  return (
+    <>
+      {heading}
       <Card className="mt-6 p-5">
         <dl className="grid grid-cols-2 items-start gap-5 sm:grid-cols-3">
           <div>

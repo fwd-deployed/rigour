@@ -5,6 +5,13 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { expect, it, vi } from "vitest";
 import {
+  createAsk,
+  deleteAsk,
+  InvalidAskDeployment,
+  listAsks,
+  updateAsk,
+} from "@/lib/ask-store";
+import {
   InvalidDeploymentAccount,
   updateDeployment,
 } from "@/lib/deployment-store";
@@ -135,6 +142,94 @@ it.skipIf(!connectionString)(
         expect(unlinkedAsks).toEqual(movedAsks);
         expect(unlinkedActivities).toEqual(movedActivities);
         await updateDeployment(deploymentId, { accountId: originalAccount });
+
+        const initialActivity = await db.query.accounts.findFirst({
+          where: eq(schema.accounts.id, originalAccount),
+        });
+        const askFields = {
+          accountId: originalAccount,
+          deploymentId,
+          title: "Verify ask CRUD",
+          kind: "Blocker",
+          status: "Blocked",
+          waitingOn: "Customer",
+          priority: "P1",
+          description: null,
+          externalUrl: null,
+          tags: [],
+        } as const;
+        await expect(
+          createAsk({
+            ...askFields,
+            tags: [],
+            deploymentId: unlinkedDeployment.id,
+          }),
+        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+        expect(
+          await db.query.accounts.findFirst({
+            where: eq(schema.accounts.id, originalAccount),
+          }),
+        ).toEqual(initialActivity);
+
+        const createdAsk = await createAsk({
+          ...askFields,
+          accountId: originalAccount.toUpperCase(),
+          tags: [],
+        });
+        expect(createdAsk?.title).toBe(askFields.title);
+        expect(createdAsk?.accountId).toBe(originalAccount);
+        const bumped = await db.query.accounts.findFirst({
+          where: eq(schema.accounts.id, originalAccount),
+        });
+        expect(bumped!.lastActivityAt!.getTime()).toBeGreaterThan(
+          initialActivity!.lastActivityAt!.getTime(),
+        );
+        const askFilters = {
+          accountId: originalAccount,
+          deploymentId,
+          kind: "Blocker",
+          status: "Blocked",
+          waitingOn: "Customer",
+        } as const;
+        expect((await listAsks(askFilters)).map(({ id }) => id)).toEqual([
+          createdAsk!.id,
+          firewall!.id,
+        ]);
+        await expect(
+          updateAsk(createdAsk!.id, { deploymentId: unlinkedDeployment.id }),
+        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+        const resolved = await updateAsk(createdAsk!.id, { status: "Done" });
+        expect(resolved).toMatchObject({ status: "Done", deploymentId });
+        expect((await listAsks(askFilters)).map(({ id }) => id)).toEqual([
+          firewall!.id,
+        ]);
+        expect(await deleteAsk(createdAsk!.id)).toBe(true);
+
+        const otherDeployment = first[2].find(
+          (row) => row.accountId === originalAccount && row.id !== deploymentId,
+        )!;
+        const [linkedActivity] = firewall!.activities;
+        const activitiesSnapshot = async () => (await snapshot())[5];
+        const activitiesBefore = await activitiesSnapshot();
+        await expect(
+          updateAsk(firewall!.id, { deploymentId: unlinkedDeployment.id }),
+        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+        expect(await activitiesSnapshot()).toEqual(activitiesBefore);
+
+        for (const nextId of [otherDeployment.id, null, deploymentId]) {
+          expect(
+            await updateAsk(firewall!.id, { deploymentId: nextId }),
+          ).toMatchObject({
+            deploymentId: nextId,
+          });
+          expect(await activitiesSnapshot()).toEqual(
+            activitiesBefore.map((row) =>
+              row.id === linkedActivity.id
+                ? { ...row, deploymentId: nextId }
+                : row,
+            ),
+          );
+        }
       } finally {
         getDb.mockRestore();
       }
