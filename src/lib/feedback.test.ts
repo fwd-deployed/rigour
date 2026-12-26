@@ -67,6 +67,43 @@ describe("Product feedback digest", () => {
     );
   });
 
+  it("preserves inline and reference links in Markdown descriptions", () => {
+    const digest = generateFeedbackDigestMarkdown(
+      [
+        {
+          ...item,
+          description:
+            "See [**audit** docs](https://example.com/help_(audit)?a=1&b=2) or [the issue][tracker].\n\n" +
+            "[tracker]: http://example.com/issues/1",
+        },
+      ],
+      {},
+      now,
+    );
+    expect(digest).toContain(
+      "Context: See [audit docs](<https://example.com/help_(audit)?a=1&amp;b=2>) or [the issue](<http://example.com/issues/1>).",
+    );
+  });
+
+  it("leaves unsafe links, image syntax, and link examples in code as inert text", () => {
+    const digest = generateFeedbackDigestMarkdown(
+      [
+        {
+          ...item,
+          description:
+            "[bad](javascript:alert(1)) [relative](/internal) " +
+            "![pixel](https://example.com/pixel) `[example](https://example.com)`",
+        },
+      ],
+      {},
+      now,
+    );
+    expect(digest).toContain(
+      "Context: \\[bad\\](javascript:alert(1)) \\[relative\\](/internal) " +
+        "\\!\\[pixel\\](https://example.com/pixel) \\`\\[example\\](https://example.com)\\`",
+    );
+  });
+
   it("counts only actionable feedback and deduplicates affected accounts", () => {
     expect(feedbackStats([])).toEqual({
       open: 0,

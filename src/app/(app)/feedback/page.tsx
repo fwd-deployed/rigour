@@ -7,11 +7,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import Markdown from "react-markdown";
 import { DigestActions } from "@/components/feedback/digest-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
-import { accountLinkOut } from "@/lib/accounts";
+import { accountLinkOut, accountMarkdownUrl } from "@/lib/accounts";
 import { askPriorities, askStatuses } from "@/lib/asks";
 import {
   feedbackStats,
@@ -214,9 +215,14 @@ export default async function Feedback({
                         <Badge variant="outline">{item.kind}</Badge>
                       </div>
                       {item.description?.trim() && (
-                        <p className="text-sm wrap-anywhere text-muted-foreground">
-                          {item.description}
-                        </p>
+                        <div className="space-y-2 text-sm wrap-anywhere text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-5">
+                          <Markdown
+                            disallowedElements={["img"]}
+                            urlTransform={accountMarkdownUrl}
+                          >
+                            {item.description}
+                          </Markdown>
+                        </div>
                       )}
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <Link
