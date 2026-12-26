@@ -10,6 +10,8 @@ Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, P
 
 With Git, Node.js 24, npm, and Docker with Compose installed:
 
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
+
 ```sh
 git clone https://github.com/fwd-deployed/rigour.git
 cd rigour

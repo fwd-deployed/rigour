@@ -44,11 +44,13 @@ The migration creates the schema from the checked-in SQL. The optional seed load
 
 ## 4. Start and verify the app
 
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
+
 ```sh
 npm run dev
 ```
 
-1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created. Do this privately before exposing a new instance.
+1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created.
 2. Open [http://localhost:3000](http://localhost:3000). The Command Center should show **Connected** under **Database status**. Without a valid session, the workspace redirects to [http://localhost:3000/login](http://localhost:3000/login).
 3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) to make a public `GET` request. It does not require a session.
 
@@ -93,7 +95,7 @@ docker compose down -v
 docker compose up -d postgres
 ```
 
-**This deletes all data in the local Compose database volume, including your workspace account.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`, then create a new account at `/signup`.
+**This deletes all data in the local Compose database volume, including your workspace account.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`. Keep the instance private until you've created a new account at `/signup`.
 
 ## Troubleshooting
 
