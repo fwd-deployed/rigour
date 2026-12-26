@@ -10,6 +10,7 @@ flowchart LR
     subgraph Next["Next.js App Router"]
         Home["/ — protected workspace"]
         Access["Sign-in pages and /api/auth routes"]
+        Records["Account pages and account/contact APIs"]
         Session["Session and user lookup"]
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM + pg connection pool"]
@@ -17,8 +18,11 @@ flowchart LR
     Postgres[("PostgreSQL 16")]
     Browser -->|GET /| Home
     Browser --> Access
+    Browser --> Records
     Home --> Session
     Access --> Session
+    Records --> Session
+    Records --> Db
     Session --> Db
     Browser -->|"SystemStatus fetches GET /api/health"| Health
     Health -->|"getDb() when DATABASE_URL is set"| Db
@@ -26,6 +30,8 @@ flowchart LR
 ```
 
 The [workspace layout](../src/app/%28app%29/layout.tsx) resolves the signed session cookie and looks up the user before rendering `/`, `/accounts`, `/deployments`, or `/feedback`. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
+
+Signed-in users can search and filter accounts, create or edit them, and manage contacts on the account detail page at `/accounts/[id]`. The authenticated [account](../src/lib/account-handlers.ts) and [contact](../src/lib/contact-handlers.ts) route handlers handle requests under `/api/accounts` and `/api/accounts/[id]/contacts`. Accounts are archived rather than deleted; contact deletion removes the contact row.
 
 The Command Center's client component [`SystemStatus`](../src/components/system-status.tsx) fetches the public health route on mount and when you select **Refresh status**. The [route handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process.
 
@@ -62,10 +68,11 @@ erDiagram
     accounts {
         uuid id PK
         text name
-        text domain UK
+        text domain UK "nullable"
         account_tier tier
         account_health health
         uuid fde_owner_id FK
+        timestamptz archived_at "nullable"
     }
     deployments {
         uuid id PK
@@ -104,6 +111,8 @@ erDiagram
 
 All four account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, and activities. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. The required owner and author links to users use `NO ACTION`.
 
+Archiving an account sets `accounts.archived_at` and hides it from active account views and contact routes without deleting the account or triggering a cascade. The account domain is optional and remains unique when set.
+
 | PostgreSQL enum    | Values                                                        |
 | ------------------ | ------------------------------------------------------------- |
 | `account_tier`     | Enterprise, Mid-Market, Startup                               |
@@ -120,6 +129,8 @@ All four account links are required and use `ON DELETE CASCADE`: deleting an acc
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.
 
+[`0001_account_archive.sql`](../drizzle/0001_account_archive.sql) makes account domains optional and adds the archive timestamp.
+
 `npm run db:seed` invokes [`src/db/seed-cli.ts`](../src/db/seed-cli.ts). [`src/db/seed.ts`](../src/db/seed.ts) inserts [demo fixtures](../src/db/seed-data.ts) in foreign-key order in one transaction. The fixtures use stable IDs; inserts skip rows with those IDs, so rerunning the seed does not duplicate or overwrite them. A conflict on a different unique key can still fail and roll back the transaction.
 
 ## Code and tests
@@ -131,9 +142,10 @@ All four account links are required and use `ON DELETE CASCADE`: deleting an acc
 | [`src/db/`](../src/db/)                 | Drizzle client, tables, relations, and seed           |
 | [`src/lib/`](../src/lib/)               | Authentication, sessions, health types, and utilities |
 | [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal                |
+| [`public/`](../public/)                 | Static logos, icons, and Open Graph image             |
 
-Vitest covers authentication and session helpers, auth and health handlers, schema metadata, fixtures, and utility functions without PostgreSQL. An [opt-in integration test](../src/db/database.test.ts) exercises the actual migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+Vitest covers authentication, API handlers (health, auth, accounts, and contacts), schema metadata, fixtures, and utilities without PostgreSQL. An [opt-in integration test](../src/db/database.test.ts) exercises the actual migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
 ## Current scope and direction
 
-Today Rigour is a foundation preview with first-account signup, sign-in, a protected workspace shell, a public health API, and local demo fixtures. Accounts, Deployments, and Product Feedback are placeholder views. The planned v1 is a single-workspace internal CRM with record management, ask triage, follow-ups, and status and feedback exports. Slack, Linear, and GitHub are planned as link-outs, not synced integrations. A customer portal and AI are out of scope for v1.
+Today Rigour supports first-account signup, sign-in, account and contact management, a public health API, and local demo fixtures. Deployments and Product Feedback are placeholder views. The planned v1 is a single-workspace internal CRM with deployment management, ask triage, follow-ups, and status and feedback exports. Slack, Linear, and GitHub are link-outs rather than synced integrations. A customer portal and AI are out of scope for v1.

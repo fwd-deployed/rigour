@@ -1,4 +1,4 @@
-import { Layers3 } from "lucide-react";
+import { DeploymentsIcon } from "@/components/icons";
 import { ComingSoon } from "@/components/workspace-view";
 
 export default function Deployments() {
@@ -7,7 +7,7 @@ export default function Deployments() {
       title="Deployments"
       description="Follow implementations from scoped work through production handover."
       milestone="Milestone 1"
-      icon={Layers3}
+      icon={DeploymentsIcon}
       items={[
         "Deployment stages and target go-live dates",
         "Success criteria, compliance notes, and integration commitments",

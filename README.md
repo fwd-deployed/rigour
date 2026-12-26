@@ -1,8 +1,14 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/readme-banners/rigour-banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand/readme-banners/rigour-banner-light.svg">
+  <img alt="Rigour — Open-source CRM for Forward Deployed Engineers" src="docs/brand/readme-banners/rigour-banner-light.svg">
+</picture>
+
 # Rigour
 
 Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-**Current status: foundation preview.** You can create the first workspace account, sign in to the workspace shell, and load demo data into PostgreSQL. CRM record management is not yet implemented.
+**Current status: foundation preview.** You can sign in to a single workspace, manage customer accounts and their contacts, and load demo data into PostgreSQL. Deployment management, ask and activity workflows, and product feedback views are still planned.
 
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
 
@@ -35,12 +41,13 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the first w
 
 ## Repository layout
 
-| Path                                 | Purpose                                    |
-| ------------------------------------ | ------------------------------------------ |
-| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles      |
-| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI          |
-| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed |
-| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata      |
+| Path                                 | Purpose                                            |
+| ------------------------------------ | -------------------------------------------------- |
+| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles              |
+| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI                  |
+| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed         |
+| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata              |
+| [`public/`](public/)                 | Static brand assets, icons, and link preview image |
 
 ## License
 

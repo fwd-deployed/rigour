@@ -9,17 +9,10 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { healthValues, tierValues } from "../lib/accounts";
 
-export const accountTier = pgEnum("account_tier", [
-  "Enterprise",
-  "Mid-Market",
-  "Startup",
-]);
-export const accountHealth = pgEnum("account_health", [
-  "Green",
-  "Yellow",
-  "Red",
-]);
+export const accountTier = pgEnum("account_tier", tierValues);
+export const accountHealth = pgEnum("account_health", healthValues);
 export const deploymentStage = pgEnum("deployment_stage", [
   "Scoping",
   "Validation",
@@ -83,7 +76,7 @@ export const accounts = pgTable(
   {
     id: uuid().defaultRandom().primaryKey(),
     name: text().notNull(),
-    domain: text().notNull().unique(),
+    domain: text().unique(),
     tier: accountTier().notNull(),
     arr: integer(),
     health: accountHealth().default("Green").notNull(),
@@ -95,6 +88,7 @@ export const accounts = pgTable(
     docsUrl: text("docs_url"),
     environmentNotes: text("environment_notes"),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...timestamps(),
   },
   (table) => [index("accounts_fde_owner_idx").on(table.fdeOwnerId)],

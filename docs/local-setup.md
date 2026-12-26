@@ -40,7 +40,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-The migration creates the schema from the checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup. The workspace shell doesn't display seeded CRM records yet.
+The migrations bring the database up to date from checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup. If you seed the database, you can see the demo accounts at [`/accounts`](http://localhost:3000/accounts) after signing in. Open an account to see its contacts.
 
 ## 4. Start and verify the app
 
@@ -63,6 +63,8 @@ npm run dev
 A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
 
 If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
+
+Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image.
 
 ## Checks and tests
 

@@ -9,7 +9,7 @@ Thanks for helping build Rigour. Bug reports, documentation improvements, and co
 3. Make a focused change, add or update relevant tests, and keep the [setup](docs/local-setup.md) and [architecture](docs/architecture.md) docs in sync when commands, behavior, or schema change.
 4. Run the checks below, then open a pull request against `main` (from your fork if applicable). Explain what changed and why, list what you tested, and link related issues. For database changes, call out the migration and any effect on existing data. For UI changes, include a screenshot if it helps reviewers.
 
-Use synthetic examples in issues, tests, and docs. Do not commit credentials, your `.env` file, or customer data. If your change affects sign-in or workspace access, verify the relevant flow with a local account created at `/signup`; seeded users cannot sign in.
+Use synthetic examples in issues, tests, and docs. Do not commit credentials, your `.env` file, or customer data. If your change affects sign-in or workspace access, verify it with a local account created at `/signup`; seeded users cannot sign in. To check Accounts and Contacts with sample records, run `npm run db:seed` after migrating and open `/accounts` while signed in.
 
 ## Checks before opening a PR
 

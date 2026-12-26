@@ -1,6 +1,6 @@
-import type { LucideIcon } from "lucide-react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import type { ComponentType, SVGProps } from "react";
 import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
 
@@ -16,7 +16,7 @@ export function WorkspaceHeading({
       <p className="mb-2 text-xs font-semibold tracking-[.16em] text-primary uppercase">
         Workspace
       </p>
-      <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">
+      <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
         {title}
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -36,7 +36,7 @@ export function ComingSoon({
   title: string;
   description: string;
   milestone: string;
-  icon: LucideIcon;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   items: string[];
 }) {
   return (
