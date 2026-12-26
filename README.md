@@ -1,43 +1,45 @@
 # Rigour
 
-Rigour is an open-source CRM for Forward Deployed Engineers. The v1 plan is an internal, single-workspace tool for managing accounts, deployments, contacts, asks, and activities. Slack, Linear, and GitHub are link-outs only; there is no customer portal or AI in v1.
+Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-This foundation preview includes the Next.js app, a project status page, and a PostgreSQL domain schema with sample data for local development. Authentication and CRM workflows are not yet included.
+**Current status: foundation preview.** You can run the landing page and database health check, apply the PostgreSQL schema, and load demo data. There is no sign-in or CRM record management yet.
 
-## Run locally
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
 
-Install Node.js 24 (or run `nvm use`) and Docker with Docker Compose. From the repository root, on the first run:
+## Quick start
 
-```sh
-docker compose up -d && cp .env.example .env && npm install && npm run dev
-```
-
-Open [localhost:3000](http://localhost:3000). The [health endpoint](http://localhost:3000/api/health) checks PostgreSQL when `DATABASE_URL` is configured. With no connection string, the app still runs and shows **Not configured**. A configured database that fails the check produces HTTP 503.
-
-On subsequent runs, use `docker compose up -d && npm run dev`. Stop Postgres with `docker compose down`; the named volume preserves its data. The example credentials are for local development only.
-
-### Database setup
-
-With PostgreSQL running and `.env` configured, apply the checked-in migrations and optionally load demo records:
+With Git, Node.js 24, npm, and Docker with Compose installed:
 
 ```sh
+git clone https://github.com/fwd-deployed/rigour.git
+cd rigour
+npm ci
+cp .env.example .env
+docker compose up -d postgres
+docker compose ps postgres
+# Wait for PostgreSQL to show "healthy" before continuing.
 npm run db:migrate
-npm run db:seed
+# Optional: npm run db:seed
+npm run dev
 ```
 
-Run the seed only against a development database. It inserts sample records with stable IDs and leaves existing fixture rows unchanged on reruns. Demo users are not sign-in accounts. When changing the schema, use `npm run db:generate -- --name <migration-name>` to generate the next migration.
+Open [localhost:3000](http://localhost:3000). For more detail, including how to verify the database connection, see [local setup](docs/local-setup.md).
 
-## Architecture
+## Documentation
 
-- `src/app/`: Next.js App Router pages, Tailwind theme, and health endpoint.
-- `src/components/`: landing-page UI and shadcn-compatible primitives.
-- `src/db/`: Drizzle connection, relational schema, and demo seed.
-- `drizzle/`: versioned SQL migrations and Drizzle metadata.
+- [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
+- [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
+- [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 
-## Checks
+## Repository layout
 
-Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and `npm run build`. These commands also run in GitHub Actions. Unit tests and production builds do not require a database.
+| Path                                 | Purpose                                    |
+| ------------------------------------ | ------------------------------------------ |
+| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles      |
+| [`src/components/`](src/components/) | Landing page components and UI primitives  |
+| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed |
+| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata      |
 
-To include the PostgreSQL integration test locally, run `node --env-file=.env node_modules/vitest/vitest.mjs run`. Use a local role with permission to create databases; the test creates and removes a disposable database instead of modifying the one named in `DATABASE_URL`.
+## License
 
 Rigour is licensed under the [MIT License](LICENSE).

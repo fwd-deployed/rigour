@@ -1,0 +1,99 @@
+# Local setup
+
+## Prerequisites
+
+- Git.
+- Node.js 24 and npm. If you use nvm, run `nvm install` and `nvm use` from the repository root to select the version in [`.nvmrc`](../.nvmrc).
+- Docker with the Docker Compose plugin (`docker compose`). Start Docker before running the database commands.
+
+## 1. Install dependencies and configure the environment
+
+```sh
+git clone https://github.com/fwd-deployed/rigour.git
+cd rigour
+```
+
+If you use nvm, activate Node.js 24 now with `nvm install` and `nvm use`. Then install dependencies and create your local config:
+
+```sh
+npm ci
+cp .env.example .env
+```
+
+Run the remaining commands from the repository root. Copy [`.env.example`](../.env.example) only on first setup so you don't overwrite local settings. Its `DATABASE_URL` points to the Compose database on `localhost:5432`. The example credentials are for local development only. Keep `.env` out of Git.
+
+## 2. Start PostgreSQL
+
+```sh
+docker compose up -d postgres
+docker compose ps postgres
+```
+
+Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) runs PostgreSQL 16 and binds its port to the local machine only. Next.js runs separately on your host.
+
+## 3. Migrate and optionally seed
+
+```sh
+npm run db:migrate
+npm run db:seed
+```
+
+The migration creates the schema from the checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users aren't sign-in accounts, and the landing page does not display the seeded records.
+
+## 4. Start and verify the app
+
+```sh
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) and look for **Connected** under **Database status**. Then open [http://localhost:3000/api/health](http://localhost:3000/api/health); the browser makes a `GET` request.
+
+| HTTP response | JSON `database`  | Meaning                                                         |
+| ------------- | ---------------- | --------------------------------------------------------------- |
+| `200`         | `connected`      | PostgreSQL answered `SELECT 1`.                                 |
+| `200`         | `not_configured` | No `DATABASE_URL` is set. The landing page still works.         |
+| `503`         | `error`          | A configured database could not be reached or failed the probe. |
+
+A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
+
+## Checks and tests
+
+Run the same checks as CI:
+
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+```
+
+Use `npm run format` to apply Prettier formatting. The standard checks don't require PostgreSQL. The database integration test is skipped unless `DATABASE_URL` is in the test process's environment. To run the suite with PostgreSQL, start the local service and explicitly load `.env`:
+
+```sh
+node --env-file=.env node_modules/vitest/vitest.mjs run
+```
+
+Use a local role with `CREATEDB` permission (the default Compose role can create databases). The integration test connects using `DATABASE_URL`, creates a disposable database to test the migrations and seed, then drops it. It does not apply migrations or fixtures to the database named in the URL.
+
+## Stop or reset PostgreSQL
+
+Stop the Next.js dev server with Ctrl+C. To stop PostgreSQL and preserve the database volume, run `docker compose down`. On the next session, run `docker compose up -d postgres`, wait for it to be healthy, apply any new migrations with `npm run db:migrate`, and run `npm run dev`.
+
+To start from an empty **local Compose** database:
+
+```sh
+docker compose down -v
+docker compose up -d postgres
+```
+
+**This deletes all data in the local Compose database volume.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`.
+
+## Troubleshooting
+
+- **Node version mismatch:** Run `node --version`. If you're using nvm, run `nvm use` from the repository root before installing dependencies.
+- **Docker daemon unavailable:** Start Docker and run `docker compose ps postgres` again.
+- **Port 5432 already in use:** Stop the other local PostgreSQL service or change the Compose host port and update `DATABASE_URL` to match.
+- **Not configured:** Check that `.env` is at the repository root and contains `DATABASE_URL`, then restart Next.js.
+- **Unavailable / HTTP 503:** Check `docker compose ps postgres` and `docker compose logs postgres`. Verify the host, port, database name, and credentials in `DATABASE_URL`, including any value exported in your shell that could override `.env`.
+- **Connected but seed fails:** Make sure `npm run db:migrate` succeeded against the same database. If demo fixtures conflict with local data, use a clean local database rather than deleting records you need.
