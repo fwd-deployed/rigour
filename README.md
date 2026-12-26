@@ -37,7 +37,7 @@ Run the seed only against a development database. It inserts sample records with
 
 Open `/signup` to create the first workspace account, then use `/login` thereafter. Public signup closes after the first usable account is created, even if demo rows were seeded first. Do initial setup on a private connection before exposing a new instance.
 
-Production requires a unique random `SESSION_SECRET` of at least 32 bytes (generate it with `openssl rand -hex 32`). Store it outside Git. Local development can use a randomly generated, process-local secret; those sessions expire on app restart. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
+Production requires a unique random `SESSION_SECRET` of at least 32 bytes (generate it with `openssl rand -hex 32`). Store it outside Git. Local development can use a randomly generated, process-local secret; those sessions expire on app restart. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team. Set `APP_URL` to the public origin (for example, `https://crm.example.com`) so link previews load the Open Graph image from it.
 
 ## Architecture
 

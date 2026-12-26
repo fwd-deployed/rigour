@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
 import type { ReactNode } from "react";
+import { metadataBase } from "@/lib/metadata-base";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -18,6 +19,7 @@ const ogImage = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: metadataBase(process.env.APP_URL),
   title: "Rigour",
   description,
   applicationName: "Rigour",
