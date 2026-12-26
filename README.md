@@ -2,7 +2,7 @@
 
 Rigour is an open-source CRM for Forward Deployed Engineers. The v1 plan is an internal, single-workspace tool for managing accounts, deployments, contacts, asks, and activities. Slack, Linear, and GitHub are link-outs only; there is no customer portal or AI in v1.
 
-This foundation preview includes the Next.js app, a project status page, a PostgreSQL development container, and Drizzle tooling. The domain schema, seed data, and authentication are not yet included.
+This foundation preview includes the Next.js app, a project status page, and a PostgreSQL domain schema with sample data for local development. Authentication and CRM workflows are not yet included.
 
 ## Run locally
 
@@ -16,15 +16,28 @@ Open [localhost:3000](http://localhost:3000). The [health endpoint](http://local
 
 On subsequent runs, use `docker compose up -d && npm run dev`. Stop Postgres with `docker compose down`; the named volume preserves its data. The example credentials are for local development only.
 
+### Database setup
+
+With PostgreSQL running and `.env` configured, apply the checked-in migrations and optionally load demo records:
+
+```sh
+npm run db:migrate
+npm run db:seed
+```
+
+Run the seed only against a development database. It inserts sample records with stable IDs and leaves existing fixture rows unchanged on reruns. Demo users are not sign-in accounts. When changing the schema, use `npm run db:generate -- --name <migration-name>` to generate the next migration.
+
 ## Architecture
 
 - `src/app/`: Next.js App Router pages, Tailwind theme, and health endpoint.
 - `src/components/`: landing-page UI and shadcn-compatible primitives.
-- `src/db/`: lazy PostgreSQL connection via Drizzle and the domain schema entry point.
-- `drizzle/`: reserved for checked-in migrations. The first schema and migrations land in PR 2.
+- `src/db/`: Drizzle connection, relational schema, and demo seed.
+- `drizzle/`: versioned SQL migrations and Drizzle metadata.
 
 ## Checks
 
 Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and `npm run build`. These commands also run in GitHub Actions. Unit tests and production builds do not require a database.
+
+To include the PostgreSQL integration test locally, run `node --env-file=.env node_modules/vitest/vitest.mjs run`. Use a local role with permission to create databases; the test creates and removes a disposable database instead of modifying the one named in `DATABASE_URL`.
 
 Rigour is licensed under the [MIT License](LICENSE).
