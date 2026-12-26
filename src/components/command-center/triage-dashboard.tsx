@@ -29,6 +29,7 @@ import type { CommandCenterData, TriageScope } from "@/lib/command-center";
 
 const link = "font-medium text-primary hover:underline";
 const muted = "text-xs text-muted-foreground";
+const metadata = `flex flex-wrap items-center gap-x-4 gap-y-1 ${muted}`;
 const button =
   "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-secondary";
 const priorities = { P0: "danger", P1: "warning" } as const;
@@ -67,26 +68,32 @@ const queues = [
 function Queue({
   queue,
   count,
+  monitoring = false,
   children,
 }: {
   queue: (typeof queues)[number];
   count: number;
+  monitoring?: boolean;
   children: ReactNode;
 }) {
   const { id, title, icon: Icon, empty } = queue;
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-4">
-      <Card className="h-full overflow-hidden">
-        <div className="flex items-center gap-3 border-b border-border bg-secondary/45 px-4 py-3.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card text-primary">
+      <Card className="overflow-hidden">
+        <div
+          className={`flex items-center gap-3 border-b border-border px-4 py-3 ${monitoring ? "" : "bg-secondary/60"}`}
+        >
+          <span
+            className={`grid shrink-0 place-items-center text-primary ${monitoring ? "size-6" : "size-8 rounded-md border border-border bg-card"}`}
+          >
             <Icon aria-hidden className="size-4" />
           </span>
-          <h2
+          <h3
             id={`${id}-title`}
-            className="flex-1 font-display text-base font-semibold"
+            className={`flex-1 font-display font-semibold ${monitoring ? "text-sm" : "text-base"}`}
           >
             {title}
-          </h2>
+          </h3>
           <span className={muted}>{count}</span>
         </div>
         {count ? (
@@ -96,6 +103,41 @@ function Queue({
         )}
       </Card>
     </section>
+  );
+}
+
+function QueueGroup({
+  title,
+  description,
+  count,
+  monitoring = false,
+  children,
+}: {
+  title: string;
+  description: string;
+  count: number;
+  monitoring?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`min-w-0 space-y-3 ${monitoring ? "rounded-xl border border-border bg-secondary/35 p-3" : ""}`}
+    >
+      <header>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2
+            className={`font-display font-semibold ${monitoring ? "text-sm" : "text-lg"}`}
+          >
+            {title}
+          </h2>
+          <span className={muted}>
+            {count} {count === 1 ? "item" : "items"}
+          </span>
+        </div>
+        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+      </header>
+      {children}
+    </div>
   );
 }
 
@@ -212,160 +254,172 @@ export function TriageDashboard({
             </p>
           ),
       )}
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Queue queue={queues[0]} count={counts.followups}>
-          {followups.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0 flex-1 basis-48 space-y-1.5">
-                <div className="text-sm font-medium wrap-anywhere [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-4">
-                  <Markdown
-                    disallowedElements={["img"]}
-                    urlTransform={accountMarkdownUrl}
-                  >
-                    {item.summary}
-                  </Markdown>
-                </div>
-                <p className={muted}>
-                  <AccountLink account={item.account} />
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {item.overdue && <Badge variant="danger">Overdue</Badge>}
-                  {item.dueAt ? (
-                    <time className={muted} dateTime={item.dueAt.toISOString()}>
-                      Due {dueDate.format(item.dueAt)}
-                    </time>
-                  ) : (
-                    <span className={muted}>No due date</span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                className={button}
-                onClick={() => void dismiss("followups", item.id)}
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <QueueGroup
+          title="Action required"
+          description="Follow-ups to close and blockers to resolve."
+          count={counts.followups + counts.blockers}
+        >
+          <Queue queue={queues[0]} count={counts.followups}>
+            {followups.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
               >
-                <Check aria-hidden className="size-3.5" /> Mark Done
-              </button>
-            </li>
-          ))}
-        </Queue>
-        <Queue queue={queues[1]} count={counts.blockers}>
-          {blockers.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0 flex-1 basis-48 space-y-1.5">
-                <p className="text-sm font-semibold break-words">
-                  {item.title}
-                </p>
-                <div className={`flex flex-wrap gap-x-2 gap-y-1 ${muted}`}>
-                  <AccountLink account={item.account} />
-                  {item.deployment && (
-                    <Link
-                      className={link}
-                      href={`/deployments/${item.deployment.id}`}
+                <div className="min-w-0 flex-1 basis-48 space-y-1.5">
+                  <div className="text-sm font-medium wrap-anywhere [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-4">
+                    <Markdown
+                      disallowedElements={["img"]}
+                      urlTransform={accountMarkdownUrl}
                     >
-                      {item.deployment.title}
-                    </Link>
-                  )}
-                  {accountLinkOut(item.externalUrl) && (
-                    <a
-                      className={`inline-flex items-center gap-1 ${link}`}
-                      href={accountLinkOut(item.externalUrl)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      External link{" "}
-                      <ArrowUpRight aria-hidden className="size-3" />
-                    </a>
-                  )}
+                      {item.summary}
+                    </Markdown>
+                  </div>
+                  <p className={muted}>
+                    <AccountLink account={item.account} />
+                  </p>
+                  <div className={metadata}>
+                    {item.overdue && <Badge variant="danger">Overdue</Badge>}
+                    {item.dueAt ? (
+                      <time
+                        className={muted}
+                        dateTime={item.dueAt.toISOString()}
+                      >
+                        Due {dueDate.format(item.dueAt)}
+                      </time>
+                    ) : (
+                      <span className={muted}>No due date</span>
+                    )}
+                  </div>
                 </div>
-                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
-                  {item.priority === "P2" ? (
-                    <span>P2</span>
-                  ) : (
-                    <Badge variant={priorities[item.priority]}>
-                      {item.priority}
-                    </Badge>
-                  )}
-                  <span>Waiting on {item.waitingOn}</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={button}
-                onClick={() => void dismiss("blockers", item.id)}
-              >
-                <Check aria-hidden className="size-3.5" /> Resolve
-              </button>
-            </li>
-          ))}
-        </Queue>
-        <Queue queue={queues[2]} count={counts.quietAccounts}>
-          {quietAccounts.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0 space-y-1.5">
-                <p className="text-sm font-semibold break-words">
-                  <AccountLink account={item} />
-                </p>
-                <div
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() => void dismiss("followups", item.id)}
                 >
-                  <HealthStatus health={item.health} />
-                  <span>{item.tier}</span>
-                </div>
-                <p className={`flex flex-wrap gap-x-3 gap-y-1 ${muted}`}>
-                  <span>
-                    {describeActivity(item.lastActivityAt, +data.now).label}
-                  </span>
-                  <span>FDE: {item.owner}</span>
-                </p>
-              </div>
-              <Link
-                href={`/accounts/${item.id}`}
-                aria-label={`Open ${item.name}`}
-                className={button}
+                  <Check aria-hidden className="size-3.5" /> Mark Done
+                </button>
+              </li>
+            ))}
+          </Queue>
+          <Queue queue={queues[1]} count={counts.blockers}>
+            {blockers.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
               >
-                Open account <ArrowRight aria-hidden className="size-3.5" />
-              </Link>
-            </li>
-          ))}
-        </Queue>
-        <Queue queue={queues[3]} count={counts.goLives}>
-          {goLives.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
-            >
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm">
-                  <DeploymentLink id={item.id} title={item.title} />
-                </p>
-                <p className={`flex flex-wrap gap-x-3 gap-y-1 ${muted}`}>
-                  <AccountLink account={item.account} />
-                  <span>FDE: {item.owner}</span>
-                </p>
-                <div
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${muted}`}
-                >
-                  <span>{item.stage}</span>
-                  <GoLiveDate
-                    date={item.targetGoLiveDate}
-                    now={data.now}
-                    showHorizon
-                  />
+                <div className="min-w-0 flex-1 basis-48 space-y-1.5">
+                  <p className="text-sm font-semibold break-words">
+                    {item.title}
+                  </p>
+                  <div className={metadata}>
+                    <AccountLink account={item.account} />
+                    {item.deployment && (
+                      <Link
+                        className={link}
+                        href={`/deployments/${item.deployment.id}`}
+                      >
+                        {item.deployment.title}
+                      </Link>
+                    )}
+                    {accountLinkOut(item.externalUrl) && (
+                      <a
+                        className={`inline-flex items-center gap-1 ${link}`}
+                        href={accountLinkOut(item.externalUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        External link{" "}
+                        <ArrowUpRight aria-hidden className="size-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div className={metadata}>
+                    {item.priority === "P2" ? (
+                      <span>P2</span>
+                    ) : (
+                      <Badge variant={priorities[item.priority]}>
+                        {item.priority}
+                      </Badge>
+                    )}
+                    <span>Waiting on {item.waitingOn}</span>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
-        </Queue>
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() => void dismiss("blockers", item.id)}
+                >
+                  <Check aria-hidden className="size-3.5" /> Resolve
+                </button>
+              </li>
+            ))}
+          </Queue>
+        </QueueGroup>
+        <QueueGroup
+          title="Watchlist"
+          description="Account activity and go-live dates to monitor."
+          count={counts.quietAccounts + counts.goLives}
+          monitoring
+        >
+          <Queue queue={queues[2]} count={counts.quietAccounts} monitoring>
+            {quietAccounts.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <p className="text-sm font-semibold break-words">
+                    <AccountLink account={item} />
+                  </p>
+                  <div className={metadata}>
+                    <HealthStatus health={item.health} />
+                    <span>{item.tier}</span>
+                  </div>
+                  <p className={metadata}>
+                    <span>
+                      {describeActivity(item.lastActivityAt, +data.now).label}
+                    </span>
+                    <span>FDE: {item.owner}</span>
+                  </p>
+                </div>
+                <Link
+                  href={`/accounts/${item.id}`}
+                  aria-label={`Open ${item.name}`}
+                  className={button}
+                >
+                  Open account <ArrowRight aria-hidden className="size-3.5" />
+                </Link>
+              </li>
+            ))}
+          </Queue>
+          <Queue queue={queues[3]} count={counts.goLives} monitoring>
+            {goLives.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm">
+                    <DeploymentLink id={item.id} title={item.title} />
+                  </p>
+                  <p className={metadata}>
+                    <AccountLink account={item.account} />
+                    <span>FDE: {item.owner}</span>
+                  </p>
+                  <div className={muted}>
+                    <GoLiveDate
+                      date={item.targetGoLiveDate}
+                      now={data.now}
+                      showHorizon
+                      stage={item.stage}
+                    />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </Queue>
+        </QueueGroup>
       </div>
     </>
   );

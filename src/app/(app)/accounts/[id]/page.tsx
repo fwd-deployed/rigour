@@ -75,7 +75,7 @@ export default async function AccountDetail({
           <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
             {account.name}
           </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <HealthStatus health={account.health} />
             <span className="text-muted-foreground">{account.tier}</span>
             {account.industry && (
@@ -217,7 +217,7 @@ export default async function AccountDetail({
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
                 >
                   <DeploymentLink id={deployment.id} title={deployment.title} />
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="text-xs text-muted-foreground">
                       <GoLiveDate
                         date={deployment.targetGoLiveDate}

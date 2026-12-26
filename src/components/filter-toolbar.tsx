@@ -1,5 +1,5 @@
-import { Search, X } from "lucide-react";
-import Link from "next/link";
+import { Search, type LucideIcon } from "lucide-react";
+import { FilterMenu } from "@/components/filter-menu";
 import { queryHref, withoutFilters } from "@/lib/filter-query";
 
 const control = "h-9 rounded-md border border-input bg-card px-2.5 text-sm";
@@ -16,36 +16,52 @@ export function FilterToolbar({
   facets: {
     name: string;
     label: string;
-    allLabel: string;
+    icon: LucideIcon;
     value?: string;
     options: { value: string; label: string }[];
   }[];
 }) {
-  const clear = withoutFilters(query, ["q", ...facets.map(({ name }) => name)]);
-  const active = [
-    { name: "q", label: "Search", value: search.value },
-    ...facets.map(({ name, label, value, options }) => ({
-      name,
-      label,
-      value: value
-        ? (options.find((option) => option.value === value)?.label ??
-          "Unavailable")
-        : undefined,
-    })),
-  ].filter(({ value }) => value);
+  const hrefWithout = (name: string) =>
+    queryHref(path, withoutFilters(query, [name]));
+  const fields = withoutFilters(query, ["q"]);
+  const menu = facets.map(({ name, label, icon: Icon, value, options }) => ({
+    name,
+    label,
+    icon: (
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    ),
+    chip: value
+      ? {
+          label,
+          value:
+            options.find((option) => option.value === value)?.label ??
+            "Unavailable",
+          removeHref: hrefWithout(name),
+        }
+      : undefined,
+    options: options.map((option) => {
+      const next = new URLSearchParams(query);
+      next.set(name, option.value);
+      return {
+        label: option.label,
+        href: queryHref(path, next),
+        selected: option.value === value,
+      };
+    }),
+  }));
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
       <form
-        key={query.toString()}
+        key={`search:${query}`}
         method="get"
         action={path}
-        className="flex flex-wrap items-center gap-2"
+        className="flex flex-[1_1_16rem] items-center gap-2 sm:max-w-83"
       >
-        {Array.from(clear, ([name, value], index) => (
+        {Array.from(fields, ([name, value], index) => (
           <input key={index} type="hidden" name={name} value={value} />
         ))}
-        <label className="relative min-w-40 flex-1">
+        <label className="relative min-w-0 flex-1">
           <span className="sr-only">{search.label}</span>
           <Search
             aria-hidden
@@ -59,60 +75,31 @@ export function FilterToolbar({
             placeholder={search.placeholder}
           />
         </label>
-        {facets.map(({ name, label, allLabel, value, options }) => (
-          <label key={name} className="min-w-0">
-            <span className="sr-only">{label}</span>
-            <select
-              className={`${control} max-w-44`}
-              name={name}
-              defaultValue={value ?? ""}
-            >
-              <option value="">{allLabel}</option>
-              {value && !options.some((option) => option.value === value) && (
-                <option value={value}>Unavailable</option>
-              )}
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
         <button
           type="submit"
-          className="h-9 rounded-md bg-primary px-3 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:brightness-110"
+          className={`${control} font-medium whitespace-nowrap hover:bg-secondary`}
+          aria-label="Apply filters"
         >
-          Apply filters
+          Search
         </button>
       </form>
-      {active.length > 0 && (
-        <div
-          aria-label="Active filters"
-          role="group"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {active.map(({ name, label, value }) => (
-            <Link
-              key={name}
-              href={queryHref(path, withoutFilters(query, [name]))}
-              aria-label={`Remove filter: ${label}: ${value}`}
-              className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs hover:bg-secondary"
-            >
-              <span className="truncate">
-                {label}: {value}
-              </span>
-              <X aria-hidden className="size-3 shrink-0" />
-            </Link>
-          ))}
-          <Link
-            href={queryHref(path, clear)}
-            className="inline-flex min-h-7 items-center px-1 text-xs font-medium text-primary hover:underline"
-          >
-            Clear all
-          </Link>
-        </div>
-      )}
+      <FilterMenu
+        key={`facets:${query}`}
+        facets={menu}
+        searchChip={
+          search.value
+            ? {
+                label: "Search",
+                value: search.value,
+                removeHref: hrefWithout("q"),
+              }
+            : undefined
+        }
+        clearHref={queryHref(
+          path,
+          withoutFilters(query, ["q", ...facets.map(({ name }) => name)]),
+        )}
+      />
     </div>
   );
 }

@@ -227,11 +227,11 @@ export function AsksPanel({
                   className="flex flex-wrap items-start justify-between gap-4 px-5 py-4"
                 >
                   <div className="min-w-0 flex-1 basis-56 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold break-words">{ask.title}</h3>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {priorityVariant && (
                         <Badge variant={priorityVariant}>{ask.priority}</Badge>
                       )}
+                      <h3 className="font-semibold break-words">{ask.title}</h3>
                       {href && (
                         <a
                           href={href}
@@ -252,7 +252,7 @@ export function AsksPanel({
                         {deployment.title}
                       </Link>
                     )}
-                    <div className="flex flex-wrap items-center gap-y-1 text-xs text-muted-foreground [&>*+*]:ms-2 [&>*+*]:border-s [&>*+*]:border-border [&>*+*]:ps-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>{ask.kind}</span>
                       {!priorityVariant && <span>{ask.priority}</span>}
                       <span>Waiting on {ask.waitingOn}</span>
@@ -280,7 +280,7 @@ export function AsksPanel({
                         type="button"
                         disabled={pending}
                         aria-label={`Resolve ${ask.title}`}
-                        className={primary}
+                        className={secondary}
                         onClick={() =>
                           void mutate("PATCH", ask.id, { status: "Done" })
                         }

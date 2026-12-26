@@ -1,3 +1,4 @@
+import { GitBranch } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { toSearchParams } from "@/lib/filter-query";
@@ -18,7 +19,7 @@ function render(searchParams: Parameters<typeof toSearchParams>[0]) {
         {
           name: "stage",
           label: "Stage",
-          allLabel: "All stages",
+          icon: GitBranch,
           value: query.get("stage") || undefined,
           options: [{ value: "Live", label: "Live" }],
         },
@@ -39,6 +40,8 @@ describe("FilterToolbar", () => {
     expect(markup).toContain('name="view" value="list"');
     expect(markup).toContain('name="source" value="weekly"');
     expect(markup).toContain('name="source" value="field"');
+    expect(markup).toContain('name="stage" value="Live"');
+    expect(markup).toContain("Edit filter: Stage: Live");
     expect(markup).toContain(
       'href="/deployments?view=list&amp;source=weekly&amp;source=field&amp;stage=Live"',
     );
@@ -52,19 +55,18 @@ describe("FilterToolbar", () => {
     expect(markup).toContain("Clear all");
   });
 
-  it("shows the Stage select but no chips for an unfiltered view", () => {
+  it("offers Stage in the filter popover but shows no unfiltered chips or select boxes", () => {
     const markup = render({ view: "list", stage: "", q: "" });
-    expect(markup).toContain('name="stage"');
-    expect(markup).toContain("All stages");
+    expect(markup).toContain('popover="auto"');
+    expect(markup).toContain("Stage");
+    expect(markup).not.toContain("<select");
     expect(markup).not.toContain("Active filters");
     expect(markup).not.toContain("Clear all");
   });
 
   it("keeps a selected value removable when its option is unavailable", () => {
     const markup = render({ stage: "Retired" });
-    expect(markup).toContain(
-      '<option value="Retired" selected="">Unavailable</option>',
-    );
+    expect(markup).toContain('name="stage" value="Retired"');
     expect(markup).toContain('aria-label="Remove filter: Stage: Unavailable"');
     expect(markup).toContain('href="/deployments"');
   });

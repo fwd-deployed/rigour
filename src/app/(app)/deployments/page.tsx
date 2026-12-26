@@ -1,4 +1,4 @@
-import { Columns3, List } from "lucide-react";
+import { Building2, Columns3, GitBranch, List, User } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
@@ -72,25 +72,25 @@ export default async function Deployments({
     { key: "board", label: "Stage board", icon: Columns3 },
     { key: "list", label: "List", icon: List },
   ] as const;
-  const optionFilters = [
+  const facets = [
     {
       name: "stage",
       label: "Stage",
-      allLabel: "All stages",
+      icon: GitBranch,
       value: filters.stage,
       options: deploymentStages.map((value) => ({ value, label: value })),
     },
     {
       name: "accountId",
       label: "Account",
-      allLabel: "All accounts",
+      icon: Building2,
       value: filters.accountId,
       options: accounts.map(({ id, name }) => ({ value: id, label: name })),
     },
     {
       name: "owner",
       label: "FDE owner",
-      allLabel: "All FDE owners",
+      icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),
     },
@@ -144,7 +144,7 @@ export default async function Deployments({
             placeholder: "Title or account",
             value: filters.q,
           }}
-          facets={optionFilters}
+          facets={facets}
         />
       </div>
       {!deployments.length && (

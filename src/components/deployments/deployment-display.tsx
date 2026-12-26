@@ -3,29 +3,39 @@ import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
-import { formatGoLive, goLiveHorizon } from "@/lib/deployments";
+import {
+  formatGoLive,
+  goLiveHorizon,
+  type DeploymentStage,
+} from "@/lib/deployments";
 
 export function GoLiveDate({
   date,
   empty = "Not set",
   now = new Date(),
   showHorizon = false,
+  stage,
 }: {
   date: string | null;
   empty?: string;
   now?: Date;
   showHorizon?: boolean;
+  stage?: DeploymentStage;
 }) {
-  if (!date) return <>{empty}</>;
-  const { text, overdue } = goLiveHorizon(date, now);
+  if (!date && !stage) return <>{empty}</>;
+  const horizon = date ? goLiveHorizon(date, now) : null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-      <time dateTime={date}>{formatGoLive(date)}</time>
-      {overdue ? (
-        <Badge variant="danger">{text}</Badge>
-      ) : showHorizon ? (
-        <span className="text-muted-foreground">{text}</span>
-      ) : null}
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+      {horizon?.overdue && <Badge variant="danger">{horizon.text}</Badge>}
+      {stage && <span>{stage}</span>}
+      {date ? (
+        <time dateTime={date}>{formatGoLive(date)}</time>
+      ) : (
+        <span>{empty}</span>
+      )}
+      {showHorizon && horizon && !horizon.overdue && (
+        <span className="text-muted-foreground">{horizon.text}</span>
+      )}
     </span>
   );
 }

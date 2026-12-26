@@ -32,7 +32,10 @@ export function AccountActivity({
 }) {
   const activity = describeActivity(value);
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {activity.quiet && emphasizeQuiet && (
+        <Badge variant="warning">Quiet</Badge>
+      )}
       {activity.date && value ? (
         <time title={activity.date} dateTime={value.toISOString()}>
           {activity.label}
@@ -40,12 +43,9 @@ export function AccountActivity({
       ) : (
         <span className="text-muted-foreground">{activity.label}</span>
       )}
-      {activity.quiet &&
-        (emphasizeQuiet ? (
-          <Badge variant="warning">Quiet</Badge>
-        ) : (
-          <span className="text-muted-foreground">Quiet</span>
-        ))}
+      {activity.quiet && !emphasizeQuiet && (
+        <span className="text-muted-foreground">Quiet</span>
+      )}
     </div>
   );
 }

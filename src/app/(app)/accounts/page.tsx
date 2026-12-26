@@ -1,3 +1,4 @@
+import { HeartPulse, Layers, User } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountActions } from "@/components/accounts/account-actions";
@@ -44,25 +45,25 @@ export default async function Accounts({
     listAccountOwners(),
   ]);
   const filtered = Object.values(filters).some(Boolean);
-  const selects = [
+  const facets = [
     {
       name: "health",
       label: "Health",
-      allLabel: "All health levels",
+      icon: HeartPulse,
       value: filters.health,
       options: healthValues.map((value) => ({ value, label: value })),
     },
     {
       name: "tier",
       label: "Tier",
-      allLabel: "All tiers",
+      icon: Layers,
       value: filters.tier,
       options: tierValues.map((value) => ({ value, label: value })),
     },
     {
       name: "owner",
       label: "FDE owner",
-      allLabel: "All FDE owners",
+      icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),
     },
@@ -86,7 +87,7 @@ export default async function Accounts({
             placeholder: "Name or domain",
             value: filters.q,
           }}
-          facets={selects}
+          facets={facets}
         />
       </div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

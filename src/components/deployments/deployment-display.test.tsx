@@ -7,11 +7,15 @@ const now = new Date("2026-05-05T23:59:59Z");
 describe("GoLiveDate", () => {
   it("emphasizes overdue targets and still shows the calendar date", () => {
     const markup = renderToStaticMarkup(
-      <GoLiveDate date="2026-05-04" now={now} />,
+      <GoLiveDate date="2026-05-04" now={now} stage="Building" />,
     );
     expect(markup).toContain('<time dateTime="2026-05-04">May 4, 2026</time>');
-    expect(markup).toContain("rounded-full");
+    expect(markup).toContain("text-[11px]");
     expect(markup).toContain("1 day overdue");
+    expect(markup.indexOf("1 day overdue")).toBeLessThan(
+      markup.indexOf("Building"),
+    );
+    expect(markup.indexOf("Building")).toBeLessThan(markup.indexOf("<time"));
   });
 
   it.each([
@@ -22,7 +26,7 @@ describe("GoLiveDate", () => {
       <GoLiveDate date={date} now={now} showHorizon />,
     );
     expect(markup).toContain(label);
-    expect(markup).not.toContain("rounded-full");
+    expect(markup).not.toContain("text-[11px]");
   });
 
   it("shows only the empty label when no target is set", () => {
