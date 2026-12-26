@@ -2,12 +2,13 @@ import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
-import { AsksIcon, ContactsIcon, DeploymentsIcon } from "@/components/icons";
+import { AsksIcon, DeploymentsIcon } from "@/components/icons";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
   HealthBadge,
 } from "@/components/accounts/account-display";
+import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
@@ -17,15 +18,10 @@ import {
   formatArr,
   isUuid,
 } from "@/lib/accounts";
+import { withActiveContactAccount } from "@/lib/contact-store";
 import { currentUser } from "@/lib/session";
 
 const sections = [
-  {
-    title: "Contacts",
-    icon: ContactsIcon,
-    description: "Customer champions and stakeholders will appear here.",
-    pr: "PR 5",
-  },
   {
     title: "Deployments",
     icon: DeploymentsIcon,
@@ -51,7 +47,11 @@ export default async function AccountDetail({
   if (!isUuid(id)) notFound();
   const account = await getAccount(id);
   if (!account) notFound();
-  const owners = await listAccountOwners();
+  const [owners, contacts] = await Promise.all([
+    listAccountOwners(),
+    withActiveContactAccount(id, (store) => store.list()),
+  ]);
+  if (!contacts) notFound();
   const links = [
     { label: "Slack channel", href: accountLinkOut(account.slackChannelUrl) },
     { label: "Documentation", href: accountLinkOut(account.docsUrl) },
@@ -162,7 +162,8 @@ export default async function AccountDetail({
           )}
         </Card>
       </section>
-      <div className="mt-6 grid gap-3 lg:grid-cols-3">
+      <ContactsPanel accountId={id} contacts={contacts} />
+      <div className="mt-6 grid gap-3 lg:grid-cols-2">
         {sections.map(({ title, icon: Icon, description, pr }) => (
           <Card key={title} className="p-5">
             <div className="mb-3 flex justify-between gap-2">
