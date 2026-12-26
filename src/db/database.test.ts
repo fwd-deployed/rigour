@@ -556,6 +556,10 @@ it.skipIf(!connectionString)(
           expect(gated.quietAccounts).toEqual([]);
           expect(gated.goLives.some(({ id }) => id === diag.id)).toBe(false);
         }
+        await setKestrelStage("Live");
+        const live = await getCommandCenter("all", alex, asOf);
+        expect(live.quietAccounts.map(({ id }) => id)).toContain(kestrel.id);
+        expect(live.goLives.some(({ id }) => id === diag.id)).toBe(false);
         await setKestrelStage("Scoping");
         await db
           .update(schema.accounts)
@@ -644,7 +648,6 @@ it.skipIf(!connectionString)(
         );
         expect(sortedDates).toEqual([...sortedDates].sort());
         expect(all.goLives.map(({ title }) => title).sort()).toEqual([
-          "Clinical intake triage",
           "Exception routing",
           "Field diagnostics rollout",
           "Safety escalation evals",

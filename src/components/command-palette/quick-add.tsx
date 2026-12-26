@@ -8,6 +8,19 @@ import { askKinds, askPriorities, askWaitingOnOptions } from "@/lib/asks";
 import { disambiguateOptions } from "@/lib/quick-add-options";
 
 export type QuickAddKind = "activity" | "ask" | "account";
+type ScopedRecord = { accountId: string; deploymentId: string | null };
+export type QuickAddConfirmation = {
+  message: string;
+  href: string;
+  linkLabel: string;
+};
+
+function recordPath({ accountId, deploymentId }: ScopedRecord) {
+  return deploymentId
+    ? `/deployments/${deploymentId}`
+    : `/accounts/${accountId}`;
+}
+
 export const quickAddLabels = {
   activity: "Log Activity",
   ask: "New Ask",
@@ -70,7 +83,7 @@ export function QuickAdd({
   kind: QuickAddKind;
   onBack: () => void;
   onSaving: (saving: boolean) => void;
-  onSave: (href?: string) => void;
+  onSave: (confirmation: QuickAddConfirmation) => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
   const [options, setOptions] = useState<Options | null>(null);
@@ -135,12 +148,36 @@ export function QuickAdd({
       const result = (await response.json()) as {
         error?: string;
         account?: { id: string };
+        ask?: ScopedRecord & { id: string };
+        activity?: ScopedRecord;
       };
       if (!response.ok) {
         setError(result.error ?? "Could not save. Try again.");
         return;
       }
-      onSave(result.account?.id ? `/accounts/${result.account.id}` : undefined);
+      if (kind === "account" && result.account) {
+        onSave({
+          message: "Account created.",
+          href: `/accounts/${result.account.id}`,
+          linkLabel: "View account",
+        });
+      } else if (kind === "ask" && result.ask) {
+        onSave({
+          message: "Ask created.",
+          href: `${recordPath(result.ask)}?tab=asks#ask-${result.ask.id}`,
+          linkLabel: "View ask",
+        });
+      } else if (kind === "activity" && result.activity) {
+        onSave({
+          message: "Activity logged.",
+          href: `${recordPath(result.activity)}?tab=activity`,
+          linkLabel: "View activity",
+        });
+      } else {
+        setError(
+          "Could not confirm the save. Check the record before retrying.",
+        );
+      }
     } catch {
       setError("Could not reach the workspace. Try again.");
     } finally {
