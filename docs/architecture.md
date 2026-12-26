@@ -1,6 +1,6 @@
 # Architecture
 
-Rigour is a single Next.js application. Next.js serves both the landing page and the health API; there is no separate backend service. The browser doesn't connect to PostgreSQL directly.
+Rigour is a single Next.js application. Next.js serves the workspace, sign-in pages, and APIs; there is no separate backend service. The browser doesn't connect to PostgreSQL directly.
 
 ## Request flow
 
@@ -8,18 +8,26 @@ Rigour is a single Next.js application. Next.js serves both the landing page and
 flowchart LR
     Browser["Browser"]
     subgraph Next["Next.js App Router"]
-        Home["/ — landing page"]
+        Home["/ — protected workspace"]
+        Access["Sign-in pages and /api/auth routes"]
+        Session["Session and user lookup"]
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM + pg connection pool"]
     end
     Postgres[("PostgreSQL 16")]
     Browser -->|GET /| Home
+    Browser --> Access
+    Home --> Session
+    Access --> Session
+    Session --> Db
     Browser -->|"SystemStatus fetches GET /api/health"| Health
     Health -->|"getDb() when DATABASE_URL is set"| Db
     Db -->|SELECT 1| Postgres
 ```
 
-The client component [`SystemStatus`](../src/components/system-status.tsx) fetches the health route on mount and when you select **Refresh status**. The [route handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process.
+The [workspace layout](../src/app/%28app%29/layout.tsx) resolves the signed session cookie and looks up the user before rendering `/`, `/accounts`, `/deployments`, or `/feedback`. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
+
+The Command Center's client component [`SystemStatus`](../src/components/system-status.tsx) fetches the public health route on mount and when you select **Refresh status**. The [route handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process.
 
 | `DATABASE_URL` and probe result | HTTP  | JSON `status` | JSON `database`  |
 | ------------------------------- | ----- | ------------- | ---------------- |
@@ -116,16 +124,16 @@ All four account links are required and use `ON DELETE CASCADE`: deleting an acc
 
 ## Code and tests
 
-| Path                                    | Purpose                                            |
-| --------------------------------------- | -------------------------------------------------- |
-| [`src/app/`](../src/app/)               | Next.js routes, layout, and global Tailwind styles |
-| [`src/components/`](../src/components/) | Landing-page UI, including the health indicator    |
-| [`src/db/`](../src/db/)                 | Drizzle client, tables, relations, and seed        |
-| [`src/lib/`](../src/lib/)               | Shared health types and UI utilities               |
-| [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal             |
+| Path                                    | Purpose                                               |
+| --------------------------------------- | ----------------------------------------------------- |
+| [`src/app/`](../src/app/)               | Next.js routes, layout, and global Tailwind styles    |
+| [`src/components/`](../src/components/) | Workspace, sign-in, and shared UI                     |
+| [`src/db/`](../src/db/)                 | Drizzle client, tables, relations, and seed           |
+| [`src/lib/`](../src/lib/)               | Authentication, sessions, health types, and utilities |
+| [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal                |
 
-Vitest covers the health handler, schema metadata, fixtures, and utility functions without PostgreSQL. An [opt-in integration test](../src/db/database.test.ts) exercises the actual migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+Vitest covers authentication and session helpers, auth and health handlers, schema metadata, fixtures, and utility functions without PostgreSQL. An [opt-in integration test](../src/db/database.test.ts) exercises the actual migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
 ## Current scope and direction
 
-Today Rigour is a foundation preview: a status page and API, plus the schema and local demo fixtures. The planned v1 is a single-workspace internal CRM with record management, ask triage, follow-ups, and status and feedback exports. Slack, Linear, and GitHub are planned as link-outs, not synced integrations. Sign-in and CRM workflows are not implemented yet; a customer portal and AI are out of scope for v1.
+Today Rigour is a foundation preview with first-account signup, sign-in, a protected workspace shell, a public health API, and local demo fixtures. Accounts, Deployments, and Product Feedback are placeholder views. The planned v1 is a single-workspace internal CRM with record management, ask triage, follow-ups, and status and feedback exports. Slack, Linear, and GitHub are planned as link-outs, not synced integrations. A customer portal and AI are out of scope for v1.

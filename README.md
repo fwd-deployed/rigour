@@ -2,7 +2,7 @@
 
 Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-**Current status: foundation preview.** You can run the landing page and database health check, apply the PostgreSQL schema, and load demo data. There is no sign-in or CRM record management yet.
+**Current status: foundation preview.** You can create the first workspace account, sign in to the workspace shell, and load demo data into PostgreSQL. CRM record management is not yet implemented.
 
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
 
@@ -23,7 +23,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). For more detail, including how to verify the database connection, see [local setup](docs/local-setup.md).
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the first workspace account, then use [localhost:3000/login](http://localhost:3000/login) to sign in on subsequent visits. See [local setup](docs/local-setup.md) for session configuration and database verification.
 
 ## Documentation
 
@@ -36,7 +36,7 @@ Open [localhost:3000](http://localhost:3000). For more detail, including how to 
 | Path                                 | Purpose                                    |
 | ------------------------------------ | ------------------------------------------ |
 | [`src/app/`](src/app/)               | Next.js pages, API routes, and styles      |
-| [`src/components/`](src/components/) | Landing page components and UI primitives  |
+| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI          |
 | [`src/db/`](src/db/)                 | Database connection, schema, and demo seed |
 | [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata      |
 

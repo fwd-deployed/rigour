@@ -22,6 +22,8 @@ cp .env.example .env
 
 Run the remaining commands from the repository root. Copy [`.env.example`](../.env.example) only on first setup so you don't overwrite local settings. Its `DATABASE_URL` points to the Compose database on `localhost:5432`. The example credentials are for local development only. Keep `.env` out of Git.
 
+Leave `SESSION_SECRET` blank for local development and Rigour generates a process-local secret. Restarting the server invalidates those sessions. To retain sessions across restarts, set a unique random secret of at least 32 bytes, for example with the output of `openssl rand -hex 32`.
+
 ## 2. Start PostgreSQL
 
 ```sh
@@ -38,7 +40,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-The migration creates the schema from the checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users aren't sign-in accounts, and the landing page does not display the seeded records.
+The migration creates the schema from the checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup. The workspace shell doesn't display seeded CRM records yet.
 
 ## 4. Start and verify the app
 
@@ -46,15 +48,19 @@ The migration creates the schema from the checked-in SQL. The optional seed load
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and look for **Connected** under **Database status**. Then open [http://localhost:3000/api/health](http://localhost:3000/api/health); the browser makes a `GET` request.
+1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created. Do this privately before exposing a new instance.
+2. Open [http://localhost:3000](http://localhost:3000). The Command Center should show **Connected** under **Database status**. Without a valid session, the workspace redirects to [http://localhost:3000/login](http://localhost:3000/login).
+3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) to make a public `GET` request. It does not require a session.
 
-| HTTP response | JSON `database`  | Meaning                                                         |
-| ------------- | ---------------- | --------------------------------------------------------------- |
-| `200`         | `connected`      | PostgreSQL answered `SELECT 1`.                                 |
-| `200`         | `not_configured` | No `DATABASE_URL` is set. The landing page still works.         |
-| `503`         | `error`          | A configured database could not be reached or failed the probe. |
+| HTTP response | JSON `database`  | Meaning                                                           |
+| ------------- | ---------------- | ----------------------------------------------------------------- |
+| `200`         | `connected`      | PostgreSQL answered `SELECT 1`.                                   |
+| `200`         | `not_configured` | No `DATABASE_URL` is set. Sign-in requires a configured database. |
+| `503`         | `error`          | A configured database could not be reached or failed the probe.   |
 
 A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
+
+If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
 
 ## Checks and tests
 
@@ -87,7 +93,7 @@ docker compose down -v
 docker compose up -d postgres
 ```
 
-**This deletes all data in the local Compose database volume.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`.
+**This deletes all data in the local Compose database volume, including your workspace account.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`, then create a new account at `/signup`.
 
 ## Troubleshooting
 
@@ -97,3 +103,4 @@ docker compose up -d postgres
 - **Not configured:** Check that `.env` is at the repository root and contains `DATABASE_URL`, then restart Next.js.
 - **Unavailable / HTTP 503:** Check `docker compose ps postgres` and `docker compose logs postgres`. Verify the host, port, database name, and credentials in `DATABASE_URL`, including any value exported in your shell that could override `.env`.
 - **Connected but seed fails:** Make sure `npm run db:migrate` succeeded against the same database. If demo fixtures conflict with local data, use a clean local database rather than deleting records you need.
+- **Signup is unavailable:** If an account already exists, use `/login`. For a fresh database, confirm that migrations succeeded and that `SESSION_SECRET` is either empty in development or at least 32 bytes when set.
