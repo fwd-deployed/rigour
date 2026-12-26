@@ -1,1 +1,286 @@
-export {};
+import { relations, sql } from "drizzle-orm";
+import {
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const accountTier = pgEnum("account_tier", [
+  "Enterprise",
+  "Mid-Market",
+  "Startup",
+]);
+export const accountHealth = pgEnum("account_health", [
+  "Green",
+  "Yellow",
+  "Red",
+]);
+export const deploymentStage = pgEnum("deployment_stage", [
+  "Scoping",
+  "Validation",
+  "Building",
+  "Live",
+  "Handover",
+  "Paused",
+]);
+export const contactPersona = pgEnum("contact_persona", [
+  "Champion",
+  "Technical Lead",
+  "Exec Sponsor",
+  "Operator",
+]);
+export const askKind = pgEnum("ask_kind", [
+  "Delivery Task",
+  "Blocker",
+  "Product Feedback",
+  "Integration Promise",
+]);
+export const askWaitingOn = pgEnum("ask_waiting_on", [
+  "FDE",
+  "Customer",
+  "Core Product",
+]);
+export const askStatus = pgEnum("ask_status", [
+  "Open",
+  "In Progress",
+  "Blocked",
+  "Done",
+  "Won't Do",
+]);
+export const askPriority = pgEnum("ask_priority", ["P0", "P1", "P2"]);
+export const activityKind = pgEnum("activity_kind", [
+  "Call",
+  "Slack Decision",
+  "Milestone",
+  "Note",
+  "Follow-up",
+]);
+
+const timestamps = () => ({
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const users = pgTable("users", {
+  id: uuid().defaultRandom().primaryKey(),
+  email: text().notNull().unique(),
+  name: text().notNull(),
+  passwordHash: text("password_hash").notNull(),
+  ...timestamps(),
+});
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    name: text().notNull(),
+    domain: text().notNull().unique(),
+    tier: accountTier().notNull(),
+    arr: integer(),
+    health: accountHealth().default("Green").notNull(),
+    fdeOwnerId: uuid("fde_owner_id")
+      .notNull()
+      .references(() => users.id),
+    partnerOwner: text("partner_owner"),
+    slackChannelUrl: text("slack_channel_url"),
+    docsUrl: text("docs_url"),
+    environmentNotes: text("environment_notes"),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    ...timestamps(),
+  },
+  (table) => [index("accounts_fde_owner_idx").on(table.fdeOwnerId)],
+);
+
+export const deployments = pgTable(
+  "deployments",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    stage: deploymentStage().notNull(),
+    targetGoLiveDate: date("target_go_live_date"),
+    successCriteria: text("success_criteria"),
+    promisedIntegrations: text("promised_integrations"),
+    complianceNotes: text("compliance_notes"),
+    repoUrl: text("repo_url"),
+    trackerUrl: text("tracker_url"),
+    fdeOwnerId: uuid("fde_owner_id")
+      .notNull()
+      .references(() => users.id),
+    ...timestamps(),
+  },
+  (table) => [
+    index("deployments_account_idx").on(table.accountId),
+    index("deployments_fde_owner_idx").on(table.fdeOwnerId),
+  ],
+);
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    email: text(),
+    roleTitle: text("role_title"),
+    persona: contactPersona().notNull(),
+    commsChannel: text("comms_channel"),
+    ...timestamps(),
+  },
+  (table) => [index("contacts_account_idx").on(table.accountId)],
+);
+
+export const asks = pgTable(
+  "asks",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+      onDelete: "set null",
+    }),
+    title: text().notNull(),
+    description: text(),
+    kind: askKind().notNull(),
+    waitingOn: askWaitingOn("waiting_on").notNull(),
+    status: askStatus().notNull(),
+    priority: askPriority().notNull(),
+    externalUrl: text("external_url"),
+    tags: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    index("asks_account_idx").on(table.accountId),
+    index("asks_deployment_idx").on(table.deploymentId),
+  ],
+);
+
+export const activities = pgTable(
+  "activities",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+      onDelete: "set null",
+    }),
+    askId: uuid("ask_id").references(() => asks.id, { onDelete: "set null" }),
+    kind: activityKind().notNull(),
+    summary: text().notNull(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    index("activities_account_occurred_idx").on(
+      table.accountId,
+      table.occurredAt,
+    ),
+    index("activities_deployment_idx").on(table.deploymentId),
+    index("activities_ask_idx").on(table.askId),
+    index("activities_author_idx").on(table.authorId),
+  ],
+);
+
+export const usersRelations = relations(users, ({ many }) => ({
+  accounts: many(accounts),
+  deployments: many(deployments),
+  activities: many(activities),
+}));
+
+export const accountsRelations = relations(accounts, ({ one, many }) => ({
+  fdeOwner: one(users, {
+    fields: [accounts.fdeOwnerId],
+    references: [users.id],
+  }),
+  deployments: many(deployments),
+  contacts: many(contacts),
+  asks: many(asks),
+  activities: many(activities),
+}));
+
+export const deploymentsRelations = relations(deployments, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [deployments.accountId],
+    references: [accounts.id],
+  }),
+  fdeOwner: one(users, {
+    fields: [deployments.fdeOwnerId],
+    references: [users.id],
+  }),
+  asks: many(asks),
+  activities: many(activities),
+}));
+
+export const contactsRelations = relations(contacts, ({ one }) => ({
+  account: one(accounts, {
+    fields: [contacts.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+export const asksRelations = relations(asks, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [asks.accountId],
+    references: [accounts.id],
+  }),
+  deployment: one(deployments, {
+    fields: [asks.deploymentId],
+    references: [deployments.id],
+  }),
+  activities: many(activities),
+}));
+
+export const activitiesRelations = relations(activities, ({ one }) => ({
+  account: one(accounts, {
+    fields: [activities.accountId],
+    references: [accounts.id],
+  }),
+  deployment: one(deployments, {
+    fields: [activities.deploymentId],
+    references: [deployments.id],
+  }),
+  ask: one(asks, {
+    fields: [activities.askId],
+    references: [asks.id],
+  }),
+  author: one(users, {
+    fields: [activities.authorId],
+    references: [users.id],
+  }),
+}));
+
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type Account = typeof accounts.$inferSelect;
+export type NewAccount = typeof accounts.$inferInsert;
+export type Deployment = typeof deployments.$inferSelect;
+export type NewDeployment = typeof deployments.$inferInsert;
+export type Contact = typeof contacts.$inferSelect;
+export type NewContact = typeof contacts.$inferInsert;
+export type Ask = typeof asks.$inferSelect;
+export type NewAsk = typeof asks.$inferInsert;
+export type Activity = typeof activities.$inferSelect;
+export type NewActivity = typeof activities.$inferInsert;

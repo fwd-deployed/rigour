@@ -1,0 +1,98 @@
+import { getTableConfig } from "drizzle-orm/pg-core";
+import { describe, expect, it } from "vitest";
+import * as schema from "./schema";
+
+describe("Rigour schema", () => {
+  it("defines the v1 enums", () => {
+    expect(schema.accountTier.enumValues).toEqual([
+      "Enterprise",
+      "Mid-Market",
+      "Startup",
+    ]);
+    expect(schema.accountHealth.enumValues).toEqual(["Green", "Yellow", "Red"]);
+    expect(schema.deploymentStage.enumValues).toEqual([
+      "Scoping",
+      "Validation",
+      "Building",
+      "Live",
+      "Handover",
+      "Paused",
+    ]);
+    expect(schema.contactPersona.enumValues).toEqual([
+      "Champion",
+      "Technical Lead",
+      "Exec Sponsor",
+      "Operator",
+    ]);
+    expect(schema.askKind.enumValues).toEqual([
+      "Delivery Task",
+      "Blocker",
+      "Product Feedback",
+      "Integration Promise",
+    ]);
+    expect(schema.askWaitingOn.enumValues).toEqual([
+      "FDE",
+      "Customer",
+      "Core Product",
+    ]);
+    expect(schema.askStatus.enumValues).toEqual([
+      "Open",
+      "In Progress",
+      "Blocked",
+      "Done",
+      "Won't Do",
+    ]);
+    expect(schema.askPriority.enumValues).toEqual(["P0", "P1", "P2"]);
+    expect(schema.activityKind.enumValues).toEqual([
+      "Call",
+      "Slack Decision",
+      "Milestone",
+      "Note",
+      "Follow-up",
+    ]);
+  });
+
+  it("puts defaults and delete policies on the database schema", () => {
+    const tables = [
+      schema.users,
+      schema.accounts,
+      schema.deployments,
+      schema.contacts,
+      schema.asks,
+      schema.activities,
+    ];
+    for (const table of tables) {
+      expect(table.id).toMatchObject({ primary: true, hasDefault: true });
+    }
+
+    expect(schema.users.email.isUnique).toBe(true);
+    expect(schema.accounts.health.default).toBe("Green");
+    expect(schema.accounts.arr.notNull).toBe(false);
+    expect(schema.asks.tags.getSQLType()).toBe("text[]");
+
+    for (const table of [
+      schema.deployments,
+      schema.contacts,
+      schema.asks,
+      schema.activities,
+    ]) {
+      const key = getTableConfig(table).foreignKeys.find(
+        (key) => key.reference().foreignTable === schema.accounts,
+      );
+      expect(key?.reference().columns).toEqual([table.accountId]);
+      expect(key?.onDelete).toBe("cascade");
+    }
+
+    for (const [table, column] of [
+      [schema.asks, schema.asks.deploymentId],
+      [schema.activities, schema.activities.deploymentId],
+      [schema.activities, schema.activities.askId],
+    ] as const) {
+      const key = getTableConfig(table).foreignKeys.find((key) =>
+        key.reference().columns.includes(column),
+      );
+      expect(column.notNull).toBe(false);
+      expect(key?.onDelete).toBe("set null");
+    }
+  });
+});
