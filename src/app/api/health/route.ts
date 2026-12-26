@@ -18,16 +18,17 @@ export async function GET() {
     database = "error";
   }
 
+  const failed = database === "error";
   return Response.json(
     {
-      status: "ok",
+      status: failed ? "error" : "ok",
       app: "rigour",
       version,
       database,
       timestamp: new Date().toISOString(),
     } satisfies HealthResponse,
     {
-      status: database === "error" ? 503 : 200,
+      status: failed ? 503 : 200,
       headers: { "Cache-Control": "no-store" },
     },
   );

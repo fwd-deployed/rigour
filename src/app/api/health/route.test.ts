@@ -38,7 +38,10 @@ describe("GET /api/health", () => {
     getDb.mockReturnValue(null);
     const response = await GET();
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ database: "not_configured" });
+    expect(await response.json()).toMatchObject({
+      database: "not_configured",
+      status: "ok",
+    });
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -48,7 +51,10 @@ describe("GET /api/health", () => {
     const response = await GET();
     expect(response.status).toBe(503);
     const text = await response.text();
-    expect(JSON.parse(text)).toMatchObject({ database: "error" });
+    expect(JSON.parse(text)).toMatchObject({
+      database: "error",
+      status: "error",
+    });
     expect(text).not.toContain("Connection details");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
