@@ -1,0 +1,117 @@
+"use client";
+
+import {
+  Building2,
+  LayoutDashboard,
+  Layers3,
+  LogOut,
+  MessageSquare,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import type { WorkspaceUser } from "@/lib/auth-store";
+import { cn } from "@/lib/utils";
+import { BrandMark } from "./brand";
+
+const links = [
+  { href: "/", label: "Command Center", icon: LayoutDashboard },
+  { href: "/accounts", label: "Accounts", icon: Building2 },
+  { href: "/deployments", label: "Deployments", icon: Layers3 },
+  { href: "/feedback", label: "Product Feedback", icon: MessageSquare },
+];
+
+export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
+  const pathname = usePathname();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState(false);
+  const initials = user.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.slice(0, 1).toUpperCase())
+    .join("");
+
+  async function signOut() {
+    setError(false);
+    setWorking(true);
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (response.ok) {
+        window.location.replace("/login");
+        return;
+      }
+    } catch {}
+    setWorking(false);
+    setError(true);
+  }
+
+  return (
+    <aside className="flex flex-col border-b border-border bg-card px-4 py-4 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0 md:px-5 md:py-6">
+      <Link
+        href="/"
+        className="flex w-fit items-center gap-2.5 text-xl font-bold tracking-tight"
+      >
+        <BrandMark className="text-primary" /> Rigour
+      </Link>
+      <p className="mt-6 mb-2 px-2 text-xs font-semibold tracking-[.12em] text-muted-foreground uppercase md:mt-10">
+        Workspace
+      </p>
+      <nav
+        aria-label="Workspace navigation"
+        className="grid grid-cols-2 gap-1 md:grid-cols-1"
+      >
+        {links.map(({ href, label, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className={cn(
+              "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted",
+              pathname === href &&
+                "bg-accent text-accent-foreground hover:bg-accent",
+            )}
+          >
+            <Icon aria-hidden className="size-4 shrink-0" /> {label}
+          </Link>
+        ))}
+      </nav>
+      <div className="mt-4 border-t border-border pt-3 md:mt-auto">
+        <div className="flex min-w-0 items-center gap-2.5 px-2">
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-xs font-bold text-primary"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold" title={user.name}>
+              {user.name}
+            </p>
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={user.email}
+            >
+              {user.email}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          disabled={working}
+          className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-60"
+        >
+          <LogOut aria-hidden className="size-4" /> Sign out
+        </button>
+        {error && (
+          <p role="alert" className="mt-1 px-2 text-sm text-destructive">
+            Could not sign out. Try again.
+          </p>
+        )}
+      </div>
+    </aside>
+  );
+}
