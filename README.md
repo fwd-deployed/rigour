@@ -8,7 +8,9 @@
 
 Rigour is an open-source CRM for Forward Deployed Engineers. The v1 plan is an internal, single-workspace tool for managing accounts, deployments, contacts, asks, and activities. Slack, Linear, and GitHub are link-outs only; there is no customer portal or AI in v1.
 
-This foundation preview includes a single-workspace sign-in, the workspace shell, and a PostgreSQL domain schema with sample data for local development. CRM workflows are not yet included.
+Rigour includes a Command Center for triage, account and deployment workflows, Cmd+K search and quick-add, Product Feedback, and Markdown exports.
+
+For production, see the [self-hosting guide](docs/self-hosting.md) and [v1 release checklist](docs/v1-release-checklist.md).
 
 ## Run locally
 
@@ -51,5 +53,16 @@ Production requires a unique random `SESSION_SECRET` of at least 32 bytes (gener
 Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and `npm run build`. These commands also run in GitHub Actions. Unit tests and production builds do not require a database.
 
 To include the PostgreSQL integration test locally, run `node --env-file=.env node_modules/vitest/vitest.mjs run`. Use a local role with permission to create databases; the test creates and removes a disposable database instead of modifying the one named in `DATABASE_URL`.
+
+Run the Playwright workflows against a production build with a local PostgreSQL role that can create databases:
+
+```sh
+docker compose up -d --wait postgres
+npm run build
+npx playwright install chromium
+E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
+```
+
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
 
 Rigour is licensed under the [MIT License](LICENSE).
