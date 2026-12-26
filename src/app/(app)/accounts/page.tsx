@@ -74,7 +74,7 @@ export default async function Accounts({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <WorkspaceHeading
           title="Accounts"
-          description="Customer health, owners, and activity."
+          description="Customer health, owners, and activity"
         />
         <AccountActions owners={owners} defaultOwner={user.id} />
       </div>
@@ -169,7 +169,7 @@ export default async function Accounts({
               {filtered ? "No accounts match these filters" : "No accounts yet"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {filtered ? "Try fewer filters." : "Add your first account."}
+              {filtered ? "Try fewer filters" : "Add your first account"}
             </p>
           </div>
         )}

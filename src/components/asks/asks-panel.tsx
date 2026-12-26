@@ -165,11 +165,11 @@ export function AsksPanel({
                 ({ id }) => ask.deploymentId === id,
               );
               const priorityVariant =
-                ask.priority !== "P2" &&
-                ask.status !== "Done" &&
-                ask.status !== "Won't Do"
-                  ? priorityVariants[ask.priority]
-                  : undefined;
+                ask.priority === "P2"
+                  ? "outline"
+                  : ask.status !== "Done" && ask.status !== "Won't Do"
+                    ? priorityVariants[ask.priority]
+                    : undefined;
               return (
                 <li
                   id={`ask-${ask.id}`}

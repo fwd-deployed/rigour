@@ -214,7 +214,7 @@ export function TriageDashboard({
             Command Center
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Follow-ups, blockers, and go-lives.
+            Follow-ups, blockers, and go-lives
           </p>
         </div>
         <SegmentedNav

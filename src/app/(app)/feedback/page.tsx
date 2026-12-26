@@ -113,7 +113,7 @@ export default async function Feedback({
     <>
       <WorkspaceHeading
         title="Product Feedback"
-        description="Customer requests and recurring themes."
+        description="Customer requests and recurring themes"
       />
       <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(({ label, value, icon: Icon }) => (

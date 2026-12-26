@@ -116,7 +116,7 @@ export default async function Deployments({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <WorkspaceHeading
           title="Deployments"
-          description="Track stages and go-live dates."
+          description="Track stages and go-live dates"
         />
         <DeploymentActions
           accounts={accounts}

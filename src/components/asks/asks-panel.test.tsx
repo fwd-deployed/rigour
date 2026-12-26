@@ -47,6 +47,16 @@ describe("AsksPanel", () => {
     expect(markup).toContain("<span>Blocker</span><span>P0</span>");
   });
 
+  it.each(["Open", "Done"] as const)(
+    "places a neutral P2 badge before other metadata on a %s ask",
+    (status) => {
+      const markup = render([{ ...ask, priority: "P2", status }]);
+      expect(markup).toMatch(
+        /Confirm cutover<\/h3><div[^>]+><span class="[^"]*border-border text-muted-foreground">P2<\/span><span>Blocker<\/span>/,
+      );
+    },
+  );
+
   it("shows the empty message when there are no asks", () => {
     expect(render([])).toContain("No asks yet.");
   });
