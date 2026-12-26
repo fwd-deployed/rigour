@@ -6,50 +6,49 @@
 
 # Rigour
 
-Rigour is an open-source CRM for Forward Deployed Engineers. The v1 plan is an internal, single-workspace tool for managing accounts, deployments, contacts, asks, and activities. Slack, Linear, and GitHub are link-outs only; there is no customer portal or AI in v1.
+Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-This foundation preview includes a single-workspace sign-in, the workspace shell, and a PostgreSQL domain schema with sample data for local development. CRM workflows are not yet included.
+**Current status: foundation preview.** You can sign in to a single workspace, manage customer accounts and their contacts, and load demo data into PostgreSQL. Deployment management, ask and activity workflows, and product feedback views are still planned.
 
-## Run locally
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
 
-Install Node.js 24 (or run `nvm use`) and Docker with Docker Compose. From the repository root, on the first run:
+## Quick start
 
-```sh
-docker compose up -d --wait && cp .env.example .env && npm install && npm run db:migrate && npm run dev
-```
+With Git, Node.js 24, npm, and Docker with Compose installed:
 
-Open [localhost:3000](http://localhost:3000). The public [health endpoint](http://localhost:3000/api/health) checks PostgreSQL when `DATABASE_URL` is configured. A configured database that fails the check produces HTTP 503.
-
-On subsequent runs, use `docker compose up -d && npm run dev`. Stop Postgres with `docker compose down`; the named volume preserves its data. The example credentials are for local development only.
-
-### Database setup
-
-With PostgreSQL running and `.env` configured, apply the checked-in migrations and optionally load demo records:
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
 
 ```sh
+git clone https://github.com/fwd-deployed/rigour.git
+cd rigour
+npm ci
+cp .env.example .env
+docker compose up -d postgres
+docker compose ps postgres
+# Wait for PostgreSQL to show "healthy" before continuing.
 npm run db:migrate
-npm run db:seed
+# Optional: npm run db:seed
+npm run dev
 ```
 
-Run the seed only against a development database. It inserts sample records with stable IDs and leaves existing fixture rows unchanged on reruns. Demo users are not sign-in accounts. When changing the schema, use `npm run db:generate -- --name <migration-name>` to generate the next migration.
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the first workspace account, then use [localhost:3000/login](http://localhost:3000/login) to sign in on subsequent visits. See [local setup](docs/local-setup.md) for session configuration and database verification.
 
-### First sign-in
+## Documentation
 
-Open `/signup` to create the first workspace account, then use `/login` thereafter. Public signup closes after the first usable account is created, even if demo rows were seeded first. Do initial setup on a private connection before exposing a new instance.
+- [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
+- [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
+- [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 
-Production requires a unique random `SESSION_SECRET` of at least 32 bytes (generate it with `openssl rand -hex 32`). Store it outside Git. Local development can use a randomly generated, process-local secret; those sessions expire on app restart. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team. Set `APP_URL` to the public origin (for example, `https://crm.example.com`) so link previews load the Open Graph image from it.
+## Repository layout
 
-## Architecture
+| Path                                 | Purpose                                            |
+| ------------------------------------ | -------------------------------------------------- |
+| [`src/app/`](src/app/)               | Next.js pages, API routes, and styles              |
+| [`src/components/`](src/components/) | Workspace, sign-in, and shared UI                  |
+| [`src/db/`](src/db/)                 | Database connection, schema, and demo seed         |
+| [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata              |
+| [`public/`](public/)                 | Static brand assets, icons, and link preview image |
 
-- `src/app/`: Next.js App Router pages, Tailwind theme, and health endpoint.
-- `src/components/`: landing-page UI and shadcn-compatible primitives.
-- `src/db/`: Drizzle connection, relational schema, and demo seed.
-- `drizzle/`: versioned SQL migrations and Drizzle metadata.
-
-## Checks
-
-Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and `npm run build`. These commands also run in GitHub Actions. Unit tests and production builds do not require a database.
-
-To include the PostgreSQL integration test locally, run `node --env-file=.env node_modules/vitest/vitest.mjs run`. Use a local role with permission to create databases; the test creates and removes a disposable database instead of modifying the one named in `DATABASE_URL`.
+## License
 
 Rigour is licensed under the [MIT License](LICENSE).

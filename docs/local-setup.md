@@ -1,0 +1,110 @@
+# Local setup
+
+## Prerequisites
+
+- Git.
+- Node.js 24 and npm. If you use nvm, run `nvm install` and `nvm use` from the repository root to select the version in [`.nvmrc`](../.nvmrc).
+- Docker with the Docker Compose plugin (`docker compose`). Start Docker before running the database commands.
+
+## 1. Install dependencies and configure the environment
+
+```sh
+git clone https://github.com/fwd-deployed/rigour.git
+cd rigour
+```
+
+If you use nvm, activate Node.js 24 now with `nvm install` and `nvm use`. Then install dependencies and create your local config:
+
+```sh
+npm ci
+cp .env.example .env
+```
+
+Run the remaining commands from the repository root. Copy [`.env.example`](../.env.example) only on first setup so you don't overwrite local settings. Its `DATABASE_URL` points to the Compose database on `localhost:5432`. The example credentials are for local development only. Keep `.env` out of Git.
+
+Leave `SESSION_SECRET` blank for local development and Rigour generates a process-local secret. Restarting the server invalidates those sessions. To retain sessions across restarts, set a unique random secret of at least 32 bytes, for example with the output of `openssl rand -hex 32`.
+
+## 2. Start PostgreSQL
+
+```sh
+docker compose up -d postgres
+docker compose ps postgres
+```
+
+Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) runs PostgreSQL 16 and binds its port to the local machine only. Next.js runs separately on your host.
+
+## 3. Migrate and optionally seed
+
+```sh
+npm run db:migrate
+npm run db:seed
+```
+
+The migrations bring the database up to date from checked-in SQL. The optional seed loads demo records into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup. If you seed the database, you can see the demo accounts at [`/accounts`](http://localhost:3000/accounts) after signing in. Open an account to see its contacts.
+
+## 4. Start and verify the app
+
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
+
+```sh
+npm run dev
+```
+
+1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created.
+2. Open [http://localhost:3000](http://localhost:3000). The Command Center should show **Connected** under **Database status**. Without a valid session, the workspace redirects to [http://localhost:3000/login](http://localhost:3000/login).
+3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) to make a public `GET` request. It does not require a session.
+
+| HTTP response | JSON `database`  | Meaning                                                           |
+| ------------- | ---------------- | ----------------------------------------------------------------- |
+| `200`         | `connected`      | PostgreSQL answered `SELECT 1`.                                   |
+| `200`         | `not_configured` | No `DATABASE_URL` is set. Sign-in requires a configured database. |
+| `503`         | `error`          | A configured database could not be reached or failed the probe.   |
+
+A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
+
+If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
+
+Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image.
+
+## Checks and tests
+
+Run the same checks as CI:
+
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+```
+
+Use `npm run format` to apply Prettier formatting. The standard checks don't require PostgreSQL. The database integration test is skipped unless `DATABASE_URL` is in the test process's environment. To run the suite with PostgreSQL, start the local service and explicitly load `.env`:
+
+```sh
+node --env-file=.env node_modules/vitest/vitest.mjs run
+```
+
+Use a local role with `CREATEDB` permission (the default Compose role can create databases). The integration test connects using `DATABASE_URL`, creates a disposable database to test the migrations and seed, then drops it. It does not apply migrations or fixtures to the database named in the URL.
+
+## Stop or reset PostgreSQL
+
+Stop the Next.js dev server with Ctrl+C. To stop PostgreSQL and preserve the database volume, run `docker compose down`. On the next session, run `docker compose up -d postgres`, wait for it to be healthy, apply any new migrations with `npm run db:migrate`, and run `npm run dev`.
+
+To start from an empty **local Compose** database:
+
+```sh
+docker compose down -v
+docker compose up -d postgres
+```
+
+**This deletes all data in the local Compose database volume, including your workspace account.** Once the service is healthy again, rerun `npm run db:migrate` and optionally `npm run db:seed`. Keep the instance private until you've created a new account at `/signup`.
+
+## Troubleshooting
+
+- **Node version mismatch:** Run `node --version`. If you're using nvm, run `nvm use` from the repository root before installing dependencies.
+- **Docker daemon unavailable:** Start Docker and run `docker compose ps postgres` again.
+- **Port 5432 already in use:** Stop the other local PostgreSQL service or change the Compose host port and update `DATABASE_URL` to match.
+- **Not configured:** Check that `.env` is at the repository root and contains `DATABASE_URL`, then restart Next.js.
+- **Unavailable / HTTP 503:** Check `docker compose ps postgres` and `docker compose logs postgres`. Verify the host, port, database name, and credentials in `DATABASE_URL`, including any value exported in your shell that could override `.env`.
+- **Connected but seed fails:** Make sure `npm run db:migrate` succeeded against the same database. If demo fixtures conflict with local data, use a clean local database rather than deleting records you need.
+- **Signup is unavailable:** If an account already exists, use `/login`. For a fresh database, confirm that migrations succeeded and that `SESSION_SECRET` is either empty in development or at least 32 bytes when set.
