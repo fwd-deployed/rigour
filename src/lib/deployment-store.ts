@@ -6,10 +6,11 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   or,
 } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, deployments, users } from "@/db/schema";
+import { accounts, activities, asks, deployments, users } from "@/db/schema";
 import type { DeploymentFields, DeploymentFilters } from "./deployments";
 
 function database() {
@@ -109,7 +110,8 @@ export async function updateDeployment(
   fields: Partial<DeploymentFields>,
 ) {
   const record = await database().transaction(async (tx) => {
-    if (fields.accountId) await checkAccount(tx, fields.accountId);
+    const { accountId } = fields;
+    if (accountId) await checkAccount(tx, accountId);
     const [updated] = await tx
       .update(deployments)
       .set({ ...fields, updatedAt: new Date() })
@@ -120,6 +122,21 @@ export async function updateDeployment(
         ),
       )
       .returning({ id: deployments.id });
+    if (updated && accountId) {
+      await tx
+        .update(asks)
+        .set({ accountId })
+        .where(and(eq(asks.deploymentId, id), ne(asks.accountId, accountId)));
+      await tx
+        .update(activities)
+        .set({ accountId })
+        .where(
+          and(
+            eq(activities.deploymentId, id),
+            ne(activities.accountId, accountId),
+          ),
+        );
+    }
     return updated;
   });
   return record ? getDeployment(record.id) : undefined;

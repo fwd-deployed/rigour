@@ -3,7 +3,12 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import {
+  InvalidDeploymentAccount,
+  updateDeployment,
+} from "@/lib/deployment-store";
+import * as databaseModule from "./index";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
 
@@ -83,6 +88,56 @@ it.skipIf(!connectionString)(
       expect(firewall?.account.name).toBe("Meridian Logistics");
       expect(firewall?.activities).toHaveLength(1);
       expect(firewall?.deployment?.title).toBe("Warehouse dispatch events");
+      const deploymentId = firewall!.deployment!.id;
+      const originalAccount = firewall!.accountId;
+      const northstar = first[1].find(
+        ({ name }) => name === "Northstar Health",
+      )!;
+      const getDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+      try {
+        await expect(
+          updateDeployment(deploymentId, { accountId: randomUUID() }),
+        ).rejects.toBeInstanceOf(InvalidDeploymentAccount);
+        expect(await snapshot()).toEqual(first);
+
+        const moved = await updateDeployment(deploymentId, {
+          accountId: northstar.id,
+        });
+        expect(moved?.accountId).toBe(northstar.id);
+        const [, , , , movedAsks, movedActivities] = await snapshot();
+        for (const [actual, before] of [
+          [movedAsks, first[4]],
+          [movedActivities, first[5]],
+        ] as const) {
+          expect(actual).toEqual(
+            before.map((row) =>
+              row.deploymentId === deploymentId
+                ? { ...row, accountId: northstar.id }
+                : row,
+            ),
+          );
+        }
+
+        const [unlinkedDeployment] = await db
+          .insert(schema.deployments)
+          .values({
+            accountId: originalAccount,
+            title: "Unlinked deployment",
+            stage: "Scoping",
+            fdeOwnerId: firewall!.deployment!.fdeOwnerId,
+          })
+          .returning({ id: schema.deployments.id });
+        const movedUnlinked = await updateDeployment(unlinkedDeployment.id, {
+          accountId: northstar.id,
+        });
+        expect(movedUnlinked?.accountId).toBe(northstar.id);
+        const [, , , , unlinkedAsks, unlinkedActivities] = await snapshot();
+        expect(unlinkedAsks).toEqual(movedAsks);
+        expect(unlinkedActivities).toEqual(movedActivities);
+        await updateDeployment(deploymentId, { accountId: originalAccount });
+      } finally {
+        getDb.mockRestore();
+      }
       await db
         .delete(schema.deployments)
         .where(eq(schema.deployments.id, firewall!.deployment!.id));

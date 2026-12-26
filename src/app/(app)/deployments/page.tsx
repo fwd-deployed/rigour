@@ -104,6 +104,13 @@ export default async function Deployments({
       </div>
       <Card className="mt-6 p-4">
         <form
+          key={JSON.stringify([
+            filters.q,
+            filters.accountId,
+            filters.owner,
+            filters.stage,
+            view,
+          ])}
           method="get"
           action="/deployments"
           className="flex flex-wrap items-end gap-3"
