@@ -8,7 +8,7 @@
 
 Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to give delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
 
-**Current status: foundation preview.** You can sign in to a single workspace, manage customer accounts and their contacts, and load demo data into PostgreSQL. Deployment management, ask and activity workflows, and product feedback views are still planned.
+Rigour includes a Command Center for triage, account and deployment workflows, Cmd+K search and quick-add, Product Feedback, and Markdown exports.
 
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
 
@@ -38,6 +38,8 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the first w
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
+- [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
+- [v1 release checklist](docs/v1-release-checklist.md) — verify workflows and release readiness.
 
 ## Repository layout
 
@@ -48,6 +50,19 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the first w
 | [`src/db/`](src/db/)                 | Database connection, schema, and demo seed         |
 | [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata              |
 | [`public/`](public/)                 | Static brand assets, icons, and link preview image |
+
+## End-to-end tests
+
+Run the Playwright workflows against a production build with a local PostgreSQL role that can create databases:
+
+```sh
+docker compose up -d --wait postgres
+npm run build
+npx playwright install chromium
+E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
+```
+
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
 
 ## License
 
