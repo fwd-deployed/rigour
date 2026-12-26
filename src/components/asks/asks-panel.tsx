@@ -26,28 +26,9 @@ const secondary =
   "inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-50";
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50";
-const statusVariants = {
-  Open: "secondary",
-  "In Progress": "default",
-  Blocked: "danger",
-  Done: "success",
-  "Won't Do": "outline",
-} as const;
-const kindVariants = {
-  "Delivery Task": "secondary",
-  Blocker: "danger",
-  "Product Feedback": "default",
-  "Integration Promise": "warning",
-} as const;
 const priorityVariants = {
   P0: "danger",
   P1: "warning",
-  P2: "outline",
-} as const;
-const waitingVariants = {
-  FDE: "secondary",
-  Customer: "warning",
-  "Core Product": "default",
 } as const;
 const filterOptions = [
   { name: "kind", label: "Kind", options: askKinds },
@@ -233,6 +214,12 @@ export function AsksPanel({
               const deployment = deployments.find(
                 ({ id }) => ask.deploymentId === id,
               );
+              const priorityVariant =
+                ask.priority !== "P2" &&
+                ask.status !== "Done" &&
+                ask.status !== "Won't Do"
+                  ? priorityVariants[ask.priority]
+                  : undefined;
               return (
                 <li
                   id={`ask-${ask.id}`}
@@ -242,6 +229,9 @@ export function AsksPanel({
                   <div className="min-w-0 flex-1 basis-56 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold break-words">{ask.title}</h3>
+                      {priorityVariant && (
+                        <Badge variant={priorityVariant}>{ask.priority}</Badge>
+                      )}
                       {href && (
                         <a
                           href={href}
@@ -262,22 +252,16 @@ export function AsksPanel({
                         {deployment.title}
                       </Link>
                     )}
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge variant={kindVariants[ask.kind]}>{ask.kind}</Badge>
-                      <Badge variant={priorityVariants[ask.priority]}>
-                        {ask.priority}
-                      </Badge>
-                      <Badge variant={waitingVariants[ask.waitingOn]}>
-                        Waiting on {ask.waitingOn}
-                      </Badge>
-                      <Badge variant={statusVariants[ask.status]}>
-                        {ask.status}
-                      </Badge>
-                      {ask.tags.map((tag) => (
-                        <Badge key={tag} variant="outline">
-                          #{tag}
-                        </Badge>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-y-1 text-xs text-muted-foreground [&>*+*]:ms-2 [&>*+*]:border-s [&>*+*]:border-border [&>*+*]:ps-2">
+                      <span>{ask.kind}</span>
+                      {!priorityVariant && <span>{ask.priority}</span>}
+                      <span>Waiting on {ask.waitingOn}</span>
+                      <span>{ask.status}</span>
+                      {ask.tags.length > 0 && (
+                        <span className="wrap-anywhere">
+                          {ask.tags.map((tag) => `#${tag}`).join(" ")}
+                        </span>
+                      )}
                     </div>
                     {ask.description && (
                       <div className="space-y-2 text-sm break-words text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
@@ -296,7 +280,7 @@ export function AsksPanel({
                         type="button"
                         disabled={pending}
                         aria-label={`Resolve ${ask.title}`}
-                        className={secondary}
+                        className={primary}
                         onClick={() =>
                           void mutate("PATCH", ask.id, { status: "Done" })
                         }

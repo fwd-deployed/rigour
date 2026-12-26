@@ -69,7 +69,7 @@
   --radius-xl: calc(var(--radius) + 4px);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display:
-    var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui,
+    var(--font-plus-jakarta), var(--font-inter), ui-sans-serif, system-ui,
     sans-serif;
   --color-rigour-pine: var(--rigour-pine);
   --color-rigour-lime: var(--rigour-lime);
@@ -80,11 +80,17 @@
 
 @layer base {
   body {
-    @apply m-0 bg-background font-sans text-foreground antialiased;
+    @apply m-0 bg-background font-sans text-foreground antialiased tabular-nums;
   }
 
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-ring;
+  }
+}
+
+@layer components {
+  .font-display {
+    letter-spacing: -0.02em;
   }
 }
 

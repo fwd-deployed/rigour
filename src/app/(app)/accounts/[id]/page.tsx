@@ -6,7 +6,7 @@ import { DeploymentsIcon } from "@/components/icons";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
-  HealthBadge,
+  HealthStatus,
 } from "@/components/accounts/account-display";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
@@ -15,10 +15,8 @@ import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import {
   DeploymentLink,
   GoLiveDate,
-  StageBadge,
 } from "@/components/deployments/deployment-display";
 import { StatusExportActions } from "@/components/status-export/status-export-actions";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
 import {
@@ -72,20 +70,19 @@ export default async function AccountDetail({
       >
         <ArrowLeft aria-hidden className="size-4" /> All accounts
       </Link>
-      <header className="mt-5 flex flex-wrap items-start justify-between gap-4">
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <HealthBadge health={account.health} />
-            <Badge variant="outline">{account.tier}</Badge>
-          </div>
-          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight break-words sm:text-5xl">
+          <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
             {account.name}
           </h1>
-          {(account.industry || account.domain) && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {[account.industry, account.domain].filter(Boolean).join(" · ")}
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+            <HealthStatus health={account.health} />
+            <p className="text-muted-foreground">
+              {[account.tier, account.industry, account.domain]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-          )}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusExportActions kind="account" id={account.id} />
@@ -144,7 +141,10 @@ export default async function AccountDetail({
               Last activity
             </dt>
             <dd className="text-sm font-semibold">
-              <AccountActivity value={account.lastActivityAt} />
+              <AccountActivity
+                value={account.lastActivityAt}
+                emphasizeQuiet={account.health === "Green"}
+              />
             </dd>
           </div>
         </dl>
@@ -222,7 +222,9 @@ export default async function AccountDetail({
                         empty="No go-live date"
                       />
                     </span>
-                    <StageBadge stage={deployment.stage} />
+                    <span className="text-xs text-muted-foreground">
+                      {deployment.stage}
+                    </span>
                   </div>
                 </li>
               ))}

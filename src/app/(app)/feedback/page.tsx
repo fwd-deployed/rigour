@@ -117,7 +117,7 @@ export default async function Feedback({
               <dt className="text-xs font-semibold text-muted-foreground">
                 {label}
               </dt>
-              <dd className="mt-0.5 font-display text-2xl font-semibold tracking-tight tabular-nums">
+              <dd className="mt-0.5 text-2xl font-semibold tabular-nums">
                 {value}
               </dd>
             </div>

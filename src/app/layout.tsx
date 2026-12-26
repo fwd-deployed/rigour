@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { metadataBase } from "@/lib/metadata-base";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const bricolage = Bricolage_Grotesque({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-bricolage",
+  variable: "--font-plus-jakarta",
+  weight: "600",
 });
 
 const description = "Open-source CRM for Forward Deployed Engineers";
@@ -47,7 +48,7 @@ export const viewport: Viewport = { themeColor: "#0F3D33" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${bricolage.variable} font-sans`}>
+      <body className={`${inter.variable} ${plusJakarta.variable} font-sans`}>
         {children}
       </body>
     </html>

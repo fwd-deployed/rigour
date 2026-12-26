@@ -3,27 +3,30 @@ import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
-import {
-  formatGoLive,
-  stageVariants,
-  type DeploymentStage,
-} from "@/lib/deployments";
-
-export function StageBadge({ stage }: { stage: DeploymentStage }) {
-  return <Badge variant={stageVariants[stage]}>{stage}</Badge>;
-}
+import { formatGoLive, goLiveHorizon } from "@/lib/deployments";
 
 export function GoLiveDate({
   date,
   empty = "Not set",
+  now = new Date(),
+  showHorizon = false,
 }: {
   date: string | null;
   empty?: string;
+  now?: Date;
+  showHorizon?: boolean;
 }) {
-  return date ? (
-    <time dateTime={date}>{formatGoLive(date)}</time>
-  ) : (
-    <>{empty}</>
+  if (!date) return <>{empty}</>;
+  const { text, overdue } = goLiveHorizon(date, now);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <time dateTime={date}>{formatGoLive(date)}</time>
+      {overdue ? (
+        <Badge variant="danger">{text}</Badge>
+      ) : showHorizon ? (
+        <span className="text-muted-foreground">· {text}</span>
+      ) : null}
+    </span>
   );
 }
 

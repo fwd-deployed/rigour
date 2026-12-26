@@ -1,7 +1,7 @@
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { HealthBadge } from "@/components/accounts/account-display";
+import { HealthStatus } from "@/components/accounts/account-display";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
 import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
@@ -50,22 +50,19 @@ export default async function DeploymentDetail({
       >
         <ArrowLeft aria-hidden className="size-4" /> All deployments
       </Link>
-      <header className="mt-5 flex flex-wrap items-start justify-between gap-4">
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="mb-2 text-xs font-semibold tracking-[.16em] text-primary uppercase">
-            Deployment
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight break-words sm:text-5xl">
+          <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
             {deployment.title}
           </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
             <Link
               href={`/accounts/${deployment.account.id}`}
               className="text-sm font-semibold text-primary hover:underline"
             >
               {deployment.account.name}
             </Link>
-            <HealthBadge health={deployment.account.health} />
+            <HealthStatus health={deployment.account.health} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

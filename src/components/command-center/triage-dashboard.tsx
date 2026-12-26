@@ -13,11 +13,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
-import { HealthBadge } from "@/components/accounts/account-display";
+import { HealthStatus } from "@/components/accounts/account-display";
 import {
   DeploymentLink,
   GoLiveDate,
-  StageBadge,
 } from "@/components/deployments/deployment-display";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -32,43 +31,33 @@ const link = "font-medium text-primary hover:underline";
 const muted = "text-xs text-muted-foreground";
 const button =
   "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-secondary";
-const priorities = { P0: "danger", P1: "warning", P2: "outline" } as const;
-const waiting = {
-  FDE: "secondary",
-  Customer: "warning",
-  "Core Product": "default",
-} as const;
+const priorities = { P0: "danger", P1: "warning" } as const;
 const dueDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeZone: "UTC",
 });
-const dayMs = 86_400_000;
 
 const queues = [
   {
     id: "followups",
-    label: "Follow-ups",
     title: "Overdue & upcoming follow-ups",
     icon: AlarmClock,
     empty: "No open follow-ups.",
   },
   {
     id: "blockers",
-    label: "Blockers",
     title: "Active blockers",
     icon: Flag,
     empty: "No active blockers.",
   },
   {
     id: "quietAccounts",
-    label: "Quiet accounts",
     title: "Quiet accounts",
     icon: MoonStar,
     empty: "No quiet accounts with active deployments.",
   },
   {
     id: "goLives",
-    label: "Go-lives",
     title: "Upcoming go-lives",
     icon: CalendarDays,
     empty: "No active deployments with a go-live date.",
@@ -94,13 +83,11 @@ function Queue({
           </span>
           <h2
             id={`${id}-title`}
-            className="flex-1 font-display text-base font-semibold tracking-tight"
+            className="flex-1 font-display text-base font-semibold"
           >
             {title}
           </h2>
-          <Badge variant="outline" className="bg-card tabular-nums">
-            {count}
-          </Badge>
+          <span className={muted}>{count}</span>
         </div>
         {count ? (
           <ul className="divide-y divide-border">{children}</ul>
@@ -118,16 +105,6 @@ function AccountLink({ account }: { account: { id: string; name: string } }) {
       {account.name}
     </Link>
   );
-}
-
-function targetLabel(target: string, today: string) {
-  const days = (Date.parse(target) - Date.parse(today)) / dayMs;
-  if (days === 0) return { text: "Due today", variant: "warning" } as const;
-  const absolute = Math.abs(days);
-  const duration = `${absolute} ${absolute === 1 ? "day" : "days"}`;
-  return days < 0
-    ? ({ text: `${duration} overdue`, variant: "danger" } as const)
-    : ({ text: `In ${duration}`, variant: "secondary" } as const);
 }
 
 export function TriageDashboard({
@@ -155,7 +132,6 @@ export function TriageDashboard({
     quietAccounts: quietAccounts.length,
     goLives: goLives.length,
   };
-  const today = data.now.toISOString().slice(0, 10);
 
   async function dismiss(queue: "followups" | "blockers", id: string) {
     const followup = queue === "followups";
@@ -194,13 +170,10 @@ export function TriageDashboard({
     <>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold tracking-[.16em] text-primary uppercase">
-            Monday triage
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="font-display text-2xl font-semibold sm:text-3xl">
             Command Center
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             See what needs attention across customer deployments.
           </p>
         </div>
@@ -227,36 +200,19 @@ export function TriageDashboard({
           ))}
         </nav>
       </header>
-      <nav
-        aria-label="Queue summaries"
-        className="mt-5 mb-4 flex flex-wrap gap-2"
-      >
-        {queues.map(({ id, label, icon: Icon }) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-secondary"
-          >
-            <Icon aria-hidden className="size-3.5 text-primary" /> {label}
-            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-semibold text-primary tabular-nums">
-              {counts[id]}
-            </span>
-          </a>
-        ))}
-      </nav>
       {Object.entries(errors).map(
         ([queue, error]) =>
           error && (
             <p
               key={queue}
               role="alert"
-              className="mb-4 text-sm text-destructive"
+              className="mt-3 text-sm text-destructive"
             >
               {error}
             </p>
           ),
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Queue queue={queues[0]} count={counts.followups}>
           {followups.map((item) => (
             <li
@@ -328,13 +284,15 @@ export function TriageDashboard({
                     </a>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge variant={priorities[item.priority]}>
-                    {item.priority}
-                  </Badge>
-                  <Badge variant={waiting[item.waitingOn]}>
-                    Waiting on {item.waitingOn}
-                  </Badge>
+                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
+                  {item.priority === "P2" ? (
+                    <span>P2 ·</span>
+                  ) : (
+                    <Badge variant={priorities[item.priority]}>
+                      {item.priority}
+                    </Badge>
+                  )}
+                  <span>Waiting on {item.waitingOn}</span>
                 </div>
               </div>
               <button
@@ -357,9 +315,9 @@ export function TriageDashboard({
                 <p className="text-sm font-semibold break-words">
                   <AccountLink account={item} />
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  <HealthBadge health={item.health} />
-                  <Badge variant="outline">{item.tier}</Badge>
+                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
+                  <HealthStatus health={item.health} />
+                  <span>· {item.tier}</span>
                 </div>
                 <p className={muted}>
                   {describeActivity(item.lastActivityAt, +data.now).label} ·
@@ -377,35 +335,29 @@ export function TriageDashboard({
           ))}
         </Queue>
         <Queue queue={queues[3]} count={counts.goLives}>
-          {goLives.map((item) => {
-            const target =
-              item.targetGoLiveDate &&
-              targetLabel(item.targetGoLiveDate, today);
-            return (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm">
-                    <DeploymentLink id={item.id} title={item.title} />
-                  </p>
-                  <p className={muted}>
-                    <AccountLink account={item.account} /> · FDE: {item.owner}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StageBadge stage={item.stage} />
-                    <span className={muted}>
-                      <GoLiveDate date={item.targetGoLiveDate} />
-                    </span>
-                  </div>
+          {goLives.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
+            >
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm">
+                  <DeploymentLink id={item.id} title={item.title} />
+                </p>
+                <p className={muted}>
+                  <AccountLink account={item.account} /> · FDE: {item.owner}
+                </p>
+                <div className={`flex flex-wrap items-center gap-2 ${muted}`}>
+                  <span>{item.stage} ·</span>
+                  <GoLiveDate
+                    date={item.targetGoLiveDate}
+                    now={data.now}
+                    showHorizon
+                  />
                 </div>
-                {target && (
-                  <Badge variant={target.variant}>{target.text}</Badge>
-                )}
-              </li>
-            );
-          })}
+              </div>
+            </li>
+          ))}
         </Queue>
       </div>
     </>
