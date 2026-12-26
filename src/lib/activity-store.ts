@@ -1,0 +1,160 @@
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { accounts, activities, asks, deployments } from "@/db/schema";
+import type {
+  ActivityChanges,
+  ActivityCreate,
+  ActivityFilters,
+} from "./activities";
+
+function database() {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db;
+}
+
+type ReadSession = Pick<ReturnType<typeof database>, "select">;
+
+function activeAccounts(db: ReadSession) {
+  return db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(isNull(accounts.archivedAt));
+}
+
+export function listActivities(filters: ActivityFilters) {
+  const db = database();
+  return db.query.activities.findMany({
+    where: and(
+      inArray(activities.accountId, activeAccounts(db)),
+      filters.accountId
+        ? eq(activities.accountId, filters.accountId)
+        : undefined,
+      filters.deploymentId
+        ? eq(activities.deploymentId, filters.deploymentId)
+        : undefined,
+      filters.kind ? eq(activities.kind, filters.kind) : undefined,
+      filters.openFollowups
+        ? and(eq(activities.kind, "Follow-up"), isNull(activities.completedAt))
+        : undefined,
+    ),
+    with: {
+      author: { columns: { name: true } },
+      deployment: { columns: { id: true, title: true } },
+      ask: { columns: { id: true, title: true } },
+    },
+    orderBy: [
+      desc(activities.occurredAt),
+      desc(activities.createdAt),
+      desc(activities.id),
+    ],
+  });
+}
+
+export type ActivityDetails = Awaited<
+  ReturnType<typeof listActivities>
+>[number];
+
+export class InvalidActivity extends Error {}
+
+export function createActivity(fields: ActivityCreate, authorId: string) {
+  return database().transaction(async (tx) => {
+    const [account] = await tx
+      .update(accounts)
+      .set({ lastActivityAt: sql`now()` })
+      .where(
+        and(eq(accounts.id, fields.accountId), isNull(accounts.archivedAt)),
+      )
+      .returning({ id: accounts.id });
+    if (!account) return undefined;
+
+    let deploymentId: string | null = null;
+    if (fields.deploymentId) {
+      const [deployment] = await tx
+        .select({ id: deployments.id, accountId: deployments.accountId })
+        .from(deployments)
+        .where(eq(deployments.id, fields.deploymentId))
+        .for("share");
+      if (!deployment || deployment.accountId !== account.id)
+        throw new InvalidActivity(
+          "Choose a deployment that belongs to this account.",
+        );
+      deploymentId = deployment.id;
+    }
+
+    if (fields.askId) {
+      const [ask] = await tx
+        .select({ accountId: asks.accountId, deploymentId: asks.deploymentId })
+        .from(asks)
+        .where(eq(asks.id, fields.askId))
+        .for("share");
+      if (
+        !ask ||
+        ask.accountId !== account.id ||
+        ask.deploymentId !== deploymentId
+      )
+        throw new InvalidActivity(
+          "Choose an ask that belongs to this account and matches the selected deployment.",
+        );
+    }
+
+    const [activity] = await tx
+      .insert(activities)
+      .values({
+        ...fields,
+        accountId: account.id,
+        deploymentId,
+        authorId,
+        occurredAt: fields.occurredAt ?? sql`now()`,
+      })
+      .returning();
+    return activity;
+  });
+}
+
+export function updateActivity(id: string, changes: ActivityChanges) {
+  return database().transaction(async (tx) => {
+    const { completed, dueAt, summary } = changes;
+    const scope = and(
+      eq(activities.id, id),
+      inArray(activities.accountId, activeAccounts(tx)),
+    );
+    if (completed !== undefined || dueAt !== undefined) {
+      const [activity] = await tx
+        .select({ kind: activities.kind })
+        .from(activities)
+        .where(scope)
+        .for("update");
+      if (!activity) return undefined;
+      if (activity.kind !== "Follow-up")
+        throw new InvalidActivity(
+          "Only follow-ups can have a due date or completion status.",
+        );
+    }
+    const [activity] = await tx
+      .update(activities)
+      .set({
+        summary,
+        dueAt,
+        completedAt:
+          completed === undefined ? undefined : completed ? sql`now()` : null,
+      })
+      .where(scope)
+      .returning();
+    return activity;
+  });
+}
+
+export async function deleteActivity(id: string) {
+  const db = database();
+  const [activity] = await db
+    .delete(activities)
+    .where(
+      and(
+        eq(activities.id, id),
+        inArray(activities.accountId, activeAccounts(db)),
+      ),
+    )
+    .returning({ id: activities.id });
+  return Boolean(activity);
+}

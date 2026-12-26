@@ -5,6 +5,13 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { expect, it, vi } from "vitest";
 import {
+  createActivity,
+  deleteActivity,
+  InvalidActivity,
+  listActivities,
+  updateActivity,
+} from "@/lib/activity-store";
+import {
   createAsk,
   deleteAsk,
   InvalidAskDeployment,
@@ -230,6 +237,78 @@ it.skipIf(!connectionString)(
             ),
           );
         }
+
+        const latest = await db.query.accounts.findFirst({
+          where: eq(schema.accounts.id, originalAccount),
+        });
+        const activityFields = {
+          accountId: originalAccount.toUpperCase(),
+          deploymentId: deploymentId.toUpperCase(),
+          askId: firewall!.id.toUpperCase(),
+          kind: "Follow-up",
+          summary: "Verify follow-up completion",
+          dueAt: new Date("2027-04-25T12:00:00Z"),
+        } as const;
+        for (const invalid of [
+          { deploymentId: unlinkedDeployment.id },
+          { deploymentId: otherDeployment.id },
+          { deploymentId: null },
+        ]) {
+          await expect(
+            createActivity(
+              { ...activityFields, ...invalid },
+              linkedActivity.authorId,
+            ),
+          ).rejects.toBeInstanceOf(InvalidActivity);
+        }
+        expect(
+          await db.query.accounts.findFirst({
+            where: eq(schema.accounts.id, originalAccount),
+          }),
+        ).toEqual(latest);
+        await db
+          .update(schema.accounts)
+          .set({ lastActivityAt: null })
+          .where(eq(schema.accounts.id, originalAccount));
+        const logged = await createActivity(
+          activityFields,
+          linkedActivity.authorId,
+        );
+        expect(logged).toMatchObject({
+          accountId: originalAccount,
+          deploymentId,
+          askId: firewall!.id,
+        });
+        const touched = await db.query.accounts.findFirst({
+          where: eq(schema.accounts.id, originalAccount),
+        });
+        expect(touched?.lastActivityAt).toEqual(logged?.occurredAt);
+
+        const scope = { accountId: originalAccount, deploymentId };
+        const open = () => listActivities({ ...scope, openFollowups: true });
+        expect((await open())[0]).toMatchObject({
+          id: logged!.id,
+          author: { name: "Alex Rivera" },
+          deployment: { title: "Warehouse dispatch events" },
+          ask: { title: firewall!.title },
+        });
+        expect(
+          (await updateActivity(logged!.id, { completed: true }))?.completedAt,
+        ).toBeInstanceOf(Date);
+        expect((await open()).map(({ id }) => id)).toEqual([linkedActivity.id]);
+        expect((await listActivities(scope))[0]).toMatchObject({
+          id: logged!.id,
+          completedAt: expect.any(Date),
+        });
+        expect(
+          (await updateActivity(logged!.id, { completed: false, dueAt: null }))
+            ?.completedAt,
+        ).toBeNull();
+        expect((await open())[0]).toMatchObject({
+          id: logged!.id,
+          dueAt: null,
+        });
+        expect(await deleteActivity(logged!.id)).toBe(true);
       } finally {
         getDb.mockRestore();
       }

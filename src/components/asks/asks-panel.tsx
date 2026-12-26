@@ -235,6 +235,7 @@ export function AsksPanel({
               );
               return (
                 <li
+                  id={`ask-${ask.id}`}
                   key={ask.id}
                   className="flex flex-wrap items-start justify-between gap-4 px-5 py-4"
                 >
