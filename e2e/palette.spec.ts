@@ -22,7 +22,11 @@ test("navigate to a search result and create an ask from the command palette", a
     page.getByText("Support audit log export", { exact: true }),
   ).toBeVisible();
 
-  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Command Center" })
+    .click();
+  await expect(page).toHaveURL("/");
   await page.keyboard.press("Control+k");
   await page.getByRole("option", { name: "New Ask" }).click();
   const dialog = page.getByRole("dialog", { name: "New Ask", exact: true });
