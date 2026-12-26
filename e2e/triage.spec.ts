@@ -30,6 +30,11 @@ test("sign in, scope Monday Triage, complete a follow-up and resolve a blocker",
       .getByRole("region", { name: "Upcoming go-lives" })
       .getByRole("link", { name: "Safety escalation evals", exact: true }),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Upcoming go-lives" })
+      .getByRole("link", { name: "Clinical intake triage", exact: true }),
+  ).toHaveCount(0);
 
   const scope = page.getByRole("navigation", { name: "Triage scope" });
   await scope.getByRole("link", { name: "My Accounts" }).click();

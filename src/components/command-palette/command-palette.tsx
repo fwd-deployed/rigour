@@ -1,11 +1,23 @@
 "use client";
 
 import { Activity, ArrowUpRight, CirclePlus, Search, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { cn } from "@/lib/utils";
 import type { SearchItem, SearchResults } from "@/lib/search";
-import { QuickAdd, quickAddLabels, type QuickAddKind } from "./quick-add";
+import {
+  QuickAdd,
+  quickAddLabels,
+  type QuickAddConfirmation,
+  type QuickAddKind,
+} from "./quick-add";
 
 type Command = { key: string; label: string; subtitle?: string | null } & (
   { href: string } | { kind: QuickAddKind }
@@ -28,6 +40,11 @@ const groups = [
 type SearchState =
   { query: string; results: SearchResults } | { query: string; error: string };
 
+const subscribeToPlatform = () => () => {};
+const serverShortcutHint = () => "Ctrl+K";
+const shortcutHintForPlatform = () =>
+  /^(Mac|iPhone|iPad|iPod)/i.test(navigator.platform) ? "⌘K" : "Ctrl+K";
+
 export function CommandPalette() {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,6 +56,14 @@ export function CommandPalette() {
   const [value, setValue] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
+  const [confirmation, setConfirmation] = useState<QuickAddConfirmation | null>(
+    null,
+  );
+  const shortcutHint = useSyncExternalStore(
+    subscribeToPlatform,
+    shortcutHintForPlatform,
+    serverShortcutHint,
+  );
   const query = value.trim();
   const current = search?.query === query ? search : null;
   const results = current && "results" in current ? current.results : null;
@@ -122,6 +147,12 @@ export function CommandPalette() {
     if (open && !form) input.current?.focus();
   }, [form, open]);
 
+  useEffect(() => {
+    if (!confirmation) return;
+    const timer = window.setTimeout(() => setConfirmation(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [confirmation]);
+
   function select(item: Command) {
     if ("kind" in item) {
       setForm(item.kind);
@@ -199,7 +230,7 @@ export function CommandPalette() {
         <Search aria-hidden className="size-4 shrink-0" />
         <span className="flex-1 text-left">Search / Quick add</span>
         <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-xs whitespace-nowrap">
-          ⌘K
+          {shortcutHint}
         </kbd>
       </button>
       <dialog
@@ -223,9 +254,10 @@ export function CommandPalette() {
               onSaving={(value) => {
                 saving.current = value;
               }}
-              onSave={(href) => {
+              onSave={(confirmation) => {
                 dialog.current?.close();
-                if (href) router.push(href);
+                setConfirmation(confirmation);
+                if (form === "account") router.push(confirmation.href);
                 router.refresh();
               }}
             />
@@ -335,6 +367,36 @@ export function CommandPalette() {
             </>
           ))}
       </dialog>
+      <div
+        className={cn(
+          "fixed right-4 bottom-4 z-50 max-w-[calc(100%-2rem)]",
+          confirmation &&
+            "flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg",
+        )}
+      >
+        <p role="status" className="font-medium">
+          {confirmation?.message}
+        </p>
+        {confirmation && (
+          <>
+            <Link
+              href={confirmation.href}
+              onClick={() => setConfirmation(null)}
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              {confirmation.linkLabel}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setConfirmation(null)}
+              aria-label="Dismiss confirmation"
+              className="rounded-md p-1 text-muted-foreground hover:bg-secondary"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </>
+        )}
+      </div>
     </>
   );
 }

@@ -134,6 +134,7 @@ export async function getCommandCenter(
         and(
           activeAccount,
           activeDeployment,
+          notInArray(deployments.stage, ["Live"]),
           isNotNull(deployments.targetGoLiveDate),
           deploymentOwner,
         ),
