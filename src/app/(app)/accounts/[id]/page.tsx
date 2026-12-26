@@ -17,7 +17,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
-import { formatArr, isUuid } from "@/lib/accounts";
+import {
+  accountLinkOut,
+  accountMarkdownUrl,
+  formatArr,
+  isUuid,
+} from "@/lib/accounts";
 import { currentUser } from "@/lib/session";
 
 const sections = [
@@ -42,16 +47,6 @@ const sections = [
   },
 ];
 
-function linkOut(value: string | null) {
-  const url = value ? URL.parse(value) : null;
-  return url &&
-    (url.protocol === "https:" || url.protocol === "http:") &&
-    !url.username &&
-    !url.password
-    ? url.href
-    : null;
-}
-
 export default async function AccountDetail({
   params,
 }: {
@@ -64,8 +59,8 @@ export default async function AccountDetail({
   if (!account) notFound();
   const owners = await listAccountOwners();
   const links = [
-    { label: "Slack channel", href: linkOut(account.slackChannelUrl) },
-    { label: "Documentation", href: linkOut(account.docsUrl) },
+    { label: "Slack channel", href: accountLinkOut(account.slackChannelUrl) },
+    { label: "Documentation", href: accountLinkOut(account.docsUrl) },
   ];
 
   return (
@@ -161,7 +156,7 @@ export default async function AccountDetail({
               <Markdown
                 skipHtml
                 disallowedElements={["img"]}
-                urlTransform={(url) => linkOut(url) ?? ""}
+                urlTransform={accountMarkdownUrl}
               >
                 {account.environmentNotes}
               </Markdown>

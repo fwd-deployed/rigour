@@ -33,14 +33,19 @@ export function parseAccountFilters(params: URLSearchParams): AccountFilters {
   };
 }
 
-function text(value: unknown, label: string, max: number) {
+function text(
+  value: unknown,
+  label: string,
+  max: number,
+  preserveWhitespace = false,
+) {
   if (
     typeof value !== "string" ||
-    value.trim().length > max ||
+    (preserveWhitespace ? value.length : value.trim().length) > max ||
     value.includes("\0")
   )
     throw new Error(`${label} must be text of at most ${max} characters.`);
-  return value.trim();
+  return preserveWhitespace ? value : value.trim();
 }
 
 function optionalText(value: unknown, label: string, max: number) {
@@ -48,7 +53,8 @@ function optionalText(value: unknown, label: string, max: number) {
 }
 
 function optionalUrl(value: unknown, label: string) {
-  const raw = optionalText(value, label, 2048);
+  const maxLength = 2048;
+  const raw = optionalText(value, label, maxLength);
   if (!raw) return null;
   const url = URL.parse(raw);
   if (
@@ -59,6 +65,11 @@ function optionalUrl(value: unknown, label: string) {
   ) {
     throw new Error(
       `${label} must be an HTTP or HTTPS link without credentials.`,
+    );
+  }
+  if (url.href.length > maxLength) {
+    throw new Error(
+      `${label} must be at most ${maxLength} characters after normalization.`,
     );
   }
   return url.href;
@@ -129,11 +140,10 @@ export function parseAccountFields(input: unknown): Partial<AccountFields> {
         fields.docsUrl = optionalUrl(value, "Documentation");
         break;
       case "environmentNotes":
-        fields.environmentNotes = optionalText(
-          value,
-          "Environment notes",
-          8000,
-        );
+        fields.environmentNotes =
+          value === null || (typeof value === "string" && value.trim() === "")
+            ? null
+            : text(value, "Environment notes", 8000, true);
         break;
       default:
         throw new Error("Unsupported account field.");

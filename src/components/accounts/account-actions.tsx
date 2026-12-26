@@ -4,6 +4,7 @@ import { Archive, Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import {
+  accountFormFields,
   type AccountFields,
   type AccountOwner,
   healthValues,
@@ -16,7 +17,7 @@ const fieldClass =
   "mt-1.5 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
 
 export function AccountActions({
-  account,
+  account: currentAccount,
   owners,
   defaultOwner,
   detail = false,
@@ -29,8 +30,10 @@ export function AccountActions({
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Mode | null>(null);
+  const [initialAccount, setInitialAccount] = useState<EditableAccount>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const account = mode === "edit" ? initialAccount : currentAccount;
   const title =
     mode === "archive"
       ? "Archive account?"
@@ -39,6 +42,7 @@ export function AccountActions({
         : "New account";
 
   function open(next: Mode) {
+    if (next === "edit") setInitialAccount(currentAccount);
     setMode(next);
     setError("");
     dialog.current?.showModal();
@@ -47,10 +51,17 @@ export function AccountActions({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !mode) return;
+    const fields =
+      mode === "edit"
+        ? accountFormFields(new FormData(event.currentTarget), initialAccount)
+        : null;
+    if (initialAccount && fields && Object.keys(fields).length === 0) {
+      dialog.current?.close();
+      return;
+    }
     setBusy(true);
     setError("");
     const target = account ? `/api/accounts/${account.id}` : "/api/accounts";
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
     try {
       const response = await fetch(
         target,
@@ -59,10 +70,7 @@ export function AccountActions({
           : {
               method: account ? "PATCH" : "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                ...fields,
-                arr: fields.arr === "" ? null : Number(fields.arr),
-              }),
+              body: JSON.stringify(fields),
             },
       );
       if (response.ok) {

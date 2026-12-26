@@ -24,6 +24,52 @@ export type AccountFields = {
   environmentNotes: string | null;
 };
 
+export function accountFormFields(form: FormData, initial?: AccountFields) {
+  const fields: Record<string, string | number | null> = {};
+  for (const [key, value] of form) {
+    if (typeof value !== "string") continue;
+    const original = initial?.[key as keyof AccountFields];
+    if (key === "arr") {
+      const amount = value === "" ? null : Number(value);
+      if (!initial || amount !== original) fields[key] = amount;
+    } else {
+      const initialValue = String(original ?? "");
+      const formDefault =
+        key === "environmentNotes"
+          ? initialValue.replace(/\r\n?/g, "\n")
+          : initialValue;
+      if (!initial || value !== formDefault) fields[key] = value;
+    }
+  }
+  return fields;
+}
+
+export function accountLinkOut(value: string | null) {
+  const url = value ? URL.parse(value) : null;
+  return url &&
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    !url.username &&
+    !url.password
+    ? url.href
+    : null;
+}
+
+export function accountMarkdownUrl(value: string) {
+  if (value.startsWith("#")) return value;
+  if (
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !/[\t\n\r]/.test(value)
+  ) {
+    return value;
+  }
+  const url = URL.parse(value);
+  return url?.protocol === "mailto:"
+    ? url.href
+    : (accountLinkOut(value) ?? undefined);
+}
+
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export function isUuid(value: string) {
   return uuid.test(value);
