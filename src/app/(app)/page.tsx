@@ -1,5 +1,10 @@
-import { ArrowUpRight, Building2, Layers3, MessageSquare } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import {
+  AccountsIcon,
+  DeploymentsIcon,
+  ProductFeedbackIcon,
+} from "@/components/icons";
 import { SystemStatus } from "@/components/system-status";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -8,14 +13,14 @@ import { WorkspaceHeading } from "@/components/workspace-view";
 const views = [
   {
     href: "/accounts",
-    icon: Building2,
+    icon: AccountsIcon,
     title: "Accounts",
     milestone: "Milestone 1",
     description: "Customer context, key contacts, and field activity.",
   },
   {
     href: "/deployments",
-    icon: Layers3,
+    icon: DeploymentsIcon,
     title: "Deployments",
     milestone: "Milestone 1",
     description:
@@ -23,7 +28,7 @@ const views = [
   },
   {
     href: "/feedback",
-    icon: MessageSquare,
+    icon: ProductFeedbackIcon,
     title: "Product Feedback",
     milestone: "Milestone 3",
     description:
@@ -46,7 +51,7 @@ export default function CommandCenter() {
         <Badge variant="secondary" className="border-border bg-card">
           FOUNDATION · MILESTONE 0
         </Badge>
-        <h2 className="mt-3 max-w-lg font-serif text-3xl tracking-tight">
+        <h2 className="mt-3 max-w-lg font-display text-3xl font-semibold tracking-tight">
           Your workspace is ready.
         </h2>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">

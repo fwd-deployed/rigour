@@ -1,25 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9f6;
-  --foreground: #252320;
+  --rigour-pine: #0f3d33;
+  --rigour-lime: #c8f169;
+  --rigour-fern: #2f8f5b;
+  --rigour-mist: #f4f7f1;
+  --rigour-night: #0b1f1a;
+  --background: var(--rigour-mist);
+  --foreground: var(--rigour-night);
   --card: #fff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: #865134;
-  --primary-foreground: #fff;
-  --secondary: #f2eee8;
+  --primary: var(--rigour-pine);
+  --primary-foreground: var(--rigour-mist);
+  --secondary: #e8eee4;
   --secondary-foreground: var(--foreground);
-  --muted: #f4f1ec;
-  --muted-foreground: #625d56;
-  --accent: #f2e6db;
-  --accent-foreground: #5e361f;
+  --muted: #edf2e9;
+  --muted-foreground: #4f625c;
+  --accent: var(--rigour-lime);
+  --accent-foreground: var(--rigour-night);
   --destructive: #93352e;
-  --border: #e6e0d8;
-  --input: #ddd6ce;
-  --ring: #865134;
+  --border: #dbe3d7;
+  --input: #ccd7c8;
+  --ring: var(--rigour-fern);
   --radius: 0.75rem;
+}
+
+.dark {
+  --background: var(--rigour-night);
+  --foreground: var(--rigour-mist);
+  --card: #102a23;
+  --primary: var(--rigour-lime);
+  --primary-foreground: var(--rigour-night);
+  --secondary: #16342c;
+  --muted: #132e27;
+  --muted-foreground: #a9bdb5;
+  --accent: var(--rigour-pine);
+  --accent-foreground: var(--rigour-mist);
+  --destructive: #f2a39b;
+  --border: #24473d;
+  --input: #2d554a;
+  --ring: var(--rigour-lime);
 }
 
 @theme inline {
@@ -45,7 +67,15 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-serif: Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui,
+    sans-serif;
+  --color-rigour-pine: var(--rigour-pine);
+  --color-rigour-lime: var(--rigour-lime);
+  --color-rigour-fern: var(--rigour-fern);
+  --color-rigour-mist: var(--rigour-mist);
+  --color-rigour-night: var(--rigour-night);
 }
 
 @layer base {
@@ -59,12 +89,23 @@
 }
 
 .hero {
-  background-color: #f4efe7;
-  background-image: radial-gradient(circle at 85% 0%, #ead8c8, transparent 46%);
+  background-color: color-mix(
+    in srgb,
+    var(--rigour-fern) 6%,
+    var(--background)
+  );
+  background-image: radial-gradient(
+    circle at 85% 0%,
+    color-mix(in srgb, var(--rigour-lime) 45%, transparent),
+    transparent 46%
+  );
 }
 
 .hero-grid {
-  background-image: radial-gradient(#94695355 0.8px, transparent 0.8px);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--rigour-fern) 35%, transparent) 0.8px,
+    transparent 0.8px
+  );
   background-size: 13px 13px;
   mask-image: linear-gradient(to right, transparent, black);
 }

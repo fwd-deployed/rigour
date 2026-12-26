@@ -1,8 +1,9 @@
 "use client";
 
-import { Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { ContactsIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -106,7 +107,8 @@ export function ContactsPanel({
             id="contacts-heading"
             className="flex items-center gap-2 font-semibold"
           >
-            <UsersRound aria-hidden className="size-4 text-primary" /> Contacts
+            <ContactsIcon aria-hidden className="size-4 text-primary" />{" "}
+            Contacts
           </h2>
           <button
             type="button"
