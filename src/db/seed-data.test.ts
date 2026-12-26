@@ -9,7 +9,7 @@ describe("Rigour demo data", () => {
     const later = demoData(new Date("2026-07-19T20:00:00Z"));
     expect(data.users).toHaveLength(2);
     expect(data.accounts).toHaveLength(3);
-    expect(data.deployments).toHaveLength(5);
+    expect(data.deployments).toHaveLength(6);
     const fixtures = Object.values(data).flat();
     expect(new Set(fixtures.map(({ id }) => id)).size).toBe(fixtures.length);
     expect(
@@ -67,7 +67,12 @@ describe("Rigour demo data", () => {
     const quietCutoff = now.getTime() - 7 * 24 * 60 * 60 * 1000;
     expect(
       data.accounts.filter(
-        ({ lastActivityAt }) => lastActivityAt.getTime() < quietCutoff,
+        ({ id, lastActivityAt }) =>
+          lastActivityAt.getTime() < quietCutoff &&
+          data.deployments.some(
+            ({ accountId, stage }) =>
+              accountId === id && !["Paused", "Handover"].includes(stage),
+          ),
       ),
     ).toHaveLength(1);
     const openFollowUps = data.activities.flatMap((row) =>

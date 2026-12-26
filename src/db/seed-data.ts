@@ -129,6 +129,13 @@ export function demoData(now: Date) {
         title: "Site telemetry pilot",
         stage: "Paused",
       },
+      {
+        id: id(206),
+        accountId: kestrel,
+        fdeOwnerId: maya,
+        title: "Field diagnostics rollout",
+        stage: "Scoping",
+      },
     ] satisfies Fixture<NewDeployment>[],
     contacts: [
       {
