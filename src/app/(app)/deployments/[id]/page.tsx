@@ -2,12 +2,9 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { HealthBadge } from "@/components/accounts/account-display";
-import {
-  askTabFilters,
-  AskTabs,
-  ScopedAsks,
-  type DetailSearch,
-} from "@/components/asks/ask-tabs";
+import { ScopedActivity } from "@/components/activities/scoped-activity";
+import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import {
   DeploymentNotes,
@@ -76,7 +73,7 @@ export default async function DeploymentDetail({
           owners={owners}
         />
       </header>
-      <AskTabs path={path} active={showingAsks} />
+      <DetailTabs path={path} active={query.tab} />
     </>
   );
   if (showingAsks)
@@ -88,6 +85,18 @@ export default async function DeploymentDetail({
           deploymentId={id}
           path={path}
           filters={askTabFilters(query)}
+        />
+      </>
+    );
+  if (query.tab === "activity")
+    return (
+      <>
+        {heading}
+        <ScopedActivity
+          accountId={deployment.accountId}
+          deploymentId={deployment.id}
+          path={path}
+          rawKind={query.kind}
         />
       </>
     );
