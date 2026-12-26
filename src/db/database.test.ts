@@ -24,6 +24,7 @@ import {
   updateDeployment,
 } from "@/lib/deployment-store";
 import { searchWorkspace } from "@/lib/search-store";
+import { listFeedback } from "@/lib/feedback";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
@@ -99,6 +100,80 @@ it.skipIf(!connectionString)(
 
       const searchDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
       try {
+        const items = await listFeedback({});
+        expect(items).toHaveLength(2);
+        expect(items.every((item) => item.kind === "Product Feedback")).toBe(
+          true,
+        );
+        const linked = items.find(
+          (item) => item.account.name === "Northstar Health",
+        )!;
+        const unlinked = items.find(
+          (item) => item.account.name === "Meridian Logistics",
+        )!;
+        expect(linked).toMatchObject({
+          account: { tier: "Enterprise" },
+          ownerName: "Maya Chen",
+          deployment: { title: "Safety escalation evals" },
+        });
+        await db
+          .update(schema.asks)
+          .set({
+            externalUrl: "https://github.com/example/rigour/issues/10",
+            status: "In Progress",
+            updatedAt: new Date("2027-12-01"),
+          })
+          .where(eq(schema.asks.id, linked.id));
+        await db
+          .update(schema.asks)
+          .set({ updatedAt: new Date("2027-11-01") })
+          .where(eq(schema.asks.id, unlinked.id));
+        expect((await listFeedback({})).map(({ id }) => id)).toEqual([
+          linked.id,
+          unlinked.id,
+        ]);
+        await db
+          .update(schema.asks)
+          .set({ priority: "P0" })
+          .where(eq(schema.asks.id, unlinked.id));
+        expect((await listFeedback({})).map(({ id }) => id)).toEqual([
+          unlinked.id,
+          linked.id,
+        ]);
+        for (const filter of [
+          { status: "In Progress" },
+          { priority: "P1" },
+          { accountId: linked.account.id },
+          { linked: "linked" },
+          { tag: "compliance" },
+        ] as const) {
+          expect((await listFeedback(filter)).map(({ id }) => id)).toEqual([
+            linked.id,
+          ]);
+        }
+        expect(
+          (await listFeedback({ linked: "unlinked" })).map(({ id }) => id),
+        ).toEqual([unlinked.id]);
+        await db
+          .update(schema.accounts)
+          .set({ archivedAt: new Date() })
+          .where(eq(schema.accounts.id, unlinked.account.id));
+        expect((await listFeedback({})).map(({ id }) => id)).toEqual([
+          linked.id,
+        ]);
+        await db
+          .update(schema.accounts)
+          .set({ archivedAt: null })
+          .where(eq(schema.accounts.id, unlinked.account.id));
+        for (const original of first[4].filter(
+          ({ id }) => id === linked.id || id === unlinked.id,
+        )) {
+          const { status, priority, externalUrl, updatedAt } = original;
+          await db
+            .update(schema.asks)
+            .set({ status, priority, externalUrl, updatedAt })
+            .where(eq(schema.asks.id, original.id));
+        }
         const recent = await searchWorkspace("");
         expect(recent.accounts).toHaveLength(3);
         expect(recent.deployments).toHaveLength(5);
