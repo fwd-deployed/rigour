@@ -98,7 +98,7 @@ export default async function Accounts({
       </div>
       <Card className="overflow-hidden">
         {accounts.length ? (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 max-w-full overflow-x-auto">
             <table
               aria-label="Accounts"
               className="w-full min-w-190 text-left text-sm"

@@ -169,9 +169,9 @@ export default async function Deployments({
         </p>
       )}
       {view === "board" ? (
-        <div className="overflow-x-auto pb-3">
+        <div className="min-w-0 max-w-full overflow-x-auto pb-3">
           <div
-            className="grid min-w-[840px] grid-cols-6 items-stretch gap-2"
+            className="grid min-w-250 grid-cols-6 items-stretch gap-2"
             aria-label="Deployment stage board"
           >
             {deploymentStages.map((stage) => {
