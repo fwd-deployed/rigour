@@ -148,4 +148,4 @@ Vitest covers authentication, API handlers (health, auth, accounts, and contacts
 
 ## Current scope and direction
 
-Today Rigour supports first-account signup, sign-in, account and contact management, a public health API, and local demo fixtures. Deployments and Product Feedback are placeholder views. The planned v1 is a single-workspace internal CRM with deployment management, ask triage, follow-ups, and status and feedback exports. Slack, Linear, and GitHub are link-outs rather than synced integrations. A customer portal and AI are out of scope for v1.
+Rigour is a single-workspace internal CRM with first-account signup, sign-in, account and contact management, deployment management, ask triage, follow-ups, and status and feedback exports. It also includes a public health API and local demo fixtures. Slack, Linear, and GitHub are link-outs rather than synced integrations. A customer portal and AI are out of scope for v1.

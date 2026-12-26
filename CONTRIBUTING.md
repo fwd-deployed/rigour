@@ -22,9 +22,11 @@ npm run format:check
 npm run typecheck
 npm test
 npm run build
+npx playwright install --with-deps chromium
+npm run test:e2e
 ```
 
-If the format check fails, run `npm run format` and review the diff. CI does not provision PostgreSQL. If your change affects the schema, migrations, or seed, also run the [local database integration suite](docs/local-setup.md#checks-and-tests) with a local role that can create databases:
+If the format check fails, run `npm run format` and review the diff. CI provisions PostgreSQL for the integration and end-to-end tests. See the [local Playwright instructions](README.md#end-to-end-tests) to run the workflows before opening a PR. If your change affects the schema, migrations, or seed, run the [local database integration suite](docs/local-setup.md#checks-and-tests) with a local role that can create databases:
 
 ```sh
 node --env-file=.env node_modules/vitest/vitest.mjs run

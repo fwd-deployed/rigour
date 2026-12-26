@@ -68,7 +68,7 @@ Leave `APP_URL` blank for local development. When deploying, set it to your publ
 
 ## Checks and tests
 
-Run the same checks as CI:
+Run the core checks:
 
 ```sh
 npm run lint
@@ -85,6 +85,8 @@ node --env-file=.env node_modules/vitest/vitest.mjs run
 ```
 
 Use a local role with `CREATEDB` permission (the default Compose role can create databases). The integration test connects using `DATABASE_URL`, creates a disposable database to test the migrations and seed, then drops it. It does not apply migrations or fixtures to the database named in the URL.
+
+CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests).
 
 ## Stop or reset PostgreSQL
 
