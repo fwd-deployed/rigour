@@ -264,7 +264,7 @@ export function TriageDashboard({
               className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
             >
               <div className="min-w-0 flex-1 basis-48 space-y-1.5">
-                <div className="text-sm font-medium break-words [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_ul]:list-disc [&_ul]:pl-4">
+                <div className="text-sm font-medium wrap-anywhere [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-4">
                   <Markdown
                     disallowedElements={["img"]}
                     urlTransform={accountMarkdownUrl}
