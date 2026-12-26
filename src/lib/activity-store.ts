@@ -59,9 +59,14 @@ export class InvalidActivity extends Error {}
 
 export function createActivity(fields: ActivityCreate, authorId: string) {
   return database().transaction(async (tx) => {
+    const occurredAt = fields.occurredAt
+      ? sql`${fields.occurredAt.toISOString()}::timestamptz`
+      : sql`now()`;
     const [account] = await tx
       .update(accounts)
-      .set({ lastActivityAt: sql`now()` })
+      .set({
+        lastActivityAt: sql`GREATEST(COALESCE(${accounts.lastActivityAt}, ${occurredAt}), ${occurredAt})`,
+      })
       .where(
         and(eq(accounts.id, fields.accountId), isNull(accounts.archivedAt)),
       )
@@ -105,7 +110,7 @@ export function createActivity(fields: ActivityCreate, authorId: string) {
         accountId: account.id,
         deploymentId,
         authorId,
-        occurredAt: fields.occurredAt ?? sql`now()`,
+        occurredAt,
       })
       .returning();
     return activity;

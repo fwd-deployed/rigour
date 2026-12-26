@@ -309,6 +309,31 @@ it.skipIf(!connectionString)(
           dueAt: null,
         });
         expect(await deleteActivity(logged!.id)).toBe(true);
+
+        const day = 24 * 60 * 60 * 1000;
+        const currentActivity = logged!.occurredAt;
+        const backdated = new Date(+currentActivity - 10 * day);
+        const older = new Date(+currentActivity - 14 * day);
+        for (const [previous, expected] of [
+          [currentActivity, currentActivity],
+          [older, backdated],
+          [null, backdated],
+        ] as const) {
+          await db
+            .update(schema.accounts)
+            .set({ lastActivityAt: previous })
+            .where(eq(schema.accounts.id, originalAccount));
+          const historical = await createActivity(
+            { ...activityFields, occurredAt: backdated },
+            linkedActivity.authorId,
+          );
+          expect(historical?.occurredAt).toEqual(backdated);
+          const account = await db.query.accounts.findFirst({
+            where: eq(schema.accounts.id, originalAccount),
+          });
+          expect(account?.lastActivityAt).toEqual(expected);
+          expect(await deleteActivity(historical!.id)).toBe(true);
+        }
       } finally {
         getDb.mockRestore();
       }
