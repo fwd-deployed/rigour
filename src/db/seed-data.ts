@@ -202,17 +202,22 @@ export function demoData(now: Date) {
         accountId: northstar,
         deploymentId: safety,
         title: "Support audit log export",
+        description:
+          "Security reviewers need a scheduled export of audit events.",
         kind: "Product Feedback",
         waitingOn: "Core Product",
         status: "Open",
         priority: "P1",
         tags: ["audit-export", "compliance"],
+        externalUrl: "https://example.com/product/audit-export",
         createdAt: day(-2),
       },
       {
         id: id(403),
         accountId: meridian,
         title: "Export dispatch audit history",
+        description:
+          "Operations wants downloadable audit history for dispatch exceptions.",
         kind: "Product Feedback",
         waitingOn: "Core Product",
         status: "Open",
