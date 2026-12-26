@@ -70,4 +70,29 @@ describe("FilterToolbar", () => {
     expect(markup).toContain('aria-label="Remove filter: Stage: Unavailable"');
     expect(markup).toContain('href="/deployments"');
   });
+
+  it("supports a facet-only toolbar and preserves the tab and unrelated parameters", () => {
+    const markup = renderToStaticMarkup(
+      <FilterToolbar
+        path="/accounts/a"
+        query={toSearchParams({ tab: "asks", q: "external", status: "Open" })}
+        triggerLabel="Apply filters"
+        facets={[
+          {
+            name: "status",
+            label: "Status",
+            icon: GitBranch,
+            value: "Open",
+            options: [{ label: "Open", value: "Open" }],
+          },
+        ]}
+      />,
+    );
+    expect(markup).toContain('aria-label="Apply filters"');
+    expect(markup).not.toContain("<form");
+    expect(markup).toContain("Edit filter: Status: Open");
+    expect(markup).toContain(
+      'href="/accounts/a?tab=asks&amp;q=external">Clear all',
+    );
+  });
 });

@@ -63,25 +63,29 @@ export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
         aria-label="Workspace navigation"
         className="grid grid-cols-2 gap-1 md:grid-cols-1"
       >
-        {links.map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={pathname === href ? "page" : undefined}
-            className={cn(
-              "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted",
-              pathname === href &&
-                "bg-accent text-accent-foreground hover:bg-accent",
-            )}
-          >
-            <Icon aria-hidden className="size-4 shrink-0" /> {label}
-          </Link>
-        ))}
+        {links.map(({ href, label, icon: Icon }) => {
+          const exact = pathname === href;
+          const active =
+            exact || (href !== "/" && pathname.startsWith(`${href}/`));
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={exact ? "page" : active ? "location" : undefined}
+              className={cn(
+                "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted",
+                active && "bg-accent text-accent-foreground hover:bg-accent",
+              )}
+            >
+              <Icon aria-hidden className="size-4 shrink-0" /> {label}
+            </Link>
+          );
+        })}
       </nav>
       <div className="mt-4 border-t border-border pt-3 md:mt-auto">
         <button
           type="button"
-          aria-label={`Account menu for ${user.name}`}
+          aria-label={`Account menu for ${user.name}, ${user.email}`}
           popoverTarget={accountMenuId}
           className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-start hover:bg-muted"
         >
@@ -115,7 +119,7 @@ export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
           popover="auto"
           role="region"
           aria-label="Account actions"
-          className="fixed inset-auto mb-2 w-48 rounded-lg border border-border bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block]"
+          className="fixed inset-auto mb-2 w-48 rounded-lg border border-border bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block] md:not-supports-[position-area:top_span-right]:start-4 md:not-supports-[position-area:top_span-right]:bottom-16"
         >
           <button
             type="button"

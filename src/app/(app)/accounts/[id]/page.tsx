@@ -9,7 +9,7 @@ import {
 } from "@/components/accounts/account-display";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
-import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { ScopedAsks } from "@/components/asks/ask-tabs";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import {
@@ -96,18 +96,14 @@ export default async function AccountDetail({
     return (
       <>
         {heading}
-        <ScopedAsks accountId={id} path={path} filters={askTabFilters(query)} />
+        <ScopedAsks accountId={id} path={path} query={query} />
       </>
     );
   if (showingActivity)
     return (
       <>
         {heading}
-        <ScopedActivity
-          accountId={account.id}
-          path={path}
-          rawKind={query.kind}
-        />
+        <ScopedActivity accountId={account.id} path={path} query={query} />
       </>
     );
 

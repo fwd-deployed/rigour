@@ -18,6 +18,7 @@ import {
   DeploymentLink,
   GoLiveDate,
 } from "@/components/deployments/deployment-display";
+import { SegmentedNav } from "@/components/segmented-nav";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -216,28 +217,17 @@ export function TriageDashboard({
             Follow-ups, blockers, and go-lives.
           </p>
         </div>
-        <nav
-          aria-label="Triage scope"
-          className="flex items-center gap-1 rounded-lg border border-border bg-card p-1"
-        >
-          {[
-            { value: "all", label: "All" },
-            { value: "mine", label: "My Accounts" },
-          ].map(({ value, label }) => (
-            <Link
-              key={value}
-              href={value === "all" ? "/" : "/?scope=mine"}
-              aria-current={scope === value ? "page" : undefined}
-              className={
-                scope === value
-                  ? "rounded-md bg-secondary px-3 py-1.5 text-sm font-semibold text-primary"
-                  : "rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-secondary/60"
-              }
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <SegmentedNav
+          label="Triage scope"
+          items={[
+            { href: "/", label: "All", active: scope === "all" },
+            {
+              href: "/?scope=mine",
+              label: "My Accounts",
+              active: scope === "mine",
+            },
+          ]}
+        />
       </header>
       {Object.entries(errors).map(
         ([queue, error]) =>
@@ -271,11 +261,9 @@ export function TriageDashboard({
                       {item.summary}
                     </Markdown>
                   </div>
-                  <p className={muted}>
-                    <AccountLink account={item.account} />
-                  </p>
                   <div className={metadata}>
                     {item.overdue && <Badge variant="danger">Overdue</Badge>}
+                    <AccountLink account={item.account} />
                     {item.dueAt ? (
                       <time
                         className={muted}
@@ -309,6 +297,13 @@ export function TriageDashboard({
                     {item.title}
                   </p>
                   <div className={metadata}>
+                    {item.priority === "P2" ? (
+                      <span>P2</span>
+                    ) : (
+                      <Badge variant={priorities[item.priority]}>
+                        {item.priority}
+                      </Badge>
+                    )}
                     <AccountLink account={item.account} />
                     {item.deployment && (
                       <Link
@@ -328,15 +323,6 @@ export function TriageDashboard({
                         External link{" "}
                         <ArrowUpRight aria-hidden className="size-3" />
                       </a>
-                    )}
-                  </div>
-                  <div className={metadata}>
-                    {item.priority === "P2" ? (
-                      <span>P2</span>
-                    ) : (
-                      <Badge variant={priorities[item.priority]}>
-                        {item.priority}
-                      </Badge>
                     )}
                     <span>Waiting on {item.waitingOn}</span>
                   </div>
@@ -363,20 +349,18 @@ export function TriageDashboard({
                 key={item.id}
                 className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
               >
-                <div className="min-w-0 space-y-1.5">
+                <div className="min-w-0 flex-1 basis-40 space-y-1.5">
                   <p className="text-sm font-semibold break-words">
                     <AccountLink account={item} />
                   </p>
                   <div className={metadata}>
                     <HealthStatus health={item.health} />
                     <span>{item.tier}</span>
-                  </div>
-                  <p className={metadata}>
                     <span>
                       {describeActivity(item.lastActivityAt, +data.now).label}
                     </span>
                     <span>FDE: {item.owner}</span>
-                  </p>
+                  </div>
                 </div>
                 <Link
                   href={`/accounts/${item.id}`}
@@ -398,17 +382,15 @@ export function TriageDashboard({
                   <p className="text-sm">
                     <DeploymentLink id={item.id} title={item.title} />
                   </p>
-                  <p className={metadata}>
-                    <AccountLink account={item.account} />
-                    <span>FDE: {item.owner}</span>
-                  </p>
-                  <div className={muted}>
+                  <div className={metadata}>
                     <GoLiveDate
                       date={item.targetGoLiveDate}
                       now={data.now}
                       showHorizon
                       stage={item.stage}
                     />
+                    <AccountLink account={item.account} />
+                    <span>FDE: {item.owner}</span>
                   </div>
                 </div>
               </li>

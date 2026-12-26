@@ -33,10 +33,12 @@ export function FilterMenu({
   facets,
   searchChip,
   clearHref,
+  triggerLabel,
 }: {
   facets: MenuFacet[];
   searchChip?: Chip;
   clearHref: string;
+  triggerLabel?: string;
 }) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
@@ -74,6 +76,7 @@ export function FilterMenu({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
         type="button"
+        aria-label={triggerLabel}
         popoverTarget={id}
         onClick={() => browse()}
         className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium hover:bg-secondary"

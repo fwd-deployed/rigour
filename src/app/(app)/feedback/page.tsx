@@ -1,14 +1,18 @@
 import {
   ArrowUpRight,
+  Building2,
+  CircleCheck,
   Flag,
   Layers3,
   Link2Off,
   MessageSquare,
+  Tag,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Markdown from "react-markdown";
 import { DigestActions } from "@/components/feedback/digest-actions";
+import { FilterToolbar } from "@/components/filter-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
@@ -21,21 +25,12 @@ import {
   listFeedback,
   parseFeedbackFilters,
 } from "@/lib/feedback";
+import { toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
 
-const input =
-  "mt-1.5 block min-h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm font-normal";
 const priorityVariants = {
   P0: "danger",
   P1: "warning",
-  P2: "outline",
-} as const;
-const statusVariants = {
-  Open: "secondary",
-  "In Progress": "default",
-  Blocked: "danger",
-  Done: "success",
-  "Won't Do": "outline",
 } as const;
 const recordLink = "font-medium text-primary hover:underline";
 
@@ -52,11 +47,7 @@ export default async function Feedback({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!(await currentUser())) redirect("/login");
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(await searchParams)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first) query.set(key, first);
-  }
+  const query = toSearchParams(await searchParams);
   const filters = parseFeedbackFilters(query);
   const filtered = Object.values(filters).some(Boolean);
   const allRequest = listFeedback({});
@@ -77,35 +68,52 @@ export default async function Feedback({
     { label: "Urgent (P0/P1)", value: stats.urgent, icon: Flag },
     { label: "Unlinked to tracker", value: stats.unlinked, icon: Link2Off },
   ];
-  const selectFilters = [
+  const facets = [
     {
-      key: "status",
+      name: "status",
       label: "Status",
-      choices: askStatuses.map((value) => [value, value]),
+      icon: CircleCheck,
+      value: filters.status,
+      options: askStatuses.map((value) => ({ value, label: value })),
     },
     {
-      key: "priority",
+      name: "priority",
       label: "Priority",
-      choices: askPriorities.map((value) => [value, value]),
+      icon: Flag,
+      value: filters.priority,
+      options: askPriorities.map((value) => ({ value, label: value })),
     },
     {
-      key: "accountId",
+      name: "accountId",
       label: "Account",
-      choices: accounts.map(({ id, name }) => [id, name]),
+      icon: Building2,
+      value: filters.accountId,
+      options: accounts.map(({ id, name }) => ({ value: id, label: name })),
     },
-    { key: "tag", label: "Theme", choices: tags.map((tag) => [tag, tag]) },
     {
-      key: "linked",
-      label: "Issue link",
-      choices: Object.entries(issueLinkOptions),
+      name: "tag",
+      label: "Theme",
+      icon: Tag,
+      value: filters.tag,
+      options: tags.map((value) => ({ value, label: value })),
     },
-  ] as const;
+    {
+      name: "linked",
+      label: "Issue link",
+      icon: Link2Off,
+      value: filters.linked,
+      options: Object.entries(issueLinkOptions).map(([value, label]) => ({
+        value,
+        label,
+      })),
+    },
+  ];
 
   return (
     <>
       <WorkspaceHeading
         title="Product Feedback"
-        description="Bring recurring customer asks and field context back to the product team."
+        description="Customer requests and recurring themes."
       />
       <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(({ label, value, icon: Icon }) => (
@@ -127,67 +135,29 @@ export default async function Feedback({
           </Card>
         ))}
       </dl>
-      <Card className="mt-5 p-4">
-        <form
-          key={JSON.stringify(filters)}
-          method="get"
-          action="/feedback"
-          className="flex flex-wrap items-end gap-3"
-        >
-          {selectFilters.map(({ key, label, choices }) => (
-            <label key={key} className="min-w-26 flex-1 text-xs font-semibold">
-              {label}
-              <select
-                className={input}
-                name={key}
-                defaultValue={filters[key] ?? ""}
-              >
-                <option value="">All</option>
-                {filters[key] &&
-                  !choices.some(([value]) => value === filters[key]) && (
-                    <option value={filters[key]}>Unavailable</option>
-                  )}
-                {choices.map(([value, title]) => (
-                  <option key={value} value={value}>
-                    {title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <button
-            type="submit"
-            className="min-h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:brightness-110"
-          >
-            Apply filters
-          </button>
-          {filtered && (
-            <Link
-              href="/feedback"
-              className="inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline"
-            >
-              Clear filters
-            </Link>
-          )}
-        </form>
-      </Card>
-      <section aria-labelledby="feedback-title" className="my-5">
+      <section aria-label="Feedback asks" className="my-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <FilterToolbar
+            path="/feedback"
+            query={query}
+            facets={facets}
+            triggerLabel="Apply filters"
+          />
+          <span className="text-sm text-muted-foreground">
+            {items.length} {items.length === 1 ? "ask" : "asks"}
+          </span>
+        </div>
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/50 px-4 py-3">
-            <h2
-              id="feedback-title"
-              className="font-display text-lg font-semibold"
-            >
-              Feedback asks
-            </h2>
-            <Badge variant="outline" className="bg-card">
-              {items.length} {items.length === 1 ? "ask" : "asks"}
-            </Badge>
-          </div>
           {items.length ? (
             <ul className="divide-y divide-border">
               {items.map((item) => {
                 const issue = accountLinkOut(item.externalUrl);
+                const priorityVariant =
+                  item.priority !== "P2" &&
+                  item.status !== "Done" &&
+                  item.status !== "Won't Do"
+                    ? priorityVariants[item.priority]
+                    : undefined;
                 const askPath = item.deployment
                   ? `/deployments/${item.deployment.id}`
                   : `/accounts/${item.account.id}`;
@@ -197,34 +167,22 @@ export default async function Feedback({
                     className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3"
                   >
                     <div className="min-w-0 flex-1 basis-64 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold wrap-anywhere">
-                          <Link
-                            className={recordLink}
-                            href={`${askPath}?tab=asks#ask-${item.id}`}
-                          >
-                            {item.title}
-                          </Link>
-                        </h3>
-                        <Badge variant={priorityVariants[item.priority]}>
-                          {item.priority}
-                        </Badge>
-                        <Badge variant={statusVariants[item.status]}>
-                          {item.status}
-                        </Badge>
-                        <Badge variant="outline">{item.kind}</Badge>
-                      </div>
-                      {item.description?.trim() && (
-                        <div className="space-y-2 text-sm wrap-anywhere text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-5">
-                          <Markdown
-                            disallowedElements={["img"]}
-                            urlTransform={accountMarkdownUrl}
-                          >
-                            {item.description}
-                          </Markdown>
-                        </div>
-                      )}
-                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <h3 className="font-semibold wrap-anywhere">
+                        <Link
+                          className={recordLink}
+                          href={`${askPath}?tab=asks#ask-${item.id}`}
+                        >
+                          {item.title}
+                        </Link>
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        {priorityVariant ? (
+                          <Badge variant={priorityVariant}>
+                            {item.priority}
+                          </Badge>
+                        ) : item.status === "Blocked" ? (
+                          <Badge variant="danger">{item.status}</Badge>
+                        ) : null}
                         <Link
                           className={recordLink}
                           href={`/accounts/${item.account.id}`}
@@ -241,19 +199,30 @@ export default async function Feedback({
                           </Link>
                         )}
                         <span>FDE: {item.ownerName}</span>
+                        {!priorityVariant && <span>{item.priority}</span>}
+                        {(priorityVariant || item.status !== "Blocked") && (
+                          <span>{item.status}</span>
+                        )}
                         <span>Waiting on {item.waitingOn}</span>
-                      </p>
-                      {!!item.tags.length && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {item.tags.map((tag) => (
-                            <Badge key={tag} variant="secondary">
-                              {tag}
-                            </Badge>
-                          ))}
+                        {!issue && <span>Unlinked</span>}
+                        {item.tags.length > 0 && (
+                          <span className="wrap-anywhere">
+                            {item.tags.map((tag) => `#${tag}`).join(" ")}
+                          </span>
+                        )}
+                      </div>
+                      {item.description?.trim() && (
+                        <div className="space-y-2 text-sm wrap-anywhere text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-5">
+                          <Markdown
+                            disallowedElements={["img"]}
+                            urlTransform={accountMarkdownUrl}
+                          >
+                            {item.description}
+                          </Markdown>
                         </div>
                       )}
                     </div>
-                    {issue ? (
+                    {issue && (
                       <a
                         className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-primary hover:bg-secondary"
                         href={issue}
@@ -263,8 +232,6 @@ export default async function Feedback({
                         {trackerLabel(issue)}{" "}
                         <ArrowUpRight aria-hidden className="size-3.5" />
                       </a>
-                    ) : (
-                      <Badge variant="outline">Unlinked</Badge>
                     )}
                   </li>
                 );
@@ -274,7 +241,7 @@ export default async function Feedback({
             <p className="px-4 py-6 text-sm text-muted-foreground">
               {filtered
                 ? "No feedback matches these filters."
-                : "No product feedback yet. Log a Product Feedback ask from an account or deployment."}
+                : "No product feedback yet."}
             </p>
           )}
         </Card>

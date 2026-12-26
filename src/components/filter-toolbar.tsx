@@ -9,10 +9,12 @@ export function FilterToolbar({
   query,
   search,
   facets,
+  triggerLabel,
 }: {
   path: string;
   query: URLSearchParams;
-  search: { label: string; placeholder: string; value?: string };
+  search?: { label: string; placeholder: string; value?: string };
+  triggerLabel?: string;
   facets: {
     name: string;
     label: string;
@@ -52,42 +54,45 @@ export function FilterToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <form
-        key={`search:${query}`}
-        method="get"
-        action={path}
-        className="flex flex-[1_1_16rem] items-center gap-2 sm:max-w-83"
-      >
-        {Array.from(fields, ([name, value], index) => (
-          <input key={index} type="hidden" name={name} value={value} />
-        ))}
-        <label className="relative min-w-0 flex-1">
-          <span className="sr-only">{search.label}</span>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute start-2.5 top-2.5 size-4 text-muted-foreground"
-          />
-          <input
-            className={`${control} w-full ps-8`}
-            name="q"
-            defaultValue={search.value}
-            maxLength={200}
-            placeholder={search.placeholder}
-          />
-        </label>
-        <button
-          type="submit"
-          className={`${control} font-medium whitespace-nowrap hover:bg-secondary`}
-          aria-label="Apply filters"
+      {search && (
+        <form
+          key={`search:${query}`}
+          method="get"
+          action={path}
+          className="flex flex-[1_1_16rem] items-center gap-2 sm:max-w-83"
         >
-          Search
-        </button>
-      </form>
+          {Array.from(fields, ([name, value], index) => (
+            <input key={index} type="hidden" name={name} value={value} />
+          ))}
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">{search.label}</span>
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute start-2.5 top-2.5 size-4 text-muted-foreground"
+            />
+            <input
+              className={`${control} w-full ps-8`}
+              name="q"
+              defaultValue={search.value}
+              maxLength={200}
+              placeholder={search.placeholder}
+            />
+          </label>
+          <button
+            type="submit"
+            className={`${control} font-medium whitespace-nowrap hover:bg-secondary`}
+            aria-label="Apply filters"
+          >
+            Search
+          </button>
+        </form>
+      )}
       <FilterMenu
         key={`facets:${query}`}
         facets={menu}
+        triggerLabel={triggerLabel}
         searchChip={
-          search.value
+          search?.value
             ? {
                 label: "Search",
                 value: search.value,
@@ -97,7 +102,10 @@ export function FilterToolbar({
         }
         clearHref={queryHref(
           path,
-          withoutFilters(query, ["q", ...facets.map(({ name }) => name)]),
+          withoutFilters(query, [
+            ...(search ? ["q"] : []),
+            ...facets.map(({ name }) => name),
+          ]),
         )}
       />
     </div>

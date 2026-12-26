@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Ask } from "@/db/schema";
+import type { AskFilters } from "@/lib/asks";
 import { AsksPanel } from "./asks-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
@@ -21,14 +22,14 @@ const ask: Ask = {
   updatedAt: new Date(0),
 };
 
-function render(asks: Ask[]) {
+function render(asks: Ask[], filters: AskFilters = {}) {
   return renderToStaticMarkup(
     <AsksPanel
       asks={asks}
       accountId={ask.accountId}
       deployments={[]}
-      filters={{}}
-      path="/accounts/account-1"
+      filters={filters}
+      toolbar={<button>Filter</button>}
     />,
   );
 }
@@ -37,7 +38,7 @@ describe("AsksPanel", () => {
   it("places an urgent priority at the start of the metadata, after the heading", () => {
     const markup = render([ask]);
     expect(markup).toMatch(
-      /Confirm cutover<\/h3><\/div><div[^>]+><span[^>]+>P0<\/span><span>Blocker<\/span>/,
+      /Confirm cutover<\/h3><div[^>]+><span[^>]+>P0<\/span><span>Blocker<\/span>/,
     );
   });
 
@@ -48,5 +49,13 @@ describe("AsksPanel", () => {
 
   it("shows the empty message when there are no asks", () => {
     expect(render([])).toContain("No asks yet.");
+  });
+
+  it("puts the filter and creation actions above the filtered empty state without a repeated heading", () => {
+    const markup = render([], { kind: "Blocker" });
+    expect(markup).toMatch(
+      />Filter<\/button>.*> New ask<\/button>.*No asks match these filters\./,
+    );
+    expect(markup).not.toMatch(/<h2[^>]*>Asks<\/h2>/);
   });
 });

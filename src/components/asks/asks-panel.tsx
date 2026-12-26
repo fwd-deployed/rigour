@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
-import { AsksIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Ask } from "@/db/schema";
@@ -30,11 +29,6 @@ const priorityVariants = {
   P0: "danger",
   P1: "warning",
 } as const;
-const filterOptions = [
-  { name: "kind", label: "Kind", options: askKinds },
-  { name: "status", label: "Status", options: askStatuses },
-  { name: "waitingOn", label: "Waiting on", options: askWaitingOnOptions },
-] as const;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -49,16 +43,13 @@ function Options({
   name,
   value,
   options,
-  all,
 }: {
   name: string;
   value?: string;
   options: readonly string[];
-  all?: boolean;
 }) {
   return (
     <select className={input} name={name} defaultValue={value ?? ""}>
-      {all && <option value="">All</option>}
       {options.map((option) => (
         <option key={option}>{option}</option>
       ))}
@@ -74,21 +65,21 @@ export function AsksPanel({
   deploymentId,
   deployments,
   filters,
-  path,
+  toolbar,
 }: {
   asks: Ask[];
   accountId: string;
   deploymentId?: string;
   deployments: { id: string; title: string }[];
   filters: AskFilters;
-  path: string;
+  toolbar: ReactNode;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Mode>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const filtered = filterOptions.some(({ name }) => filters[name]);
+  const filtered = Object.values(filters).some(Boolean);
   const editing = mode?.type === "edit" ? mode.ask : undefined;
 
   function open(next: Mode) {
@@ -148,62 +139,26 @@ export function AsksPanel({
   }
 
   return (
-    <section className="mt-5" aria-labelledby="asks-heading">
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <h2
-            id="asks-heading"
-            className="flex items-center gap-2 font-display text-xl font-semibold"
-          >
-            <AsksIcon aria-hidden className="size-5 text-primary" /> Asks
-          </h2>
-          <button
-            type="button"
-            className={primary}
-            onClick={() => open({ type: "create" })}
-            disabled={pending}
-          >
-            <Plus aria-hidden className="size-4" /> New ask
-          </button>
-        </div>
-        <form
-          action={path}
-          method="get"
-          key={JSON.stringify([
-            filters.kind,
-            filters.status,
-            filters.waitingOn,
-          ])}
-          className="flex flex-wrap items-end gap-3 border-t border-border bg-muted/35 px-5 py-3"
+    <section className="mt-5" aria-label="Asks">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {toolbar}
+        <button
+          type="button"
+          className={primary}
+          onClick={() => open({ type: "create" })}
+          disabled={pending}
         >
-          <input type="hidden" name="tab" value="asks" />
-          {filterOptions.map(({ name, label, options }) => (
-            <Field key={name} label={label}>
-              <Options
-                name={name}
-                value={filters[name]}
-                options={options}
-                all
-              />
-            </Field>
-          ))}
-          <button className={secondary}>Apply filters</button>
-          {filtered && (
-            <Link
-              href={`${path}?tab=asks`}
-              className="px-2 py-2 text-sm font-medium text-primary hover:underline"
-            >
-              Clear filters
-            </Link>
-          )}
-        </form>
+          <Plus aria-hidden className="size-4" /> New ask
+        </button>
+      </div>
+      <Card className="overflow-hidden">
         {!mode && error && (
           <p role="alert" className="px-5 py-2 text-sm text-destructive">
             {error}
           </p>
         )}
         {asks.length ? (
-          <ul className="divide-y divide-border border-t border-border">
+          <ul className="divide-y divide-border">
             {asks.map((ask) => {
               const href = accountLinkOut(ask.externalUrl);
               const deployment = deployments.find(
@@ -219,31 +174,10 @@ export function AsksPanel({
                 <li
                   id={`ask-${ask.id}`}
                   key={ask.id}
-                  className="flex flex-wrap items-start justify-between gap-4 px-5 py-4"
+                  className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3"
                 >
-                  <div className="min-w-0 flex-1 basis-56 space-y-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <h3 className="font-semibold break-words">{ask.title}</h3>
-                      {href && (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                        >
-                          External link{" "}
-                          <ExternalLink aria-hidden className="size-3" />
-                        </a>
-                      )}
-                    </div>
-                    {deployment && (
-                      <Link
-                        href={`/deployments/${deployment.id}?tab=asks`}
-                        className="block text-xs text-muted-foreground hover:underline"
-                      >
-                        {deployment.title}
-                      </Link>
-                    )}
+                  <div className="min-w-0 flex-1 basis-56 space-y-1.5">
+                    <h3 className="font-semibold break-words">{ask.title}</h3>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       {priorityVariant && (
                         <Badge variant={priorityVariant}>{ask.priority}</Badge>
@@ -252,6 +186,14 @@ export function AsksPanel({
                       {!priorityVariant && <span>{ask.priority}</span>}
                       <span>Waiting on {ask.waitingOn}</span>
                       <span>{ask.status}</span>
+                      {deployment && (
+                        <Link
+                          href={`/deployments/${deployment.id}?tab=asks`}
+                          className="hover:underline"
+                        >
+                          {deployment.title}
+                        </Link>
+                      )}
                       {ask.tags.length > 0 && (
                         <span className="wrap-anywhere">
                           {ask.tags.map((tag) => `#${tag}`).join(" ")}
@@ -270,6 +212,17 @@ export function AsksPanel({
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {href && (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={secondary}
+                      >
+                        <ExternalLink aria-hidden className="size-4" /> External
+                        link
+                      </a>
+                    )}
                     {ask.status !== "Done" && (
                       <button
                         type="button"
@@ -307,7 +260,7 @@ export function AsksPanel({
             })}
           </ul>
         ) : (
-          <p className="border-t border-border p-5 text-sm text-muted-foreground">
+          <p className="p-5 text-sm text-muted-foreground">
             {filtered ? "No asks match these filters." : "No asks yet."}
           </p>
         )}

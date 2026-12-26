@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { HealthStatus } from "@/components/accounts/account-display";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
-import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { ScopedAsks } from "@/components/asks/ask-tabs";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
@@ -84,7 +84,7 @@ export default async function DeploymentDetail({
           accountId={deployment.accountId}
           deploymentId={id}
           path={path}
-          filters={askTabFilters(query)}
+          query={query}
         />
       </>
     );
@@ -96,7 +96,7 @@ export default async function DeploymentDetail({
           accountId={deployment.accountId}
           deploymentId={deployment.id}
           path={path}
-          rawKind={query.kind}
+          query={query}
         />
       </>
     );

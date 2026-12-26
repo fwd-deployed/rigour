@@ -1,5 +1,4 @@
 import { Building2, Columns3, GitBranch, List, User } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@/components/deployments/deployment-display";
 import { StageSelect } from "@/components/deployments/deployment-stage";
 import { FilterToolbar } from "@/components/filter-toolbar";
+import { SegmentedNav } from "@/components/segmented-nav";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listAccountOwners } from "@/lib/account-store";
@@ -21,23 +21,38 @@ import { deploymentStages } from "@/lib/deployments";
 import { queryHref, toSearchParams, withoutFilters } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
 
+function DeploymentSummary({
+  deployment,
+  compact,
+}: {
+  deployment: DeploymentDetails;
+  compact?: boolean;
+}) {
+  return (
+    <div className="min-w-0 space-y-1.5 text-sm">
+      <DeploymentLink id={deployment.id} title={deployment.title} />
+      <div
+        className={
+          compact
+            ? "grid gap-y-1 text-xs text-muted-foreground"
+            : "flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        }
+      >
+        <GoLiveDate
+          date={deployment.targetGoLiveDate}
+          empty="No go-live date"
+        />
+        <span>{deployment.account.name}</span>
+        <span>FDE: {deployment.fdeOwner.name}</span>
+      </div>
+    </div>
+  );
+}
+
 function BoardCard({ deployment }: { deployment: DeploymentDetails }) {
   return (
-    <Card className="space-y-2 p-2.5 text-sm">
-      <DeploymentLink id={deployment.id} title={deployment.title} />
-      <p className="text-xs text-muted-foreground">{deployment.account.name}</p>
-      <dl className="space-y-1 text-xs">
-        <div>
-          <dt className="inline text-muted-foreground">Go-live: </dt>
-          <dd className="inline">
-            <GoLiveDate date={deployment.targetGoLiveDate} />
-          </dd>
-        </div>
-        <div>
-          <dt className="inline text-muted-foreground">FDE: </dt>
-          <dd className="inline">{deployment.fdeOwner.name}</dd>
-        </div>
-      </dl>
+    <Card className="space-y-2 p-2.5">
+      <DeploymentSummary deployment={deployment} compact />
       <StageSelect
         id={deployment.id}
         title={deployment.title}
@@ -109,31 +124,28 @@ export default async function Deployments({
           defaultOwner={user.id}
         />
       </div>
-      <div className="mt-4 mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-6 mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {deployments.length}{" "}
           {deployments.length === 1 ? "deployment" : "deployments"}
         </p>
-        <nav
-          aria-label="Deployment view"
-          className="inline-flex gap-1 rounded-lg border border-border bg-card p-1"
-        >
-          {views.map(({ key, label, icon: Icon }) => {
+        <SegmentedNav
+          label="Deployment view"
+          items={views.map(({ key, label, icon: Icon }) => {
             const nextQuery = withoutFilters(query, ["view"]);
             if (key === "list") nextQuery.set("view", key);
-            return (
-              <Link
-                key={key}
-                href={queryHref("/deployments", nextQuery)}
-                aria-current={view === key ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium ${view === key ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary"}`}
-              >
-                <Icon aria-hidden className="size-4" />
-                {label}
-              </Link>
-            );
+            return {
+              href: queryHref("/deployments", nextQuery),
+              active: view === key,
+              label: (
+                <>
+                  <Icon aria-hidden className="size-4" />
+                  {label}
+                </>
+              ),
+            };
           })}
-        </nav>
+        />
       </div>
       <div className="mb-3">
         <FilterToolbar
@@ -203,47 +215,38 @@ export default async function Deployments({
             <div className="overflow-x-auto">
               <table
                 aria-label="Deployments"
-                className="w-full min-w-155 text-left text-sm"
+                className="w-full text-left text-sm"
               >
                 <thead className="bg-secondary/70 text-xs text-muted-foreground">
                   <tr>
-                    {[
-                      "Deployment",
-                      "Account",
-                      "Target go-live",
-                      "FDE owner",
-                      "Stage",
-                    ].map((label) => (
-                      <th
-                        scope="col"
-                        key={label}
-                        className="px-4 py-3 font-semibold"
-                      >
-                        {label}
-                      </th>
-                    ))}
+                    <th scope="col" className="px-4 py-3 font-semibold">
+                      Deployment
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-end font-semibold"
+                    >
+                      Stage
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {deployments.map((deployment) => (
                     <tr key={deployment.id}>
-                      <th scope="row" className="px-4 py-3">
-                        <DeploymentLink
-                          id={deployment.id}
-                          title={deployment.title}
-                        />
+                      <th
+                        scope="row"
+                        className="px-4 py-3 align-top font-normal"
+                      >
+                        <DeploymentSummary deployment={deployment} />
                       </th>
-                      <td className="px-4 py-3">{deployment.account.name}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <GoLiveDate date={deployment.targetGoLiveDate} />
-                      </td>
-                      <td className="px-4 py-3">{deployment.fdeOwner.name}</td>
-                      <td className="px-4 py-3">
-                        <StageSelect
-                          id={deployment.id}
-                          title={deployment.title}
-                          stage={deployment.stage}
-                        />
+                      <td className="w-px px-4 py-3 text-end align-top">
+                        <div className="w-36">
+                          <StageSelect
+                            id={deployment.id}
+                            title={deployment.title}
+                            stage={deployment.stage}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}
