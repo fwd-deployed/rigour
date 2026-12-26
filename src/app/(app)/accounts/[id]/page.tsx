@@ -9,6 +9,11 @@ import {
   HealthBadge,
 } from "@/components/accounts/account-display";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
+import {
+  DeploymentLink,
+  GoLiveDate,
+  StageBadge,
+} from "@/components/deployments/deployment-display";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
@@ -19,23 +24,8 @@ import {
   isUuid,
 } from "@/lib/accounts";
 import { withActiveContactAccount } from "@/lib/contact-store";
+import { listDeployments } from "@/lib/deployment-store";
 import { currentUser } from "@/lib/session";
-
-const sections = [
-  {
-    title: "Deployments",
-    icon: DeploymentsIcon,
-    description: "Implementation work and milestones will appear here.",
-    pr: "PR 6",
-  },
-  {
-    title: "Asks & activities",
-    icon: AsksIcon,
-    description:
-      "Requests, follow-ups, and the account’s timeline will appear here.",
-    pr: "PR 7–8",
-  },
-];
 
 export default async function AccountDetail({
   params,
@@ -47,9 +37,10 @@ export default async function AccountDetail({
   if (!isUuid(id)) notFound();
   const account = await getAccount(id);
   if (!account) notFound();
-  const [owners, contacts] = await Promise.all([
+  const [owners, contacts, deployments] = await Promise.all([
     listAccountOwners(),
     withActiveContactAccount(id, (store) => store.list()),
+    listDeployments({ accountId: id }),
   ]);
   if (!contacts) notFound();
   const links = [
@@ -163,18 +154,52 @@ export default async function AccountDetail({
         </Card>
       </section>
       <ContactsPanel accountId={id} contacts={contacts} />
-      <div className="mt-6 grid gap-3 lg:grid-cols-2">
-        {sections.map(({ title, icon: Icon, description, pr }) => (
-          <Card key={title} className="p-5">
-            <div className="mb-3 flex justify-between gap-2">
-              <Icon aria-hidden className="size-5 text-primary" />
-              <Badge variant="outline">{pr}</Badge>
-            </div>
-            <h2 className="text-sm font-semibold">{title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-          </Card>
-        ))}
-      </div>
+      <section className="mt-6" aria-labelledby="account-deployments-heading">
+        <Card className="overflow-hidden">
+          <h2
+            id="account-deployments-heading"
+            className="flex items-center gap-2 p-5 font-semibold"
+          >
+            <DeploymentsIcon aria-hidden className="size-4 text-primary" />{" "}
+            Deployments
+          </h2>
+          {deployments.length ? (
+            <ul className="divide-y divide-border border-t border-border">
+              {deployments.map((deployment) => (
+                <li
+                  key={deployment.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
+                >
+                  <DeploymentLink id={deployment.id} title={deployment.title} />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-xs text-muted-foreground">
+                      <GoLiveDate
+                        date={deployment.targetGoLiveDate}
+                        empty="No go-live date"
+                      />
+                    </span>
+                    <StageBadge stage={deployment.stage} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground">
+              No deployments for this account yet.
+            </p>
+          )}
+        </Card>
+      </section>
+      <Card className="mt-6 p-5">
+        <div className="mb-3 flex justify-between gap-2">
+          <AsksIcon aria-hidden className="size-5 text-primary" />
+          <Badge variant="outline">PR 7–8</Badge>
+        </div>
+        <h2 className="text-sm font-semibold">Asks &amp; activities</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Requests, follow-ups, and the account’s timeline will appear here.
+        </p>
+      </Card>
     </>
   );
 }
