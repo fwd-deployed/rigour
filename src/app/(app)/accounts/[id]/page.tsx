@@ -1,14 +1,20 @@
-import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
+import { ArrowLeft, BookOpen, Calendar, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
-import { AsksIcon, DeploymentsIcon } from "@/components/icons";
+import { DeploymentsIcon } from "@/components/icons";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
   HealthBadge,
 } from "@/components/accounts/account-display";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
+import {
+  askTabFilters,
+  AskTabs,
+  ScopedAsks,
+  type DetailSearch,
+} from "@/components/asks/ask-tabs";
 import {
   DeploymentLink,
   GoLiveDate,
@@ -29,26 +35,36 @@ import { currentUser } from "@/lib/session";
 
 export default async function AccountDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: DetailSearch;
 }) {
   if (!(await currentUser())) redirect("/login");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const account = await getAccount(id);
   if (!account) notFound();
-  const [owners, contacts, deployments] = await Promise.all([
+  const [query, owners] = await Promise.all([
+    searchParams,
     listAccountOwners(),
-    withActiveContactAccount(id, (store) => store.list()),
-    listDeployments({ accountId: id }),
   ]);
-  if (!contacts) notFound();
+  const showingAsks = query.tab === "asks";
+  const path = `/accounts/${id}`;
+  const overview = showingAsks
+    ? null
+    : await Promise.all([
+        withActiveContactAccount(id, (store) => store.list()),
+        listDeployments({ accountId: id }),
+      ]);
+  const [contacts, deployments] = overview ?? [null, []];
+  if (!showingAsks && !contacts) notFound();
   const links = [
     { label: "Slack channel", href: accountLinkOut(account.slackChannelUrl) },
     { label: "Documentation", href: accountLinkOut(account.docsUrl) },
   ];
 
-  return (
+  const heading = (
     <>
       <Link
         href="/accounts"
@@ -73,6 +89,20 @@ export default async function AccountDetail({
         </div>
         <AccountActions account={account} owners={owners} detail />
       </header>
+      <AskTabs path={path} active={showingAsks} />
+    </>
+  );
+  if (showingAsks)
+    return (
+      <>
+        {heading}
+        <ScopedAsks accountId={id} path={path} filters={askTabFilters(query)} />
+      </>
+    );
+
+  return (
+    <>
+      {heading}
       <Card className="mt-6 p-5">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
@@ -153,7 +183,7 @@ export default async function AccountDetail({
           )}
         </Card>
       </section>
-      <ContactsPanel accountId={id} contacts={contacts} />
+      {contacts && <ContactsPanel accountId={id} contacts={contacts} />}
       <section className="mt-6" aria-labelledby="account-deployments-heading">
         <Card className="overflow-hidden">
           <h2
@@ -192,12 +222,12 @@ export default async function AccountDetail({
       </section>
       <Card className="mt-6 p-5">
         <div className="mb-3 flex justify-between gap-2">
-          <AsksIcon aria-hidden className="size-5 text-primary" />
-          <Badge variant="outline">PR 7–8</Badge>
+          <Calendar aria-hidden className="size-5 text-primary" />
+          <Badge variant="outline">PR 8</Badge>
         </div>
-        <h2 className="text-sm font-semibold">Asks &amp; activities</h2>
+        <h2 className="text-sm font-semibold">Activities</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Requests, follow-ups, and the account’s timeline will appear here.
+          Follow-ups and the account’s timeline will appear here.
         </p>
       </Card>
     </>
