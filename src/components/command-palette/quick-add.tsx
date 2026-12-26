@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { healthValues, tierValues } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
 import { askKinds, askPriorities, askWaitingOnOptions } from "@/lib/asks";
+import { disambiguateOptions } from "@/lib/quick-add-options";
 
 export type QuickAddKind = "activity" | "ask" | "account";
 export const quickAddLabels = {
@@ -80,6 +81,14 @@ export function QuickAdd({
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const scoped = kind !== "account";
+  const accountOptions = disambiguateOptions(
+    (options?.accounts ?? []).map(({ id, name }) => ({ id, label: name })),
+  );
+  const deploymentOptions = disambiguateOptions(
+    (options?.deployments ?? [])
+      .filter((deployment) => deployment.accountId === accountId)
+      .map(({ id, title }) => ({ id, label: title })),
+  );
 
   useEffect(() => {
     first.current?.focus();
@@ -197,9 +206,9 @@ export function QuickAdd({
               <option value="" disabled>
                 Select an account
               </option>
-              {options.accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
+              {accountOptions.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -213,13 +222,11 @@ export function QuickAdd({
               disabled={!accountId}
             >
               <option value="">None</option>
-              {options.deployments
-                .filter((deployment) => deployment.accountId === accountId)
-                .map((deployment) => (
-                  <option key={deployment.id} value={deployment.id}>
-                    {deployment.title}
-                  </option>
-                ))}
+              {deploymentOptions.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
