@@ -25,6 +25,8 @@ import {
 } from "@/lib/deployment-store";
 import { searchWorkspace } from "@/lib/search-store";
 import { listFeedback } from "@/lib/feedback";
+import * as session from "@/lib/session";
+import { loadStatusExport } from "@/lib/status-export-action";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
@@ -100,6 +102,41 @@ it.skipIf(!connectionString)(
 
       const searchDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
       try {
+        const maya = first[0].find(({ name }) => name === "Maya Chen")!;
+        const safety = first[2].find(
+          ({ title }) => title === "Safety escalation evals",
+        )!;
+        const user = vi.spyOn(session, "currentUser").mockResolvedValue(null);
+        try {
+          expect(await loadStatusExport("deployment", safety.id)).toBeNull();
+          user.mockResolvedValue(maya);
+          expect(await loadStatusExport("account", "invalid")).toBeNull();
+          const accountExport = await loadStatusExport(
+            "account",
+            safety.accountId,
+          );
+          expect(accountExport?.markdown).toContain("Clinical intake triage");
+          expect(accountExport?.markdown).toContain("Support audit log export");
+          expect(accountExport?.markdown).not.toContain(
+            "Export dispatch audit history",
+          );
+          const deploymentExport = await loadStatusExport(
+            "deployment",
+            safety.id,
+          );
+          expect(deploymentExport?.markdown).toContain(
+            "Support audit log export",
+          );
+          expect(deploymentExport?.markdown).toContain(
+            "Confirm the escalation holdout set with Priya.",
+          );
+          expect(deploymentExport?.markdown).not.toContain("Triage is live");
+          expect(deploymentExport?.filename).toMatch(
+            /^rigour-safety-escalation-evals-status-\d{4}-\d{2}-\d{2}\.md$/,
+          );
+        } finally {
+          user.mockRestore();
+        }
         const items = await listFeedback({});
         expect(items).toHaveLength(2);
         expect(items.every((item) => item.kind === "Product Feedback")).toBe(

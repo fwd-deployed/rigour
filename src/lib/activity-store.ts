@@ -22,7 +22,7 @@ function activeAccounts(db: ReadSession) {
     .where(isNull(accounts.archivedAt));
 }
 
-export function listActivities(filters: ActivityFilters) {
+export function listActivities(filters: ActivityFilters, limit?: number) {
   const db = database();
   return db.query.activities.findMany({
     where: and(
@@ -48,6 +48,7 @@ export function listActivities(filters: ActivityFilters) {
       desc(activities.createdAt),
       desc(activities.id),
     ],
+    limit,
   });
 }
 

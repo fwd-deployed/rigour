@@ -11,6 +11,7 @@ import {
   GoLiveDate,
 } from "@/components/deployments/deployment-display";
 import { StageSelect } from "@/components/deployments/deployment-stage";
+import { StatusExportActions } from "@/components/status-export/status-export-actions";
 import { Card } from "@/components/ui/card";
 import { listAccountOwners } from "@/lib/account-store";
 import { accountLinkOut, isUuid } from "@/lib/accounts";
@@ -67,11 +68,14 @@ export default async function DeploymentDetail({
             <HealthBadge health={deployment.account.health} />
           </div>
         </div>
-        <DeploymentActions
-          deployment={deployment}
-          accounts={accounts}
-          owners={owners}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusExportActions kind="deployment" id={deployment.id} />
+          <DeploymentActions
+            deployment={deployment}
+            accounts={accounts}
+            owners={owners}
+          />
+        </div>
       </header>
       <DetailTabs path={path} active={query.tab} />
     </>

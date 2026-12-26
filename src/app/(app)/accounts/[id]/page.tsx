@@ -17,6 +17,7 @@ import {
   GoLiveDate,
   StageBadge,
 } from "@/components/deployments/deployment-display";
+import { StatusExportActions } from "@/components/status-export/status-export-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
@@ -86,7 +87,10 @@ export default async function AccountDetail({
             </p>
           )}
         </div>
-        <AccountActions account={account} owners={owners} detail />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusExportActions kind="account" id={account.id} />
+          <AccountActions account={account} owners={owners} detail />
+        </div>
       </header>
       <DetailTabs path={path} active={query.tab} />
     </>
