@@ -1,9 +1,10 @@
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { HealthStatus } from "@/components/accounts/account-display";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
 import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import {
@@ -44,12 +45,10 @@ export default async function DeploymentDetail({
 
   const heading = (
     <>
-      <Link
-        href="/deployments"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden className="size-4" /> All deployments
-      </Link>
+      <Breadcrumb
+        parent={{ href: "/deployments", label: "Deployments" }}
+        current={deployment.title}
+      />
       <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">

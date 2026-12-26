@@ -1,9 +1,9 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   AccountsIcon,
   CommandCenterIcon,
@@ -24,6 +24,7 @@ const links = [
 
 export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
   const pathname = usePathname();
+  const accountMenuId = useId();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState(false);
   const initials = user.name
@@ -78,38 +79,59 @@ export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
         ))}
       </nav>
       <div className="mt-4 border-t border-border pt-3 md:mt-auto">
-        <div className="flex min-w-0 items-center gap-2.5 px-2">
+        <button
+          type="button"
+          aria-label={`Account menu for ${user.name}`}
+          popoverTarget={accountMenuId}
+          className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-start hover:bg-muted"
+        >
           <span
             aria-hidden
             className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-xs font-bold text-primary"
           >
             {initials}
           </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold" title={user.name}>
+          <span className="min-w-0 flex-1">
+            <span
+              className="block truncate text-sm font-semibold"
+              title={user.name}
+            >
               {user.name}
-            </p>
-            <p
-              className="truncate text-xs text-muted-foreground"
+            </span>
+            <span
+              className="block truncate text-xs text-muted-foreground"
               title={user.email}
             >
               {user.email}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          disabled={working}
-          className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-60"
-        >
-          <LogOut aria-hidden className="size-4" /> Sign out
+            </span>
+          </span>
+          <ChevronsUpDown
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
         </button>
-        {error && (
-          <p role="alert" className="mt-1 px-2 text-sm text-destructive">
-            Could not sign out. Try again.
-          </p>
-        )}
+        <div
+          id={accountMenuId}
+          popover="auto"
+          role="region"
+          aria-label="Account actions"
+          className="fixed inset-auto mb-2 w-48 rounded-lg border border-border bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block]"
+        >
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            disabled={working}
+            className="flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+          >
+            <LogOut aria-hidden className="size-4" />
+            {working ? "Signing out…" : "Sign out"}
+          </button>
+          {error && (
+            <p role="alert" className="px-2 py-1 text-xs text-destructive">
+              Could not sign out. Try again.
+            </p>
+          )}
+        </div>
       </div>
     </aside>
   );

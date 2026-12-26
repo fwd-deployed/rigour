@@ -1,5 +1,4 @@
-import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
-import Link from "next/link";
+import { BookOpen, ExternalLink } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
 import { DeploymentsIcon } from "@/components/icons";
@@ -11,6 +10,7 @@ import {
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
 import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import {
   DeploymentLink,
@@ -64,12 +64,10 @@ export default async function AccountDetail({
 
   const heading = (
     <>
-      <Link
-        href="/accounts"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden className="size-4" /> All accounts
-      </Link>
+      <Breadcrumb
+        parent={{ href: "/accounts", label: "Accounts" }}
+        current={account.name}
+      />
       <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">

@@ -101,7 +101,7 @@ export default async function Deployments({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <WorkspaceHeading
           title="Deployments"
-          description="Follow each implementation from scoping through production handover."
+          description="Track stages and go-live dates."
         />
         <DeploymentActions
           accounts={accounts}
@@ -152,8 +152,8 @@ export default async function Deployments({
           {filtered
             ? "No deployments match these filters."
             : accounts.length
-              ? "No deployments yet. Start with a kickoff."
-              : "Create an account before kicking off a deployment."}
+              ? "No deployments yet."
+              : "Add an account first."}
         </p>
       )}
       {view === "board" ? (

@@ -108,13 +108,11 @@ function Queue({
 
 function QueueGroup({
   title,
-  description,
   count,
   monitoring = false,
   children,
 }: {
   title: string;
-  description: string;
   count: number;
   monitoring?: boolean;
   children: ReactNode;
@@ -134,7 +132,6 @@ function QueueGroup({
             {count} {count === 1 ? "item" : "items"}
           </span>
         </div>
-        <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </header>
       {children}
     </div>
@@ -216,7 +213,7 @@ export function TriageDashboard({
             Command Center
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            See what needs attention across customer deployments.
+            Follow-ups, blockers, and go-lives.
           </p>
         </div>
         <nav
@@ -257,7 +254,6 @@ export function TriageDashboard({
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <QueueGroup
           title="Action required"
-          description="Follow-ups to close and blockers to resolve."
           count={counts.followups + counts.blockers}
         >
           <Queue queue={queues[0]} count={counts.followups}>
@@ -358,7 +354,6 @@ export function TriageDashboard({
         </QueueGroup>
         <QueueGroup
           title="Watchlist"
-          description="Account activity and go-live dates to monitor."
           count={counts.quietAccounts + counts.goLives}
           monitoring
         >

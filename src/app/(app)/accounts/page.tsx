@@ -74,7 +74,7 @@ export default async function Accounts({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <WorkspaceHeading
           title="Accounts"
-          description="Track customer health, field ownership, and the last touch across your workspace."
+          description="Customer health, owners, and activity."
         />
         <AccountActions owners={owners} defaultOwner={user.id} />
       </div>
@@ -94,7 +94,7 @@ export default async function Accounts({
         <p>
           {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
         </p>
-        <p>Quiet: Last activity more than 7 days ago</p>
+        <p>Quiet: No activity in over 7 days</p>
       </div>
       <Card className="overflow-hidden">
         {accounts.length ? (
@@ -169,9 +169,7 @@ export default async function Accounts({
               {filtered ? "No accounts match these filters" : "No accounts yet"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {filtered
-                ? "Try broadening your search or clearing filters."
-                : "Create an account to start tracking customer work."}
+              {filtered ? "Try fewer filters." : "Add your first account."}
             </p>
           </div>
         )}

@@ -151,17 +151,12 @@ export function AsksPanel({
     <section className="mt-5" aria-labelledby="asks-heading">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div>
-            <h2
-              id="asks-heading"
-              className="flex items-center gap-2 font-display text-xl font-semibold"
-            >
-              <AsksIcon aria-hidden className="size-5 text-primary" /> Asks
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Track requests, blockers, and commitments.
-            </p>
-          </div>
+          <h2
+            id="asks-heading"
+            className="flex items-center gap-2 font-display text-xl font-semibold"
+          >
+            <AsksIcon aria-hidden className="size-5 text-primary" /> Asks
+          </h2>
           <button
             type="button"
             className={primary}
@@ -228,9 +223,6 @@ export function AsksPanel({
                 >
                   <div className="min-w-0 flex-1 basis-56 space-y-2">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {priorityVariant && (
-                        <Badge variant={priorityVariant}>{ask.priority}</Badge>
-                      )}
                       <h3 className="font-semibold break-words">{ask.title}</h3>
                       {href && (
                         <a
@@ -253,6 +245,9 @@ export function AsksPanel({
                       </Link>
                     )}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                      {priorityVariant && (
+                        <Badge variant={priorityVariant}>{ask.priority}</Badge>
+                      )}
                       <span>{ask.kind}</span>
                       {!priorityVariant && <span>{ask.priority}</span>}
                       <span>Waiting on {ask.waitingOn}</span>
