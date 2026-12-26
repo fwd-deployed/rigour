@@ -180,6 +180,53 @@ describe("Markdown status export", () => {
     expect(deploymentReport).toContain("**Target go-live:** Not set");
   });
 
+  it("preserves multiline deployment notes and fenced code without activating unsafe content", () => {
+    const result = generateDeploymentStatusMarkdown(
+      {
+        ...empty,
+        account,
+        deployment: {
+          ...deployment,
+          successCriteria: [
+            "Check the [runbook][docs] before testing.",
+            "",
+            "```yaml",
+            "checks:",
+            "  - name: audit",
+            "    expected: true",
+            "```",
+            "",
+            "[docs]: https://example.com/runbook",
+          ].join("\n"),
+          complianceNotes: [
+            "- Keep identifiers out of logs.",
+            "  - Include only the fields below.",
+            "",
+            "```text",
+            "record:",
+            "    id: masked",
+            "```",
+            "",
+            "![remote pixel](https://example.com/pixel) [unsafe](javascript:alert(1))",
+          ].join("\n"),
+        },
+      },
+      generatedAt,
+    );
+    expect(result).toContain(
+      "### Success criteria\n\nCheck the [runbook](<https://example.com/runbook>) before testing.",
+    );
+    expect(result).toContain(
+      "\n\n```yaml\nchecks:\n  - name: audit\n    expected: true\n```\n",
+    );
+    expect(result).toContain(
+      "### Compliance notes\n\n* Keep identifiers out of logs.\n  * Include only the fields below.",
+    );
+    expect(result).toContain("\n\n```text\nrecord:\n    id: masked\n```\n");
+    expect(result).not.toMatch(/!\[|example\.com\/pixel|\[unsafe\]\(/);
+    expect(result).toContain("## Open Blockers & Asks");
+  });
+
   it("uses a filesystem-safe slug and a UTC date in the filename", () => {
     expect(
       statusExportFilename(

@@ -6,6 +6,7 @@ import type { DeploymentDetails } from "./deployment-store";
 import {
   markdownDescription,
   markdownLink,
+  markdownNote,
   markdownText,
 } from "./export-markdown";
 
@@ -193,7 +194,7 @@ export function generateDeploymentStatusMarkdown(
     ["Success criteria", deployment.successCriteria],
     ["Compliance notes", deployment.complianceNotes],
   ].flatMap(([label, value]) =>
-    value?.trim() ? [`- **${label}:** ${markdownDescription(value)}`] : [],
+    value?.trim() ? [`### ${label}\n\n${markdownNote(value)}`] : [],
   );
   return [
     `# ${markdownText(deployment.title)} — Deployment Status`,
@@ -210,7 +211,11 @@ export function generateDeploymentStatusMarkdown(
       externalLink("Account docs", account.docsUrl),
     ]),
     ...(notes.length
-      ? reportSection("Success Criteria & Compliance Notes", notes, "")
+      ? reportSection(
+          "Success Criteria & Compliance Notes",
+          [notes.join("\n\n")],
+          "",
+        )
       : []),
     ...historySections(data, "Open Blockers & Asks", generatedAt),
     "",
