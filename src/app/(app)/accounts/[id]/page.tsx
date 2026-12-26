@@ -1,14 +1,8 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  ExternalLink,
-  Layers3,
-  MessageSquare,
-  UsersRound,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
+import { AsksIcon, ContactsIcon, DeploymentsIcon } from "@/components/icons";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
@@ -28,19 +22,19 @@ import { currentUser } from "@/lib/session";
 const sections = [
   {
     title: "Contacts",
-    icon: UsersRound,
+    icon: ContactsIcon,
     description: "Customer champions and stakeholders will appear here.",
     pr: "PR 5",
   },
   {
     title: "Deployments",
-    icon: Layers3,
+    icon: DeploymentsIcon,
     description: "Implementation work and milestones will appear here.",
     pr: "PR 6",
   },
   {
     title: "Asks & activities",
-    icon: MessageSquare,
+    icon: AsksIcon,
     description:
       "Requests, follow-ups, and the account’s timeline will appear here.",
     pr: "PR 7–8",
@@ -77,7 +71,7 @@ export default async function AccountDetail({
             <HealthBadge health={account.health} />
             <Badge variant="outline">{account.tier}</Badge>
           </div>
-          <h1 className="mt-3 font-serif text-4xl tracking-tight break-words sm:text-5xl">
+          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight break-words sm:text-5xl">
             {account.name}
           </h1>
           {account.domain && (

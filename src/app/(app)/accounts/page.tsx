@@ -1,4 +1,3 @@
-import { Building2 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountActions } from "@/components/accounts/account-actions";
@@ -6,6 +5,7 @@ import {
   AccountActivity,
   HealthBadge,
 } from "@/components/accounts/account-display";
+import { AccountsIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
@@ -199,7 +199,7 @@ export default async function Accounts({
           </div>
         ) : (
           <div className="px-5 py-12 text-center">
-            <Building2
+            <AccountsIcon
               aria-hidden
               className="mx-auto mb-3 size-6 text-primary"
             />

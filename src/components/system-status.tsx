@@ -87,7 +87,7 @@ export function SystemStatus() {
       <div className="grid gap-3 md:grid-cols-3">
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Activity aria-hidden="true" className="size-5 text-[#865134]" />
+            <Activity aria-hidden="true" className="size-5 text-primary" />
             <Badge variant="success">
               <span className="size-1.5 rounded-full bg-current" /> Operational
             </Badge>
@@ -99,7 +99,7 @@ export function SystemStatus() {
         </Card>
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Database aria-hidden="true" className="size-5 text-[#865134]" />
+            <Database aria-hidden="true" className="size-5 text-primary" />
             <Badge variant={state.variant}>
               <span className="size-1.5 rounded-full bg-current" />
               <span aria-live="polite">{state.label}</span>
@@ -110,7 +110,7 @@ export function SystemStatus() {
         </Card>
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Layers3 aria-hidden="true" className="size-5 text-[#865134]" />
+            <Layers3 aria-hidden="true" className="size-5 text-primary" />
             <Badge variant="outline">v0.1.0</Badge>
           </div>
           <h3 className="font-semibold">Stack</h3>

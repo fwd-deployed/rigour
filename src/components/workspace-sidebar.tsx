@@ -1,24 +1,24 @@
 "use client";
 
-import {
-  Building2,
-  LayoutDashboard,
-  Layers3,
-  LogOut,
-  MessageSquare,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import {
+  AccountsIcon,
+  CommandCenterIcon,
+  DeploymentsIcon,
+  ProductFeedbackIcon,
+} from "./icons";
 import type { WorkspaceUser } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "./brand";
+import { BrandLogo } from "./brand";
 
 const links = [
-  { href: "/", label: "Command Center", icon: LayoutDashboard },
-  { href: "/accounts", label: "Accounts", icon: Building2 },
-  { href: "/deployments", label: "Deployments", icon: Layers3 },
-  { href: "/feedback", label: "Product Feedback", icon: MessageSquare },
+  { href: "/", label: "Command Center", icon: CommandCenterIcon },
+  { href: "/accounts", label: "Accounts", icon: AccountsIcon },
+  { href: "/deployments", label: "Deployments", icon: DeploymentsIcon },
+  { href: "/feedback", label: "Product Feedback", icon: ProductFeedbackIcon },
 ];
 
 export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
@@ -50,11 +50,8 @@ export function WorkspaceSidebar({ user }: { user: WorkspaceUser }) {
 
   return (
     <aside className="flex flex-col border-b border-border bg-card px-4 py-4 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0 md:px-5 md:py-6">
-      <Link
-        href="/"
-        className="flex w-fit items-center gap-2.5 text-xl font-bold tracking-tight"
-      >
-        <BrandMark className="text-primary" /> Rigour
+      <Link href="/" className="w-fit rounded-lg">
+        <BrandLogo />
       </Link>
       <p className="mt-6 mb-2 px-2 text-xs font-semibold tracking-[.12em] text-muted-foreground uppercase md:mt-10">
         Workspace
