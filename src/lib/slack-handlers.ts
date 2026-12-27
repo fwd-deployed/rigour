@@ -4,7 +4,7 @@ import { isUuid } from "./accounts";
 import { SESSION_COOKIE } from "./auth";
 import { saveConnection } from "./integration-store";
 import { resolveSession } from "./session";
-import { slackApi, SlackError } from "./slack-api";
+import { slackApi, SlackError, slackUrl } from "./slack-api";
 import {
   handleSlackEvent,
   type SlackEventPayload,
@@ -262,7 +262,7 @@ export function startSlackOAuth(request: NextRequest) {
     if (!clientId || !process.env.SLACK_CLIENT_SECRET)
       return error("Slack OAuth is not configured.", 503);
     const state = randomBytes(24).toString("base64url");
-    const url = new URL("https://slack.com/oauth/v2/authorize");
+    const url = new URL(slackUrl("/oauth/v2/authorize"));
     url.search = new URLSearchParams({
       client_id: clientId,
       scope: slackScopes.join(","),

@@ -24,6 +24,11 @@ export type SlackUser = {
   profile?: { email?: string; display_name?: string };
 };
 
+// SLACK_BASE_URL points local development and tests at the mock in mock-slack/.
+export function slackUrl(path: string) {
+  return `${process.env.SLACK_BASE_URL || "https://slack.com"}${path}`;
+}
+
 const retries = 3;
 const maxWaitSeconds = 60;
 
@@ -33,7 +38,7 @@ export async function slackApi<T>(
   params: Record<string, string> = {},
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`https://slack.com/api/${method}`, {
+    const response = await fetch(slackUrl(`/api/${method}`), {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",

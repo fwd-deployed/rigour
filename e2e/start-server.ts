@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { createSlackMock } from "../mock-slack/server";
 import * as schema from "../src/db/schema";
 import { seedDatabase } from "../src/db/seed";
 
@@ -19,6 +20,11 @@ async function main() {
   const admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
   let created = false;
   let server: ChildProcess | undefined;
+  const signingSecret = randomBytes(32).toString("hex");
+  const slack = createSlackMock({
+    appUrl: "http://127.0.0.1:3022",
+    signingSecret,
+  });
   let stopping = false;
 
   function stop() {
@@ -42,6 +48,10 @@ async function main() {
     }
 
     if (stopping) return;
+    await new Promise<void>((resolve, reject) => {
+      slack.once("error", reject);
+      slack.listen(3023, "127.0.0.1", resolve);
+    });
     const exitCode = await new Promise<number | null>((resolve, reject) => {
       server = spawn(
         process.execPath,
@@ -60,6 +70,14 @@ async function main() {
             DATABASE_URL: url.href,
             SESSION_SECRET: randomBytes(32).toString("hex"),
             APP_URL: "http://127.0.0.1:3022",
+            SLACK_BASE_URL: "http://127.0.0.1:3023",
+            SLACK_SIGNING_SECRET: signingSecret,
+            SLACK_CLIENT_ID: "mock-client",
+            SLACK_CLIENT_SECRET: "mock-secret",
+            SLACK_ASK_EMOJI: "",
+            SLACK_FOLLOWUP_EMOJI: "",
+            INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+            EMBEDDINGS_API_KEY: "",
           },
         },
       );
@@ -68,6 +86,8 @@ async function main() {
     });
     if (!stopping) process.exitCode = exitCode || 1;
   } finally {
+    slack.close();
+    slack.closeAllConnections();
     try {
       if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
     } finally {

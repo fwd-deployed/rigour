@@ -73,6 +73,26 @@ If you run the production build, set a unique random `SESSION_SECRET` of at leas
 
 Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) before storing integration tokens. Connecting Slack needs it; see [Slack setup](self-hosting.md#slack).
 
+### Mock Slack
+
+Slack ingestion works locally without a Slack app or credentials. [`mock-slack/`](../mock-slack/) serves the Web API methods Rigour calls and sends signed Events API requests, using payload shapes from [Slack's documentation](https://docs.slack.dev/reference). Add to `.env`:
+
+```bash
+SLACK_BASE_URL=http://127.0.0.1:3030
+SLACK_SIGNING_SECRET=mock-signing-secret
+SLACK_CLIENT_ID=mock-client
+SLACK_CLIENT_SECRET=mock-secret
+INTEGRATION_ENCRYPTION_KEY=<output of: openssl rand -hex 32>
+```
+
+Run `npm run dev` and, in another terminal, `npm run slack:mock`. Then:
+
+1. On **Integrations**, select **Add to Slack** (or paste the bot token `xoxb-mock-0000000000`).
+2. Map `#ext-acme` to an account. Its sample thread is synced into the account.
+3. Open <http://127.0.0.1:3030> to post or delete messages and add `rigour` or `rigour_followup` reactions. The Ask or Follow-up appears on the account. React as Fiona; reactions from the customer user are ignored.
+
+The mock keeps messages in memory, so restarting it resets them. Events go to `APP_URL`, or `http://127.0.0.1:3000` when it is blank. Leave `SLACK_BASE_URL` unset to use Slack itself.
+
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 
 ## Try the workspace with demo data
