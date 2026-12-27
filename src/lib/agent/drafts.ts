@@ -13,14 +13,23 @@ const imperative = new RegExp(
   "i",
 );
 const namesRecord = new RegExp(
-  `\\bremind me\\b|\\bopen\\s+an?\\s+(?:new\\s+)?(?:ask|blocker|task)\\b|\\b(?:${verbs})\\s+(?:an?\\s+|this\\s+|that\\s+)?(?:[\\w-]+\\s+){0,2}?(?:ask|follow[- ]?up|activity|note|blocker|task|reminder|milestone|decision)\\b`,
+  `\\bremind me\\b|\\bopen\\s+an?\\s+(?:[\\w-]+\\s+){0,2}?(?:ask|blocker|task)\\b|\\b(?:${verbs})\\s+(?:an?\\s+|this\\s+|that\\s+)?(?:[\\w-]+\\s+){0,2}?(?:ask|follow[- ]?up|activity|note|blocker|task|reminder|milestone|decision)\\b`,
   "i",
 );
+// "Did anyone create an ask?" names a record without asking for one.
+const question =
+  /^\W*(?:(?:did|does|has|have|is|are|was|were|who|what|which|why|how)\b|(?:do|when|where|any(?:one|body)?)\b.*\?\s*$)/i;
 
 // Small models call tools even to answer a question, so tools are offered only
 // when the message asks for a record.
 export const wantsDraft = (message: string) =>
-  imperative.test(message) || namesRecord.test(message);
+  message
+    .split(/(?<=[.!?])\s+|\n+/)
+    .some(
+      (sentence) =>
+        !question.test(sentence) &&
+        (imperative.test(sentence) || namesRecord.test(sentence)),
+    );
 
 const text = (description: string) => ({ type: "string", description });
 const choice = (values: readonly string[]) => ({

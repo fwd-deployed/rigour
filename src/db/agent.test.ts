@@ -252,11 +252,17 @@ describe.skipIf(!connectionString)("Context agent", () => {
       "Remind me to follow up with Priya",
       "After that call, can you add a follow-up?",
       "Open a blocker for the VPC quota",
+      "Open a P1 blocker for the VPC quota",
+      "What did they decide? Create an ask for it.",
+      "When you get a chance, create an ask",
     ])
       expect(wantsDraft(message), message).toBe(true);
     for (const message of [
       "What are the open blockers?",
       "Open blockers for Northstar?",
+      "Did anyone create an ask?",
+      "Who should I ask to open a blocker?",
+      "When did they open a ticket or log a note?",
       "Which deployments use AWS PrivateLink?",
       "Did anyone add SSO to the scope?",
       "Draft my Friday product sync update for all auth-related asks",
