@@ -209,7 +209,7 @@ erDiagram
     }
 ```
 
-All account links are required and use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, and context chunks. Optional links use `ON DELETE SET NULL`: deleting a deployment unlinks its use cases, deleting a use case clears `asks.use_case_id` and `activities.use_case_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.use_case_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
+All account links are required and use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, context chunks, and Slack channel mappings. Optional links use `ON DELETE SET NULL`: deleting a deployment unlinks its use cases, deleting a use case clears `asks.use_case_id` and `activities.use_case_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.use_case_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and remains unique when set. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
 
