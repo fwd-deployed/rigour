@@ -11,3 +11,9 @@ it("names the current section on a detail route", () => {
     ">Accounts</span>",
   );
 });
+
+it("offers the Context Agent from the header", () => {
+  expect(renderToStaticMarkup(<WorkspaceTopbar />)).toMatch(
+    /^<header[^>]*>.*aria-label="Ask agent Ctrl\+J".*<\/header>$/,
+  );
+});

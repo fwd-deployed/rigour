@@ -79,11 +79,11 @@ export function ContextAgent() {
         aria-haspopup="dialog"
         aria-label={`Ask agent ${shortcutHint}`}
         onClick={show}
-        className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-md border border-border bg-card px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+        className="flex min-h-11 shrink-0 items-center gap-2 rounded-md max-md:absolute max-md:top-4 max-md:right-4 md:min-h-9 border border-border bg-card px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
       >
-        <Sparkles aria-hidden className="size-5.5 shrink-0" />
-        <span className="flex-1 text-left">Ask agent</span>
-        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap">
+        <Sparkles aria-hidden className="size-4 shrink-0" />
+        <span>Ask agent</span>
+        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap max-md:hidden">
           {shortcutHint}
         </kbd>
       </button>
@@ -177,7 +177,7 @@ function Conversation({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-start gap-3 border-b border-border px-4 py-3">
+      <div className="flex items-start gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">Context agent</h2>
           <p className="truncate text-xs text-muted-foreground">
@@ -192,7 +192,7 @@ function Conversation({
         >
           <X aria-hidden className="size-4" />
         </button>
-      </header>
+      </div>
       <div role="log" className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {!turns.length && (
           <p className="text-sm text-muted-foreground">
