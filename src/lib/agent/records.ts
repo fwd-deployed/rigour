@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { accounts, activities, asks, deployments, useCases } from "@/db/schema";
+import { onDeployment } from "../context-search";
 import type { AgentScope } from "./types";
 
 export function database() {
@@ -104,6 +105,13 @@ export async function recordSources(
   const owned = (column: AnyPgColumn) =>
     scope.accountId ? eq(column, scope.accountId) : inArray(column, active);
 
+  // Applied in SQL, so the row limits count only records on this page.
+  const onPage = (useCaseId: AnyPgColumn) => {
+    if (scope.useCaseId) return eq(useCaseId, scope.useCaseId);
+    if (scope.deploymentId)
+      return onDeployment(db, useCaseId, scope.deploymentId);
+  };
+
   const [accountRows, projects, topology, openAsks, recent] = await Promise.all(
     [
       db.select().from(accounts).where(inScope),
@@ -115,6 +123,7 @@ export async function recordSources(
         .where(
           and(
             owned(asks.accountId),
+            onPage(asks.useCaseId),
             notInArray(asks.status, ["Done", "Won't Do"]),
           ),
         )
@@ -123,7 +132,7 @@ export async function recordSources(
       db
         .select()
         .from(activities)
-        .where(owned(activities.accountId))
+        .where(and(owned(activities.accountId), onPage(activities.useCaseId)))
         .orderBy(desc(activities.occurredAt))
         .limit(30),
     ],
@@ -135,10 +144,6 @@ export async function recordSources(
       .filter((row) => row.deploymentId === scope.deploymentId)
       .map((row) => row.id),
   );
-  const relevant = (useCaseId: string | null) =>
-    scope.useCaseId
-      ? useCaseId === scope.useCaseId
-      : !scope.deploymentId || !useCaseId || linked.has(useCaseId);
   const day = (date: Date) => date.toISOString().slice(0, 10);
 
   return [
@@ -207,38 +212,34 @@ export async function recordSources(
           ["Security and compliance", row.securityAndComplianceNotes],
         ]),
       })),
-    ...openAsks
-      .filter((row) => relevant(row.useCaseId))
-      .map((row): RecordSource => {
-        const blocker = row.kind === "Blocker" || row.status === "Blocked";
-        return {
-          source_type: "ask",
-          url: `/accounts/${row.accountId}?tab=asks`,
-          weight: (blocker ? 6 : 1) + (row.priority === "P0" ? 2 : 0),
-          text: fields([
-            [blocker ? "Open blocker" : "Open ask", row.title],
-            ["Account", names.get(row.accountId)],
-            ["Use case", row.useCaseId && titles.get(row.useCaseId)],
-            ["Kind", row.kind],
-            ["Status", row.status],
-            ["Priority", row.priority],
-            ["Waiting on", row.waitingOn],
-            ["Details", row.description],
-          ]),
-        };
-      }),
-    ...recent
-      .filter((row) => relevant(row.useCaseId))
-      .map((row): RecordSource => ({
-        source_type: "activity",
-        url: `/accounts/${row.accountId}?tab=activity`,
-        weight: 0,
+    ...openAsks.map((row): RecordSource => {
+      const blocker = row.kind === "Blocker" || row.status === "Blocked";
+      return {
+        source_type: "ask",
+        url: `/accounts/${row.accountId}?tab=asks`,
+        weight: (blocker ? 6 : 1) + (row.priority === "P0" ? 2 : 0),
         text: fields([
-          [row.kind, row.summary],
+          [blocker ? "Open blocker" : "Open ask", row.title],
           ["Account", names.get(row.accountId)],
-          ["Date", day(row.occurredAt)],
-          ["Due", row.dueAt && day(row.dueAt)],
+          ["Use case", row.useCaseId && titles.get(row.useCaseId)],
+          ["Kind", row.kind],
+          ["Status", row.status],
+          ["Priority", row.priority],
+          ["Waiting on", row.waitingOn],
+          ["Details", row.description],
         ]),
-      })),
+      };
+    }),
+    ...recent.map((row): RecordSource => ({
+      source_type: "activity",
+      url: `/accounts/${row.accountId}?tab=activity`,
+      weight: 0,
+      text: fields([
+        [row.kind, row.summary],
+        ["Account", names.get(row.accountId)],
+        ["Date", day(row.occurredAt)],
+        ["Due", row.dueAt && day(row.dueAt)],
+      ]),
+    })),
   ];
 }

@@ -301,6 +301,37 @@ describe.skipIf(!connectionString)("Context agent", () => {
     expect(prompt).not.toContain("zebrafish foreign runbook");
   });
 
+  it("applies the page scope before limiting records", async () => {
+    const { hosted, other } = await hosting();
+    const [{ id: authorId }] = await db.select().from(schema.users);
+    const activity = (useCaseId: string, summary: string, year: number) => ({
+      accountId,
+      useCaseId,
+      authorId,
+      kind: "Note" as const,
+      summary,
+      occurredAt: new Date(`${year}-01-01`),
+    });
+    await db
+      .insert(schema.activities)
+      .values([
+        activity(hosted.id, "narwhal on this page", 2000),
+        ...Array.from({ length: 40 }, () =>
+          activity(other.id, "newer elsewhere", 2030),
+        ),
+      ]);
+    for (const scope of [
+      { type: "useCase", id: hosted.id },
+      { type: "deployment", id: hosted.deploymentId },
+    ])
+      expect(await promptFor("narwhal", scope)).toContain(
+        "narwhal on this page",
+      );
+    await db
+      .delete(schema.activities)
+      .where(eq(schema.activities.useCaseId, other.id));
+  });
+
   it("validates requests and scopes", async () => {
     const body = { messages: [{ role: "user", content: "Hi" }] };
     expect(
