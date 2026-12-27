@@ -138,6 +138,12 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
   const maya = "U0FDE00002";
 
   it("answers DMs and internal mentions with citations", async () => {
+    await createChannelMapping({
+      connectionId,
+      accountId,
+      channelId: "G0DEAL0001",
+      name: "acme-internal",
+    });
     await act("dm", { user: maya, text: "What is blocked?" });
     const [answer] = dms();
     expect(answer.channel).toBe("D0FDE00002");
@@ -179,6 +185,17 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     }
     expect(dms()).toEqual([]);
     await syncChannel(mapping.id);
+  });
+
+  it("answers mentions in unmapped channels by DM only", async () => {
+    await db.delete(schema.slackChannels);
+    const { ts } = await act("mention", {
+      channel: "C0BETA0001",
+      user: maya,
+      text: "What is deployed?",
+    });
+    expect(await replies("C0BETA0001", ts)).toEqual([]);
+    expect(dms()).toHaveLength(1);
   });
 
   it("renders a pre-call brief and sends it once", async () => {

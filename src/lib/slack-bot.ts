@@ -60,15 +60,17 @@ export async function answerSlackQuestion(message: {
     .where(eq(sql`lower(${users.email})`, member.email.toLowerCase()));
   if (!user) return;
 
-  // A customer can read a shared channel, so the answer goes to a DM instead.
-  const privately = !directMessage && (await slack.isShared(channelId));
+  const mapping = directMessage
+    ? undefined
+    : await findChannelMapping({ connectionId: connection.id, channelId });
+  // Channel readers may lack a Rigour login, so only an account's own internal
+  // channel gets a reply there. Anything else goes to the asker's DM.
+  const privately =
+    !directMessage && (!mapping || (await slack.isShared(channelId)));
   const channel = privately ? userId : channelId;
   const thread = privately ? undefined : (message.threadTs ?? ts);
 
   await deliverOnce(`reply:${teamId}:${channelId}:${ts}`, async () => {
-    const mapping = directMessage
-      ? undefined
-      : await findChannelMapping({ connectionId: connection.id, channelId });
     const scope =
       (mapping &&
         (await resolveScope({ type: "account", id: mapping.accountId }))) ||

@@ -92,7 +92,7 @@ See [AI providers](#ai-providers) for how ingested message text is embedded.
 
 Add the bot events `app_mention` and `message.im`, and enable the **Messages** tab under **App Home**. Existing installations must add the new scopes and reinstall.
 
-The bot answers DMs and `@rigour` mentions through the context agent, only for members of your own workspace whose Slack email matches a Rigour login. Mentions in a mapped channel are scoped to its account. In Slack Connect channels the answer is sent by DM, so the customer never sees it; in your own channels it is a threaded reply that everyone in the channel can read. Each question is answered on its own, without earlier thread messages, and drafts can only be approved in Rigour.
+The bot answers DMs and `@rigour` mentions through the context agent, only for members of your own workspace whose Slack email matches a Rigour login. Mentions in a mapped channel are scoped to its account. In a mapped channel of your own workspace the answer is a threaded reply that everyone in the channel can read. In Slack Connect and unmapped channels it is sent by DM. Each question is answered on its own, without earlier thread messages, and drafts can only be approved in Rigour.
 
 Briefs open from **Upcoming Calls** in Command Center, and **Send to my Slack DM** sends one on demand. They are built from records without a model. Set `BRIEF_SCHEDULE_ENABLED=true` to send, once each:
 
