@@ -86,7 +86,16 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     const params = Object.fromEntries(init!.body as URLSearchParams);
     const responses: Record<string, () => object> = {
       "users.info": () => ({ user: slackUsers[params.user] }),
-      "conversations.replies": () => ({ messages: thread }),
+      // One message per page.
+      "conversations.replies": () => {
+        const page = Number(params.cursor ?? 0);
+        return {
+          messages: thread.slice(page, page + 1),
+          response_metadata: {
+            next_cursor: page + 1 < thread.length ? String(page + 1) : "",
+          },
+        };
+      },
       "conversations.history": () => ({
         messages: [{ ...thread[0], latest_reply: reply }],
       }),

@@ -4,6 +4,7 @@ import {
   renderMessage,
   slackApi,
   type SlackMessage,
+  slackPages,
   userLookup,
   userName,
 } from "./slack-api";
@@ -132,10 +133,11 @@ export async function captureReaction(input: {
   const reactor = await lookup(input.userId);
   if (reactor?.team_id !== connection.teamId || reactor.is_stranger) return;
 
-  const { messages } = await slackApi<{ messages: SlackMessage[] }>(
+  const messages = await slackPages(
     "conversations.replies",
     token,
     { channel: input.channelId, ts: input.messageTs },
+    (page) => page.messages as SlackMessage[],
   );
   const message = messages.find(({ ts }) => ts === input.messageTs);
   if (!message) return;
