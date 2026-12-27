@@ -67,6 +67,8 @@ describe("Slack request verification", () => {
     const bad = { ...sign("{}"), signature: "v0=bad" };
     expect((await postSlackEvent(event("{}", bad), defer)).status).toBe(401);
     expect((await postSlackEvent(event("nope"), defer)).status).toBe(400);
+    const huge = "x".repeat(1024 * 1024 + 1);
+    expect((await postSlackEvent(event(huge), defer)).status).toBe(413);
     expect(defer).not.toHaveBeenCalled();
     const callback = JSON.stringify({ type: "event_callback" });
     expect((await postSlackEvent(event(callback), defer)).status).toBe(200);
