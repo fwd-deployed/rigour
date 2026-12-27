@@ -9,11 +9,11 @@ import type { Draft, Option } from "./types";
 
 const verbs = "create|add|log|draft|file|raise|record|schedule|propose|make";
 const imperative = new RegExp(
-  `^\\W*(?:(?:please|can you|could you|let'?s|i need to|i want to)\\s+)*(?:${verbs.replace("draft|", "")}|open|track|remind|note|save|capture|follow[- ]?up)\\b`,
+  `^\\W*(?:(?:please|can you|could you|let'?s|i need to|i want to)\\s+)*(?:${verbs.replace("draft|", "")}|track|remind|note|save|capture|follow[- ]?up)\\b`,
   "i",
 );
 const namesRecord = new RegExp(
-  `\\bremind me\\b|\\b(?:${verbs})\\s+(?:an?\\s+|this\\s+|that\\s+)?(?:[\\w-]+\\s+){0,2}?(?:ask|follow[- ]?up|activity|note|blocker|task|reminder|milestone|decision)\\b`,
+  `\\bremind me\\b|\\bopen\\s+an?\\s+(?:new\\s+)?(?:ask|blocker|task)\\b|\\b(?:${verbs})\\s+(?:an?\\s+|this\\s+|that\\s+)?(?:[\\w-]+\\s+){0,2}?(?:ask|follow[- ]?up|activity|note|blocker|task|reminder|milestone|decision)\\b`,
   "i",
 );
 
