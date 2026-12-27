@@ -6,5 +6,9 @@ export async function register() {
         await import("./lib/context-index/schedule");
       scheduleContextIndexing(minutes);
     }
+    if (process.env.BRIEF_SCHEDULE_ENABLED === "true") {
+      const { scheduleBriefs } = await import("./lib/briefs/schedule");
+      scheduleBriefs();
+    }
   }
 }

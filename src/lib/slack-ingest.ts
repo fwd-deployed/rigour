@@ -3,6 +3,7 @@ import { accounts, contextChunks, slackChannels } from "@/db/schema";
 import { embedTexts } from "./ai/embeddings";
 import {
   renderMessage,
+  replyEventType,
   slackApi,
   SlackError,
   type SlackMessage,
@@ -67,7 +68,7 @@ async function fetchThread(token: string, channel: string, ts: string) {
     return await slackPages(
       "conversations.replies",
       token,
-      { channel, ts },
+      { channel, ts, include_all_metadata: "true" },
       (page) => page.messages as SlackMessage[],
     );
   } catch (cause) {
@@ -91,7 +92,10 @@ export function ingestThread(target: Target, threadTs: string) {
     if (!(await findChannelMapping({ connectionId, channelId }))) return;
     // Fetched inside the queue: an earlier snapshot could drop newer replies.
     const messages = (await fetchThread(token, channelId, threadTs)).filter(
-      ({ subtype }) => ingestedSubtypes.has(subtype),
+      // The bot's own answers are not customer context.
+      ({ subtype, metadata }) =>
+        ingestedSubtypes.has(subtype) &&
+        metadata?.event_type !== replyEventType,
     );
     const lines: string[] = [];
     let latest = 0;

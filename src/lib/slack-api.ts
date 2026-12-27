@@ -13,7 +13,11 @@ export type SlackMessage = {
   subtype?: string;
   reply_count?: number;
   latest_reply?: string;
+  metadata?: { event_type?: string };
 };
+
+/** Marks the bot's answers so ingestion can skip them. */
+export const replyEventType = "rigour_reply";
 
 export type SlackUser = {
   id: string;

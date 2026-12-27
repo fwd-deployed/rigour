@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { userLookup } from "./slack-api";
+import { answerSlackQuestion } from "./slack-bot";
 import { captureKind, captureReaction } from "./slack-capture";
 import { ingestThread } from "./slack-ingest";
 import { getSlackConnection, renameChannel } from "./slack-store";
@@ -28,11 +29,14 @@ export type SlackEventPayload = {
   type?: string;
   challenge?: string;
   team_id?: string;
-  authorizations?: { team_id?: string }[];
+  authorizations?: { team_id?: string; user_id?: string }[];
   event?: MessageRef & {
     type?: string;
     subtype?: string;
     channel?: string;
+    channel_type?: string;
+    text?: string;
+    bot_id?: string;
     old_channel_id?: string;
     new_channel_id?: string;
     user?: string;
@@ -69,6 +73,25 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
     const { old_channel_id: from, new_channel_id: to } = event;
     const connection = await getSlackConnection({ teamId });
     if (connection && from && to) await renameChannel(connection.id, from, to);
+    return;
+  }
+
+  const directMessage = event.type === "message" && event.channel_type === "im";
+  if (event.type === "app_mention" || directMessage) {
+    const { channel, user, text, ts, thread_ts: threadTs } = event;
+    // Edits, deletions, and bots (including this one) are not questions.
+    if (event.subtype || event.bot_id || !channel || !user || !text || !ts)
+      return;
+    if (user === payload.authorizations?.[0]?.user_id) return;
+    await answerSlackQuestion({
+      teamId,
+      channelId: channel,
+      userId: user,
+      text,
+      ts,
+      threadTs,
+      directMessage,
+    });
     return;
   }
 

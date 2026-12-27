@@ -254,6 +254,12 @@ export const activities = pgTable(
   ],
 );
 
+// Slack messages the app has sent, so retries and schedules send them once.
+export const slackDeliveries = pgTable("slack_deliveries", {
+  key: text().primaryKey(),
+  createdAt: timestamps().createdAt,
+});
+
 // A cache of upcoming events that matched an account; each sync replaces it.
 export const calendarEvents = pgTable(
   "calendar_events",

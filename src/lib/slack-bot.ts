@@ -1,0 +1,91 @@
+import { eq, sql } from "drizzle-orm";
+import { users } from "@/db/schema";
+import { askAgent } from "./agent/agent";
+import { resolveScope } from "./agent/records";
+import type { AgentReply } from "./agent/types";
+import { appLink, slackAdapter, slackText } from "./slack-adapter";
+import { deliverOnce } from "./slack-deliveries";
+import {
+  findChannelMapping,
+  getSlackConnection,
+  slackDatabase,
+} from "./slack-store";
+
+const maxQuestion = 2000;
+
+export function formatReply({ answer, citations, drafts }: AgentReply) {
+  const lines = [slackText(answer)];
+  if (citations.length)
+    lines.push(
+      "",
+      "Sources:",
+      ...citations.map(
+        ({ number, url, source_type }) =>
+          `[${number}] ${appLink(url, source_type.replaceAll("_", " "))}`,
+      ),
+    );
+  if (drafts.length)
+    lines.push(
+      "",
+      `Nothing was saved. Drafts can only be approved in ${appLink("/", "Rigour")} (Cmd+J or Ctrl+J).`,
+    );
+  return lines.join("\n");
+}
+
+export async function answerSlackQuestion(message: {
+  teamId: string;
+  channelId: string;
+  userId: string;
+  text: string;
+  ts: string;
+  threadTs?: string;
+  directMessage: boolean;
+}) {
+  const { teamId, channelId, userId, ts, directMessage } = message;
+  const connection = await getSlackConnection({ teamId });
+  if (!connection) return;
+  const slack = slackAdapter(connection.token, teamId);
+  const question = message.text
+    .replace(/<@[A-Z0-9]+(\|[^>]*)?>/g, "")
+    .trim()
+    .slice(0, maxQuestion);
+  if (!question) return;
+
+  // Answers draw on every account, so only Rigour users get them.
+  const member = await slack.member(userId);
+  if (!member?.email) return;
+  const [user] = await slackDatabase()
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(sql`lower(${users.email})`, member.email.toLowerCase()));
+  if (!user) return;
+
+  // A customer can read a shared channel, so the answer goes to a DM instead.
+  const privately = !directMessage && (await slack.isShared(channelId));
+  const channel = privately ? userId : channelId;
+  const thread = privately ? undefined : (message.threadTs ?? ts);
+
+  await deliverOnce(`reply:${teamId}:${channelId}:${ts}`, async () => {
+    const mapping = directMessage
+      ? undefined
+      : await findChannelMapping({ connectionId: connection.id, channelId });
+    const scope =
+      (mapping &&
+        (await resolveScope({ type: "account", id: mapping.accountId }))) ||
+      (await resolveScope(undefined))!;
+    let reply: string;
+    try {
+      reply = formatReply(
+        await askAgent(scope, [{ role: "user", content: question }]),
+      );
+    } catch (cause) {
+      console.error(
+        "Slack answer failed.",
+        cause instanceof Error ? cause.message : "",
+      );
+      reply =
+        "I could not answer: check that the configured AI provider is running.";
+    }
+    await slack.postMessage(channel, reply, thread);
+  });
+}

@@ -78,6 +78,13 @@
       "when": 1798344018785,
       "tag": "0010_ai_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798346472034,
+      "tag": "0011_slack_deliveries",
+      "breakpoints": true
     }
   ]
 }

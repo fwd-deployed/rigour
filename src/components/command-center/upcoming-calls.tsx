@@ -28,6 +28,9 @@ export function UpcomingCalls({
           >
             Upcoming Calls
           </h2>
+          <Link className={`${link} text-xs`} href="/briefs">
+            Monday triage
+          </Link>
           <span className="text-xs text-muted-foreground">{calls.length}</span>
         </header>
         {calls.length ? (
@@ -60,6 +63,9 @@ export function UpcomingCalls({
                     {call.contacts.length > 0 && (
                       <span>With {call.contacts.join(", ")}</span>
                     )}
+                    <Link className={link} href={`/briefs?event=${call.id}`}>
+                      Pre-call brief
+                    </Link>
                     {meeting && (
                       <a
                         className={link}

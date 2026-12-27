@@ -47,6 +47,7 @@ export function createSlackMock(options: {
   signingSecret: string;
 }) {
   const messages: MockMessage[] = seedMessages();
+  const directMessages: { channel: string; text: string; ts: string }[] = [];
   let lastTs = 0;
   let notice = "";
 
@@ -90,6 +91,7 @@ export function createSlackMock(options: {
       text: message.text,
       ts: message.ts,
       team: users.find((user) => user.id === message.user)?.team_id,
+      ...(message.metadata && { metadata: message.metadata }),
       ...(message.thread_ts && { thread_ts: message.thread_ts }),
       ...(replies.length && {
         thread_ts: message.ts,
@@ -115,7 +117,7 @@ export function createSlackMock(options: {
         access_token: botToken,
         token_type: "bot",
         scope:
-          "channels:history,channels:read,groups:history,groups:read,reactions:read,users:read,users:read.email",
+          "app_mentions:read,channels:history,channels:read,chat:write,groups:history,groups:read,im:history,reactions:read,users:read,users:read.email",
         bot_user_id: botUserId,
         app_id: appId,
         team: { id: teamId, name: "Rigour Mock" },
@@ -166,6 +168,30 @@ export function createSlackMock(options: {
         permalink: `https://rigour-mock.slack.com/archives/${channel}/p${message_ts.replace(".", "")}`,
       };
     },
+    "chat.postMessage": ({ channel, text, thread_ts, metadata }) => {
+      const ts = nextTs();
+      // A user ID addresses the app's direct message with that user.
+      if (/^[UD]/.test(channel)) {
+        directMessages.push({ channel: `D${channel.slice(1)}`, text, ts });
+        return { channel: `D${channel.slice(1)}`, ts };
+      }
+      channelInfo(channel);
+      messages.push({
+        channel,
+        user: botUserId,
+        text,
+        ts,
+        ...(thread_ts && { thread_ts }),
+        ...(metadata && { metadata: JSON.parse(metadata) }),
+      });
+      return { channel, ts };
+    },
+    "users.lookupByEmail": ({ email }) => ({
+      user:
+        users.find(
+          (item) => item.profile.email?.toLowerCase() === email?.toLowerCase(),
+        ) ?? fail("users_not_found"),
+    }),
     "users.info": ({ user }) => ({
       user: users.find((item) => item.id === user) ?? fail("user_not_found"),
     }),
@@ -190,7 +216,7 @@ export function createSlackMock(options: {
     return response.status;
   }
 
-  function deliver(channel: string, event: object) {
+  function deliver(channel: string, event: object, shared?: boolean) {
     return send({
       token: "mock-verification-token",
       team_id: teamId,
@@ -199,7 +225,7 @@ export function createSlackMock(options: {
       event_id: `Ev${randomUUID().replaceAll("-", "").slice(0, 10)}`,
       event_time: Math.floor(Date.now() / 1000),
       authorizations: [{ team_id: teamId, user_id: botUserId, is_bot: true }],
-      is_ext_shared_channel: channelInfo(channel).is_ext_shared,
+      is_ext_shared_channel: shared ?? channelInfo(channel).is_ext_shared,
       event,
     });
   }
@@ -266,6 +292,37 @@ export function createSlackMock(options: {
       });
       return { ts, status: await deliver(channel, event) };
     },
+    async mention({ channel, user, text }) {
+      const message = {
+        channel,
+        user,
+        text: `<@${botUserId}> ${text}`,
+        ts: nextTs(),
+      };
+      messages.push(message);
+      const status = await deliver(channel, {
+        ...view(message),
+        type: "app_mention",
+        channel,
+        event_ts: message.ts,
+      });
+      return { ts: message.ts, status };
+    },
+    async dm({ user, text }) {
+      if (!users.some((item) => item.id === user)) fail("user_not_found");
+      const channel = `D${user.slice(1)}`;
+      const ts = nextTs();
+      const event = {
+        type: "message",
+        channel,
+        channel_type: "im",
+        user,
+        text,
+        ts,
+        event_ts: ts,
+      };
+      return { ts, status: await deliver(channel, event, false) };
+    },
     async reaction({ channel, ts, user, reaction }) {
       const message = find(channel, ts);
       const status = await deliver(channel, {
@@ -307,7 +364,7 @@ export function createSlackMock(options: {
       .map((message) => {
         const hidden = `<input type="hidden" name="channel" value="${message.channel}"><input type="hidden" name="ts" value="${message.ts}">`;
         const author = users.find((user) => user.id === message.user);
-        return `<li><p><b>#${channelInfo(message.channel).name}</b> ${escapeHtml(author?.real_name ?? message.user)}: ${escapeHtml(message.text)} <small>ts ${message.ts}</small></p>
+        return `<li><p><b>#${channelInfo(message.channel).name}</b> ${escapeHtml(author?.real_name ?? "Rigour bot")}: ${escapeHtml(message.text)} <small>ts ${message.ts}</small></p>
 <form method="post" action="/mock/reaction">${hidden}${userField()} <label>reaction <input name="reaction" value="rigour" list="emoji"></label> <button>React</button></form>
 <form method="post" action="/mock/delete">${hidden}<button>Delete</button></form></li>`;
       })
@@ -316,11 +373,22 @@ export function createSlackMock(options: {
 <h1>Mock Slack</h1><p>Events go to ${escapeHtml(options.appUrl)}. Bot token: <code>${botToken}</code></p>
 <p role="status">${escapeHtml(notice)}</p>
 <form method="post" action="/mock/message">${channelField()} ${userField()} <label>thread ts <input name="thread_ts"></label> <label>text <input name="text" required></label> <button>Post message</button></form>
+<h2>Ask @rigour</h2>
+<form method="post" action="/mock/mention">${channelField()} ${userField()} <label>question <input name="text" required></label> <button>Mention @rigour</button></form>
+<form method="post" action="/mock/dm">${userField()} <label>question <input name="text" required></label> <button>Send DM</button></form>
+<h2>Direct messages from Rigour (reload to update)</h2>
+<ul>${directMessages
+      .map(
+        ({ channel, text }) =>
+          `<li><b>${escapeHtml(users.find((user) => `D${user.id.slice(1)}` === channel)?.real_name ?? channel)}</b><pre>${escapeHtml(text)}</pre></li>`,
+      )
+      .join("")}</ul>
+<h2>Channels</h2>
 <datalist id="emoji"><option value="rigour"><option value="rigour_followup"></datalist>
 <ul>${rows}</ul>`;
   }
 
-  return createServer(async (request, response) => {
+  const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://mock");
     const json = (status: number, body: object) => {
       response.writeHead(status, { "Content-Type": "application/json" });
@@ -369,4 +437,5 @@ export function createSlackMock(options: {
       });
     }
   });
+  return Object.assign(server, { directMessages });
 }

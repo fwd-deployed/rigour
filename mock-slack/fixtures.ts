@@ -14,6 +14,13 @@ export const users = [
     profile: { display_name: "Fiona", email: "fiona@example.test" },
   },
   {
+    id: "U0FDE00002",
+    team_id: teamId,
+    name: "maya",
+    real_name: "Maya Chen",
+    profile: { display_name: "Maya", email: "maya@rigour.example" },
+  },
+  {
     id: "U0CUST0001",
     team_id: externalTeamId,
     name: "casey",
@@ -34,6 +41,7 @@ export type MockMessage = {
   text: string;
   ts: string;
   thread_ts?: string;
+  metadata?: { event_type: string };
 };
 
 // A thread that already exists when a channel is first mapped.
