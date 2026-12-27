@@ -1,17 +1,19 @@
+import { HeartPulse, Layers, User } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
-  HealthBadge,
+  HealthStatus,
 } from "@/components/accounts/account-display";
+import { FilterToolbar } from "@/components/filter-toolbar";
 import { AccountsIcon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listAccountOwners, listAccounts } from "@/lib/account-store";
 import { parseAccountFilters } from "@/lib/account-validation";
 import { formatArr, healthValues, tierValues } from "@/lib/accounts";
+import { toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
 
 const columns = [
@@ -23,8 +25,6 @@ const columns = [
   "Last activity",
   "Actions",
 ];
-const inputClass =
-  "mt-1.5 block w-full rounded-md border border-input bg-card px-2.5 py-2 text-sm";
 
 export default async function Accounts({
   searchParams,
@@ -33,11 +33,7 @@ export default async function Accounts({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(await searchParams)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first) query.set(key, first);
-  }
+  const query = toSearchParams(await searchParams);
   let filters;
   try {
     filters = parseAccountFilters(query);
@@ -49,22 +45,25 @@ export default async function Accounts({
     listAccountOwners(),
   ]);
   const filtered = Object.values(filters).some(Boolean);
-  const selects = [
+  const facets = [
     {
-      key: "health",
+      name: "health",
       label: "Health",
+      icon: HeartPulse,
       value: filters.health,
       options: healthValues.map((value) => ({ value, label: value })),
     },
     {
-      key: "tier",
+      name: "tier",
       label: "Tier",
+      icon: Layers,
       value: filters.tier,
       options: tierValues.map((value) => ({ value, label: value })),
     },
     {
-      key: "owner",
+      name: "owner",
       label: "FDE owner",
+      icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),
     },
@@ -75,71 +74,31 @@ export default async function Accounts({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <WorkspaceHeading
           title="Accounts"
-          description="Track customer health, field ownership, and the last touch across your workspace."
+          description="Customer health, owners, and activity"
         />
         <AccountActions owners={owners} defaultOwner={user.id} />
       </div>
-      <Card className="mt-6 p-4">
-        <form
-          method="get"
-          action="/accounts"
-          className="flex flex-wrap items-end gap-3"
-        >
-          <label className="min-w-40 flex-1 text-xs font-semibold">
-            Search accounts
-            <input
-              name="q"
-              placeholder="Name or domain"
-              defaultValue={filters.q}
-              maxLength={200}
-              className={inputClass}
-            />
-          </label>
-          {selects.map(({ key, label, value, options }) => (
-            <label className="min-w-24 text-xs font-semibold" key={key}>
-              {label}
-              <select
-                name={key}
-                defaultValue={value ?? ""}
-                className={inputClass}
-              >
-                <option value="">All</option>
-                {options.map(({ value, label }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <button
-            type="submit"
-            className="min-h-9 rounded-md border border-border bg-secondary px-3 text-sm font-medium hover:brightness-95"
-          >
-            Apply filters
-          </button>
-          {filtered && (
-            <Link
-              href="/accounts"
-              className="inline-flex min-h-9 items-center text-sm text-primary hover:underline"
-            >
-              Clear filters
-            </Link>
-          )}
-        </form>
-      </Card>
-      <div className="mt-5 mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="mt-4 mb-2">
+        <FilterToolbar
+          path="/accounts"
+          query={query}
+          search={{
+            label: "Search accounts",
+            placeholder: "Name or domain",
+            value: filters.q,
+          }}
+          facets={facets}
+        />
+      </div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p>
           {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
         </p>
-        <p>
-          <Badge variant="warning">Quiet</Badge> Last activity more than 7 days
-          ago
-        </p>
+        <p>Quiet: No activity in over 7 days</p>
       </div>
       <Card className="overflow-hidden">
         {accounts.length ? (
-          <div className="overflow-x-auto">
+          <div className="min-w-0 max-w-full overflow-x-auto">
             <table
               aria-label="Accounts"
               className="w-full min-w-190 text-left text-sm"
@@ -176,18 +135,21 @@ export default async function Accounts({
                         )}
                       </Link>
                     </th>
-                    <td className="px-3 py-3">
-                      <Badge variant="outline">{account.tier}</Badge>
+                    <td className="px-3 py-3 text-muted-foreground">
+                      {account.tier}
                     </td>
                     <td className="px-3 py-3">
-                      <HealthBadge health={account.health} />
+                      <HealthStatus health={account.health} />
                     </td>
                     <td className="px-3 py-3">{account.fdeOwner.name}</td>
                     <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                       {formatArr(account.arr)}
                     </td>
                     <td className="px-3 py-3 text-xs">
-                      <AccountActivity value={account.lastActivityAt} />
+                      <AccountActivity
+                        value={account.lastActivityAt}
+                        emphasizeQuiet={account.health === "Green"}
+                      />
                     </td>
                     <td className="px-3 py-3 pe-4">
                       <AccountActions account={account} owners={owners} />
@@ -207,9 +169,7 @@ export default async function Accounts({
               {filtered ? "No accounts match these filters" : "No accounts yet"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {filtered
-                ? "Try broadening your search or clearing filters."
-                : "Create an account to start tracking customer work."}
+              {filtered ? "Try fewer filters" : "Add your first account"}
             </p>
           </div>
         )}

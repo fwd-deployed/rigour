@@ -45,7 +45,7 @@ export function DigestActions({
         <div>
           <h2 className="font-semibold">Markdown digest</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Share the current filtered results with the product team.
+            Share the current filtered results with the product team
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

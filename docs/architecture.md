@@ -39,14 +39,16 @@ flowchart LR
 
 The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session cookie to look up the user. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
 
-| Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                 | The [Command Center](../src/lib/command-center.ts) reads open follow-ups, unresolved blockers, quiet accounts with active deployments, and deployment go-live targets. `?scope=mine` filters by FDE ownership. Completing a follow-up or marking a blocker done updates the underlying record via its API. |
-| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage account details and contacts, and view related deployments. Account detail has Overview, Asks, and Activity tabs.                                                                                                                                                       |
-| `/deployments`, `/deployments/[id]` | Browse the stage board or list, create a deployment, and manage its details. Deployment detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that deployment.                                                                                                               |
-| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                           |
+| Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                                 | The [Command Center](../src/lib/command-center.ts) reads open follow-ups, unresolved blockers, quiet accounts with active deployments, and go-live targets for deployments in Scoping, Validation, or Building. `?scope=mine` filters by FDE ownership. Completing a follow-up or resolving a blocker updates the underlying record via its API. |
+| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage account details and contacts, and view related deployments. Account detail has Overview, Asks, and Activity tabs.                                                                                                                                                                                             |
+| `/deployments`, `/deployments/[id]` | Browse the stage board or list, create a deployment, and manage its details. Deployment detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that deployment.                                                                                                                                                     |
+| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                                                                 |
 
 The [command palette](../src/components/command-palette/command-palette.tsx) is mounted in the workspace sidebar. Cmd+K or Ctrl+K opens it; results from the search API link to account, deployment, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
+
+Accounts, Deployments, and Product Feedback share a [filter toolbar](../src/components/filter-toolbar.tsx). It stores search and filter selections in the URL query string and shows removable chips for active selections.
 
 ### Record and search APIs
 
@@ -188,7 +190,7 @@ Archiving an account sets `accounts.archived_at` and excludes it and its related
 
 Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, and seed fixtures without PostgreSQL. A [database integration test](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
-[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, and feedback and status exports.
+[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, feedback and status exports, and responsive layouts.
 
 ## Deployment
 
@@ -209,6 +211,6 @@ flowchart LR
 
 ## Branding and scope
 
-The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) sets the typefaces and link preview metadata; the [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
+The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
 Rigour is a single-workspace internal CRM. Slack, Linear, and GitHub are link-outs rather than synced integrations. There is no customer portal or AI feature.

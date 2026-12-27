@@ -13,7 +13,7 @@ Use synthetic examples in issues, tests, and docs. Do not commit credentials, yo
 
 For workflow changes, run `npm run db:seed` after migrating and follow the [demo walkthrough](docs/local-setup.md#try-the-workspace-with-demo-data) for the affected screens. For example, after editing an ask or completing a follow-up, check both the detail tab and its Command Center queue. For export changes, check that preview, copy, and download reflect the selected account, deployment, or feedback filters.
 
-For 01 Loop brand changes, check [app assets](public/brand/), [README banners](docs/brand/readme-banners/), and the [app metadata](src/app/layout.tsx) for any corresponding updates.
+For 01 Loop brand changes, check [app assets](public/brand/), [README banners](docs/brand/readme-banners/), and the [app metadata](src/app/layout.tsx) for any corresponding updates. Preview README banner changes in both light and dark modes and keep each theme's SVG and PNG in sync.
 
 ## Checks before opening a PR
 
@@ -35,6 +35,8 @@ If the format check fails, run `npm run format` and review the diff. CI provisio
 ```sh
 node --env-file=.env node_modules/vitest/vitest.mjs run
 ```
+
+For deployment or release changes, use the [self-hosting guide](docs/self-hosting.md) and [v1 release checklist](docs/v1-release-checklist.md).
 
 ## Database changes
 

@@ -9,7 +9,7 @@ export function BrandLogo({ className }: { className?: string }) {
       width={281}
       height={96}
       loading="eager"
-      className={cn("-ms-2 h-12 w-auto shrink-0", className)}
+      className={cn("-ms-2 h-12 w-auto shrink-0 object-contain", className)}
     />
   );
 }

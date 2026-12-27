@@ -46,7 +46,7 @@ export function AuthScreen({
             </p>
             <h1
               id="auth-title"
-              className="font-display text-4xl font-semibold tracking-tight sm:text-5xl"
+              className="font-display text-4xl font-semibold sm:text-5xl"
             >
               {signup ? "Set up Rigour" : "Sign in to Rigour"}
             </h1>
@@ -96,7 +96,7 @@ export function AuthScreen({
           <p className="mb-4 text-xs font-semibold tracking-[.16em] text-primary uppercase">
             Built for Forward Deployed Engineers
           </p>
-          <p className="max-w-md font-display text-4xl leading-[1.06] font-semibold tracking-tight lg:text-5xl">
+          <p className="max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
             Customer context and deployment work in one place.
           </p>
           <ul className="mt-8 max-w-md space-y-3">
@@ -120,7 +120,7 @@ export function AuthScreen({
         </aside>
       </div>
       <footer className="pt-4 text-xs text-muted-foreground">
-        Rigour · Open-source CRM for field engineering
+        Rigour is an open-source CRM for field engineering
       </footer>
     </main>
   );

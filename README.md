@@ -1,7 +1,8 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/readme-banners/rigour-banner-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/brand/readme-banners/rigour-banner-light.svg">
-  <img alt="Rigour — Open-source CRM for Forward Deployed Engineers" src="docs/brand/readme-banners/rigour-banner-light.svg">
+  <source media="(prefers-color-scheme: dark)" type="image/svg+xml" srcset="docs/brand/readme-banners/rigour-banner-dark.svg">
+  <source media="(prefers-color-scheme: dark)" type="image/png" srcset="docs/brand/readme-banners/rigour-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" type="image/svg+xml" srcset="docs/brand/readme-banners/rigour-banner-light.svg">
+  <img alt="Rigour — Open-source CRM for Forward Deployed Engineers" src="docs/brand/readme-banners/rigour-banner-light.png">
 </picture>
 
 # Rigour
@@ -10,7 +11,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 ## What you can do
 
-- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and target go-live dates. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
+- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and go-live targets for deployments in Scoping, Validation, or Building. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
 - **Manage accounts and contacts** (`/accounts`): search and filter accounts, track health and ownership, add customer contacts, and archive accounts without deleting their history.
 - **Manage deployments** (`/deployments`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
 - **Track asks and activity**: use the Asks and Activity tabs on account and deployment detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
