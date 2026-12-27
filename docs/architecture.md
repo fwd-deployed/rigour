@@ -12,6 +12,7 @@ flowchart LR
         Access["Signup, login, and auth routes"]
         Api["Protected record and search APIs"]
         Export["Status export server action"]
+        Theme["Root layout: server-rendered theme"]
         Session["Session verification and user lookup"]
         Queries["Record stores and read models"]
         Health["GET /api/health — Node.js route"]
@@ -25,6 +26,8 @@ flowchart LR
     Postgres[("PostgreSQL 16 + pgvector")]
     Browser --> Access
     Browser --> Pages
+    Browser -->|"rigour-theme preference cookie"| Theme
+    Theme -->|"Initial HTML class"| Browser
     Browser -->|"Search, create, update, delete"| Api
     Browser -->|"Export Status"| Export
     Browser -->|"SystemStatus"| Health
@@ -54,7 +57,9 @@ The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session 
 | `/deployments`, `/deployments/[id]` | Browse the stage board or list, create a deployment, and manage its details. Deployment detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that deployment.                                                                                                                                                     |
 | `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                                                                 |
 
-The [command palette](../src/components/command-palette/command-palette.tsx) is mounted in the workspace sidebar. Cmd+K or Ctrl+K opens it; results from the search API link to account, deployment, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
+The workspace shell has a [sidebar](../src/components/workspace-sidebar.tsx) with pixel icons and an active section highlight, and a [top bar](../src/components/workspace-topbar.tsx) showing the `Workspace > section` breadcrumb. The [sidebar footer](../src/components/sidebar-account.tsx) houses the theme switch and avatar menu; the menu also offers a theme switch and **Sign Out**. Some secondary actions, such as triage scope and status export, use icon buttons or links with tooltips and accessible names.
+
+Select **Search** in the sidebar or press Cmd+K or Ctrl+K to open the [command palette](../src/components/command-palette/command-palette.tsx). Results from the search API link to account, deployment, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
 
 Accounts, Deployments, and Product Feedback share a [filter toolbar](../src/components/filter-toolbar.tsx). It stores search and filter selections in the URL query string and shows removable chips for active selections.
 
@@ -239,7 +244,7 @@ Nothing ingests content or generates embeddings yet. The workspace command palet
 
 Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, token encryption, and seed fixtures without PostgreSQL. The [database suite](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior. The [integration context suite](../src/db/context.test.ts) covers encrypted credentials, sync cursors, hybrid ranking and scoping, and chunk reassignment when a deployment moves. Both suites use disposable PostgreSQL databases with pgvector. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
-[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, feedback and status exports, and responsive layouts.
+[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, [feedback filters and status exports](../e2e/exports.spec.ts), and responsive layouts. The [theme test](../e2e/theme.spec.ts) checks reload persistence, both theme controls, no horizontal overflow in Night Stone, and the Command Center follow-up dialog at a mobile viewport.
 
 ## Deployment
 
@@ -260,6 +265,10 @@ flowchart LR
 
 ## Branding and scope
 
-The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
+The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The app's Old School RuneScape-inspired themes, Mist Parchment (Light) and Night Stone (Dark), share typography and use separate surface and accent tokens in the global styles. The logo swaps with the app theme.
+
+[`theme.ts`](../src/lib/theme.ts) defines the theme names and the `rigour-theme` cookie. [`theme-server.ts`](../src/lib/theme-server.ts) reads the cookie on the server and defaults to Light unless its value is `dark`. The [root layout](../src/app/layout.tsx) sets the initial `dark` class on `<html>` when needed, so the preference takes effect before hydration. The workspace layout initializes the sidebar switch with the same preference. Switching themes updates the class immediately and writes a site-wide cookie that lasts one year; this is a browser preference separate from the signed session.
+
+The root layout also loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
 Rigour is a single-workspace internal CRM. Slack, Linear, and GitHub are link-outs rather than synced integrations. Integration connections and context chunks are backend groundwork, not features exposed in the workspace. There is no customer portal or user-facing AI feature.

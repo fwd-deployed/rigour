@@ -79,11 +79,12 @@ Leave `APP_URL` blank for local development. When deploying, set it to your publ
 
 After seeding and signing in:
 
-1. Open the [Command Center](http://localhost:3000/) with **All** selected to see triage queues across the workspace. **My Accounts** filters by record ownership; your new sign-in user does not own the seeded records.
+1. Open the [Command Center](http://localhost:3000/) to see triage queues across the workspace. The scope icon beside **New follow-up** switches to **My Accounts**, which filters by record ownership; your new sign-in user does not own the seeded records. Select the same icon again to return to all accounts.
 2. In [Accounts](http://localhost:3000/accounts), open **Northstar Health** to see its contacts and deployments. Open **Asks** or **Activity** to review requests and log an interaction or complete a follow-up.
-3. In [Deployments](http://localhost:3000/deployments), switch between the stage board and list, then open a deployment to review its go-live target and scoped asks and activity. Select **Export Status** from an account or deployment overview to preview, copy, or download its Markdown report.
-4. Open **Search / Quick add** in the workspace sidebar or press **Cmd+K** (macOS) or **Ctrl+K** to find records or select **Log Activity**, **New Ask**, or **New Account**. A confirmation appears after a successful quick-add.
-5. Open [Product Feedback](http://localhost:3000/feedback) and use **Apply filters** to narrow the results. Remove individual filters using their chips, then preview, copy, or download the Markdown digest for the current results.
+3. In [Deployments](http://localhost:3000/deployments), switch between the stage board and list, then open a deployment to review its go-live target and scoped asks and activity. Use the **Export Status** icon on an account or deployment overview to preview, copy, or download its Markdown report.
+4. Select **Search** in the workspace sidebar or press **Cmd+K** (macOS) or **Ctrl+K** to find records or select **Log Activity**, **New Ask**, or **New Account**. A confirmation appears after a successful quick-add.
+5. Open [Product Feedback](http://localhost:3000/feedback) and use the filter icon to narrow the results. Remove individual filters using their chips, then preview, copy, or download the Markdown digest for the current results.
+6. In the sidebar footer, select **Switch to Night Stone** to leave the default **Mist Parchment** theme. Reload the page to see the choice persist, then open the avatar menu and select **Switch to Mist Parchment**. The same menu has **Sign Out**.
 
 ## Checks and tests
 
@@ -105,7 +106,7 @@ node --env-file=.env node_modules/vitest/vitest.mjs run
 
 Use a local role with permission to create databases and enable `vector` within them (the default Compose role can do both). The integration suites connect using `DATABASE_URL` and create disposable databases to test migrations, seeding, and integration context behavior, then drop them. They do not apply migrations or fixtures to the database named in the URL.
 
-CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests).
+CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests). To run the [theme workflow](../e2e/theme.spec.ts) and its signup prerequisite, use the same setup and `E2E_DATABASE_URL`, but run `npm run test:e2e -- e2e/theme.spec.ts`.
 
 ## Stop or reset PostgreSQL
 

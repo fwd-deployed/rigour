@@ -15,6 +15,8 @@ For workflow changes, run `npm run db:seed` after migrating and follow the [demo
 
 For 01 Loop brand changes, check [app assets](public/brand/), [README banners](docs/brand/readme-banners/), and the [app metadata](src/app/layout.tsx) for any corresponding updates. Preview README banner changes in both light and dark modes and keep each theme's SVG and PNG in sync.
 
+For app UI changes, check **Mist Parchment** (Light) and **Night Stone** (Dark) at desktop and mobile widths. Keep shared theme tokens in [`globals.css`](src/app/globals.css) and preserve accessible names and tooltips on icon-only actions. For workspace shell or theme changes, check the footer switch and avatar menu and verify that the theme survives a reload. See the [theme Playwright workflow](e2e/theme.spec.ts) and the [local test command](docs/local-setup.md#checks-and-tests).
+
 ## Checks before opening a PR
 
 [`CI`](.github/workflows/ci.yml) runs these commands on Node.js 24:
