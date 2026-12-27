@@ -104,7 +104,7 @@ it.skipIf(!connectionString)(
         ]);
       await seedDatabase(db);
       const first = await snapshot();
-      expect(first.map((rows) => rows.length)).toEqual([2, 3, 6, 5, 6, 6]);
+      expect(first.map((rows) => rows.length)).toEqual([2, 3, 6, 5, 7, 6]);
       await seedDatabase(db);
       expect(await snapshot()).toEqual(first);
       expect(await db.$count(schema.deployments)).toBe(4);
@@ -205,7 +205,7 @@ it.skipIf(!connectionString)(
           user.mockRestore();
         }
         const items = await listFeedback({});
-        expect(items).toHaveLength(2);
+        expect(items).toHaveLength(3);
         expect(items.every((item) => item.kind === "Product Feedback")).toBe(
           true,
         );
@@ -220,6 +220,9 @@ it.skipIf(!connectionString)(
           ownerName: "Maya Chen",
           useCase: { title: "Safety escalation evals" },
         });
+        const resolved = items.find(
+          (item) => item.account.name === "Kestrel Energy",
+        )!;
         await db
           .update(schema.asks)
           .set({
@@ -235,6 +238,7 @@ it.skipIf(!connectionString)(
         expect((await listFeedback({})).map(({ id }) => id)).toEqual([
           linked.id,
           unlinked.id,
+          resolved.id,
         ]);
         await db
           .update(schema.asks)
@@ -243,6 +247,7 @@ it.skipIf(!connectionString)(
         expect((await listFeedback({})).map(({ id }) => id)).toEqual([
           unlinked.id,
           linked.id,
+          resolved.id,
         ]);
         for (const filter of [
           { status: "In Progress" },
@@ -257,13 +262,14 @@ it.skipIf(!connectionString)(
         }
         expect(
           (await listFeedback({ linked: "unlinked" })).map(({ id }) => id),
-        ).toEqual([unlinked.id]);
+        ).toEqual([unlinked.id, resolved.id]);
         await db
           .update(schema.accounts)
           .set({ archivedAt: new Date() })
           .where(eq(schema.accounts.id, unlinked.account.id));
         expect((await listFeedback({})).map(({ id }) => id)).toEqual([
           linked.id,
+          resolved.id,
         ]);
         await db
           .update(schema.accounts)

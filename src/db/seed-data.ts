@@ -84,6 +84,7 @@ export function demoData(now: Date) {
         industry: "Energy",
         domain: "kestrel.example",
         tier: "Startup",
+        arr: 60000,
         health: "Red",
         fdeOwnerId: maya,
         environmentNotes:
@@ -331,6 +332,19 @@ export function demoData(now: Date) {
         priority: "P1",
         tags: ["audit-export"],
         createdAt: day(-2),
+      },
+      {
+        id: id(407),
+        accountId: kestrel,
+        title: "Export telemetry audit history",
+        description:
+          "Workaround: a nightly job copies the audit table to the customer's bucket as CSV.",
+        kind: "Product Feedback",
+        waitingOn: "Core Product",
+        status: "Done",
+        priority: "P2",
+        tags: ["audit-export"],
+        createdAt: day(-20),
       },
       {
         id: id(404),

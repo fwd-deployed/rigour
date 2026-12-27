@@ -20,6 +20,10 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 - **Track asks and activity**: use the Asks and Activity tabs on account and use case detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
 - **Search or add records from anywhere in the signed-in workspace**: press Cmd+K (macOS) or Ctrl+K to find accounts, use cases, contacts, and asks, or to log an activity, create an ask, or add an account.
 - **Turn field feedback into a product digest** (`/feedback`): filter Product Feedback asks by account, theme, status, priority, or issue-link status, then copy or download a Markdown digest.
+- **Spot cross-account patterns** (`/patterns`): [group similar Product Feedback and Blocker asks](docs/self-hosting.md#cross-account-patterns) with the ARR and accounts behind each theme, and past workarounds.
+- **Ask and act with the context agent** (Cmd+J / Ctrl+J): cited answers, and drafts that are only saved when you approve them. It runs on [local Ollama by default](docs/self-hosting.md#ai-providers).
+- **Get help on calls** with [Rigour Live](docs/desktop.md): transcription, context cards, quick questions, and closeout drafts to approve.
+- **Work from your coding agent** over [MCP](docs/mcp.md).
 - **Share account or use case status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
 
 Slack channels can optionally be [ingested into accounts](docs/self-hosting.md#slack), with emoji reactions that create asks and follow-ups. An ask that links to a Linear issue or GitHub pull request is [marked Done when that work completes](docs/self-hosting.md#linear-and-github).
@@ -54,6 +58,8 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
 - [MCP server](docs/mcp.md) — use Rigour from Cursor, Claude Code, and Devin.
+- [Going live](docs/self-hosting.md#going-live) — replace the mocked integrations with real ones.
+- [v2 release checklist](docs/v2-release-checklist.md).
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 - [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.

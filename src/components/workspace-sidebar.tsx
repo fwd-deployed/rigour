@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, Plug, Server } from "lucide-react";
+import { ClipboardCheck, Network, Plug, Server } from "lucide-react";
 import {
   AccountsPixelIcon,
   CommandCenterPixelIcon,
@@ -27,6 +27,7 @@ export const workspaceLinks = [
     label: "Product Feedback",
     icon: ProductFeedbackPixelIcon,
   },
+  { href: "/patterns", label: "Patterns", icon: Network },
   { href: "/closeouts", label: "Call Closeouts", icon: ClipboardCheck },
   { href: "/integrations", label: "Integrations", icon: Plug },
 ];
