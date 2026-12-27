@@ -247,6 +247,22 @@ struct Closeout {
     left: usize,
 }
 
+/// Removes a saved write-up. A refused one goes to the back, so that it can't
+/// hold up the calls behind it.
+fn settle<T>(
+    queue: &mut Vec<PendingCloseout>,
+    key: &str,
+    saved: Result<T, String>,
+) -> Result<T, String> {
+    if let Some(index) = queue.iter().position(|item| item.key == key) {
+        let item = queue.remove(index);
+        if saved.is_err() {
+            queue.push(item);
+        }
+    }
+    saved
+}
+
 /// Writes up one finished call. A failure keeps it for another try.
 #[tauri::command]
 async fn close_out(app: State<'_, App>) -> Result<Option<Closeout>, String> {
@@ -269,9 +285,9 @@ async fn close_out(app: State<'_, App>) -> Result<Option<Closeout>, String> {
     let (Some(session), Some(pending)) = (session, pending) else {
         return Ok(None);
     };
-    let saved = auth::close_out(&session, &pending).await?;
+    let saved = auth::close_out(&session, &pending).await;
     let mut closeouts = app.closeouts.lock().unwrap();
-    closeouts.retain(|item| item.key != pending.key);
+    let saved = settle(&mut closeouts, &pending.key, saved)?;
     Ok(Some(Closeout {
         items: saved["items"].as_u64().unwrap_or(0),
         left: closeouts.len(),
@@ -334,6 +350,24 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_write_up_does_not_hold_up_the_rest() {
+        let pending = |key: &str| PendingCloseout {
+            key: key.into(),
+            account_id: "account".into(),
+            use_case_id: None,
+            title: "Call".into(),
+            lines: Vec::new(),
+        };
+        let mut queue = vec![pending("one"), pending("two")];
+        assert!(settle::<()>(&mut queue, "one", Err("Gone.".into())).is_err());
+        assert_eq!(queue[0].key, "two");
+        assert!(settle(&mut queue, "two", Ok(())).is_ok());
+        assert_eq!((queue.len(), queue[0].key.as_str()), (1, "one"));
+    }
+
     #[test]
     fn overlay_window_is_protected_and_floating() {
         let config: serde_json::Value =
