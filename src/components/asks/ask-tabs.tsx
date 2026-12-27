@@ -64,7 +64,7 @@ export async function ScopedAsks({
             },
             {
               name: "waitingOn",
-              label: "Waiting on",
+              label: "Waiting On",
               icon: User,
               value: filters.waitingOn,
               options: askWaitingOnOptions.map((value) => ({

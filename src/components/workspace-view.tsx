@@ -51,7 +51,7 @@ export function ComingSoon({
           </span>
           <Badge variant="outline">{milestone}</Badge>
         </div>
-        <h2 className="text-lg font-semibold">What will live here</h2>
+        <h2 className="text-lg font-semibold">What Will Live Here</h2>
         <ul className="mt-3 list-disc space-y-2 ps-5 text-sm text-muted-foreground">
           {items.map((item) => (
             <li key={item}>{item}</li>

@@ -117,7 +117,7 @@ export function SidebarAccount({
           className={menuItem}
         >
           <LogOut aria-hidden className="size-4" />
-          {working ? "Signing out…" : "Sign out"}
+          {working ? "Signing Out…" : "Sign Out"}
         </button>
         {error && (
           <p role="alert" className="px-2 py-1 text-xs text-destructive">

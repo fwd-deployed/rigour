@@ -37,10 +37,10 @@ export function AccountActions({
   const account = mode === "edit" ? initialAccount : currentAccount;
   const title =
     mode === "archive"
-      ? "Archive account?"
+      ? "Archive Account?"
       : account
-        ? "Edit account"
-        : "New account";
+        ? "Edit Account"
+        : "New Account";
 
   function open(next: Mode) {
     if (next === "edit") setInitialAccount(currentAccount);

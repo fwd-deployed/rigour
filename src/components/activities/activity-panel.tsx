@@ -170,7 +170,7 @@ export function ActivityPanel({
             id="open-followups-heading"
             className="font-display text-lg font-semibold"
           >
-            Open follow-ups
+            Open Follow-Ups
           </h2>
           <span className="text-sm text-muted-foreground">
             {openFollowups.length}
@@ -309,7 +309,7 @@ export function ActivityPanel({
               id="activity-dialog-heading"
               className="font-display text-2xl font-semibold"
             >
-              Log activity
+              Log Activity
             </h2>
             <Field label="Kind">
               <select

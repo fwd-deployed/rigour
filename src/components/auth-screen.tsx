@@ -41,7 +41,7 @@ export function AuthScreen({
               id="auth-title"
               className="font-display text-4xl font-semibold sm:text-5xl"
             >
-              {signup ? "Set up Rigour" : "Sign in to Rigour"}
+              {signup ? "Set Up Rigour" : "Sign In to Rigour"}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               {signup

@@ -120,7 +120,7 @@ export default async function DeploymentDetail({
           </div>
           <div>
             <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              Target go-live
+              Target Go-Live
             </dt>
             <dd className="text-sm font-semibold">
               <GoLiveDate date={deployment.targetGoLiveDate} />
@@ -128,7 +128,7 @@ export default async function DeploymentDetail({
           </div>
           <div>
             <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              FDE owner
+              FDE Owner
             </dt>
             <dd className="text-sm font-semibold">
               {deployment.fdeOwner.name}
@@ -160,17 +160,17 @@ export default async function DeploymentDetail({
       )}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <DeploymentNotes
-          title="Success criteria & evals"
+          title="Success Criteria & Evals"
           value={deployment.successCriteria}
         />
         <DeploymentNotes
-          title="Compliance notes"
+          title="Compliance Notes"
           value={deployment.complianceNotes}
         />
       </div>
       <div className="mt-4">
         <DeploymentNotes
-          title="Promised integrations"
+          title="Promised Integrations"
           value={deployment.promisedIntegrations}
         />
       </div>

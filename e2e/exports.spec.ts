@@ -13,10 +13,10 @@ test("filter Product Feedback, download its digest, and preview deployment statu
   await page.getByRole("button", { name: "Apply filters" }).click();
   await page
     .getByRole("region", { name: "Filter by", exact: true })
-    .getByRole("button", { name: "Issue link", exact: true })
+    .getByRole("button", { name: "Issue Link", exact: true })
     .click();
   await page
-    .getByRole("region", { name: "Filter by Issue link", exact: true })
+    .getByRole("region", { name: "Filter by Issue Link", exact: true })
     .getByRole("link", { name: "Linked to issue", exact: true })
     .click();
   await expect(page).toHaveURL(/\/feedback\?linked=linked$/);

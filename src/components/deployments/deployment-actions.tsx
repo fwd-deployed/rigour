@@ -48,10 +48,10 @@ export function DeploymentActions({
   const [error, setError] = useState("");
   const title =
     mode === "delete"
-      ? "Delete deployment?"
+      ? "Delete Deployment?"
       : initial
-        ? "Edit deployment"
-        : "Deployment kickoff";
+        ? "Edit Deployment"
+        : "Deployment Kickoff";
 
   function open(next: "edit" | "delete") {
     setInitial(deployment);

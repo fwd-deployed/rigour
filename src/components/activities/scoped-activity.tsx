@@ -54,7 +54,7 @@ export async function ScopedActivity({
           facets={[
             {
               name: "kind",
-              label: "Activity kind",
+              label: "Activity Kind",
               icon: Layers,
               value: kind,
               options: activityKinds.map((value) => ({ value, label: value })),

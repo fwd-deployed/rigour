@@ -27,8 +27,8 @@ it("places the sole sign-out button inside a popover named by the account holder
   expect(target).toBeDefined();
   const start = markup.indexOf(`id="${target}" popover="auto"`);
   expect(start).toBeGreaterThan(-1);
-  expect(markup.slice(0, start)).not.toContain("Sign out");
-  expect(markup.slice(start)).toContain("Sign out</button>");
+  expect(markup.slice(0, start)).not.toContain("Sign Out");
+  expect(markup.slice(start)).toContain("Sign Out</button>");
 });
 
 it.each([

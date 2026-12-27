@@ -10,7 +10,6 @@ import {
   MoonStar,
   Plus,
   User,
-  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +22,6 @@ import {
 } from "@/components/deployments/deployment-display";
 import { newFollowUpEvent } from "@/components/command-palette/quick-add";
 import { CommandCenterPixelIcon, WatchPixelIcon } from "@/components/icons";
-import { SegmentedNav } from "@/components/segmented-nav";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -34,6 +32,7 @@ import {
 import { goLiveHorizon } from "@/lib/deployments";
 import type { CommandCenterData, TriageScope } from "@/lib/command-center";
 import { tooltip } from "@/lib/tooltip";
+import { cn } from "@/lib/utils";
 
 const link = "font-medium text-link hover:underline";
 const muted = "text-xs text-muted-foreground";
@@ -49,25 +48,25 @@ const dueDate = new Intl.DateTimeFormat("en-US", {
 const queues = [
   {
     id: "followups",
-    title: "Overdue & upcoming follow-ups",
+    title: "Overdue & Upcoming Follow-Ups",
     icon: AlarmClock,
     empty: "No open follow-ups.",
   },
   {
     id: "blockers",
-    title: "Active blockers",
+    title: "Active Blockers",
     icon: Flag,
     empty: "No active blockers.",
   },
   {
     id: "quietAccounts",
-    title: "Quiet accounts",
+    title: "Quiet Accounts",
     icon: MoonStar,
     empty: "No quiet accounts with active deployments.",
   },
   {
     id: "goLives",
-    title: "Upcoming go-lives",
+    title: "Upcoming Go-Lives",
     icon: CalendarDays,
     empty: "No active deployments with a go-live date.",
   },
@@ -185,7 +184,7 @@ export function TriageDashboard({
     { queue: queues[1], note: `${criticalBlockers} critical` },
     {
       queue: queues[0],
-      label: "Open follow-ups",
+      label: "Open Follow-Ups",
       note: `${overdueFollowups} overdue`,
     },
     { queue: queues[2], note: "Over 7 days without a touch" },
@@ -246,26 +245,22 @@ export function TriageDashboard({
           </p>
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold text-muted-foreground">
-            Triage scope
-          </span>
-          <SegmentedNav
-            label="Triage scope"
-            items={[
-              {
-                href: "/",
-                name: "All",
-                label: <Users aria-hidden className="size-4" />,
-                active: scope === "all",
-              },
-              {
-                href: "/?scope=mine",
-                name: "My Accounts",
-                label: <User aria-hidden className="size-4" />,
-                active: scope === "mine",
-              },
-            ]}
-          />
+          <nav aria-label="Triage scope">
+            <Link
+              href={scope === "mine" ? "/" : "/?scope=mine"}
+              {...(scope === "mine"
+                ? tooltip("All Accounts", "All")
+                : tooltip("My Accounts"))}
+              className={cn(
+                "grid size-9 place-items-center rounded-md border",
+                scope === "mine"
+                  ? "border-input bg-secondary text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              <User aria-hidden className="size-4" />
+            </Link>
+          </nav>
           <button
             type="button"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-110"
@@ -310,7 +305,7 @@ export function TriageDashboard({
       </ul>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <QueueGroup
-          title="Triage queue"
+          title="Triage Queue"
           description="Review by impact and due date"
           icon={CommandCenterPixelIcon}
           primary

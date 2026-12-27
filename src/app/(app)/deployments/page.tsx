@@ -104,7 +104,7 @@ export default async function Deployments({
     },
     {
       name: "owner",
-      label: "FDE owner",
+      label: "FDE Owner",
       icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),

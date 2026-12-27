@@ -269,10 +269,10 @@ export function AsksPanel({
               className="font-display text-2xl font-semibold"
             >
               {mode.type === "create"
-                ? "New ask"
+                ? "New Ask"
                 : mode.type === "edit"
-                  ? "Edit ask"
-                  : "Delete ask"}
+                  ? "Edit Ask"
+                  : "Delete Ask"}
             </h2>
             {mode.type === "delete" ? (
               <p className="text-sm text-muted-foreground">

@@ -44,7 +44,7 @@ export function DigestActions({
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Markdown digest</h2>
+          <h2 className="font-semibold">Markdown Digest</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Share the current filtered results with the product team
           </p>

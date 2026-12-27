@@ -108,13 +108,13 @@ export default async function AccountDetail({
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              FDE owner
+              FDE Owner
             </dt>
             <dd className="text-sm font-semibold">{account.fdeOwner.name}</dd>
           </div>
           <div>
             <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              Partner owner
+              Partner Owner
             </dt>
             <dd className="text-sm font-semibold">
               {account.partnerOwner || "—"}
@@ -128,7 +128,7 @@ export default async function AccountDetail({
           </div>
           <div>
             <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              Last activity
+              Last Activity
             </dt>
             <dd className="text-sm font-semibold">
               <AccountActivity
@@ -168,7 +168,7 @@ export default async function AccountDetail({
             className="mb-3 flex items-center gap-2 font-semibold"
           >
             <BookOpen aria-hidden className="size-4 text-link" /> Environment
-            notes
+            Notes
           </h2>
           {account.environmentNotes ? (
             <div className="space-y-3 text-sm leading-relaxed break-words text-muted-foreground [&_a]:text-link [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:border-border [&_blockquote]:ps-3 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ms-5 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc">

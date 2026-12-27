@@ -50,10 +50,10 @@ export function ContactsPanel({
   const contact = mode && "contact" in mode ? mode.contact : undefined;
   const title =
     mode?.kind === "delete"
-      ? "Delete contact?"
+      ? "Delete Contact?"
       : mode?.kind === "edit"
-        ? "Edit contact"
-        : "Add contact";
+        ? "Edit Contact"
+        : "Add Contact";
 
   function open(next: DialogMode) {
     setMode(next);

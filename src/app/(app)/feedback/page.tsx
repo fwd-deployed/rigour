@@ -65,10 +65,10 @@ export default async function Feedback({
   const generatedAt = new Date();
   const digest = generateFeedbackDigestMarkdown(items, filters, generatedAt);
   const metrics = [
-    { label: "Open feedback", value: stats.open, icon: MessageSquare },
-    { label: "Affected accounts", value: stats.accounts, icon: Layers3 },
+    { label: "Open Feedback", value: stats.open, icon: MessageSquare },
+    { label: "Affected Accounts", value: stats.accounts, icon: Layers3 },
     { label: "Urgent (P0/P1)", value: stats.urgent, icon: Flag },
-    { label: "Unlinked to tracker", value: stats.unlinked, icon: Link2Off },
+    { label: "Unlinked to Tracker", value: stats.unlinked, icon: Link2Off },
   ];
   const facets = [
     {
@@ -101,7 +101,7 @@ export default async function Feedback({
     },
     {
       name: "linked",
-      label: "Issue link",
+      label: "Issue Link",
       icon: Link2Off,
       value: filters.linked,
       options: Object.entries(issueLinkOptions).map(([value, label]) => ({

@@ -20,9 +20,9 @@ const columns = [
   "Account",
   "Tier",
   "Health",
-  "FDE owner",
+  "FDE Owner",
   "ARR",
-  "Last activity",
+  "Last Activity",
   "Actions",
 ];
 
@@ -62,7 +62,7 @@ export default async function Accounts({
     },
     {
       name: "owner",
-      label: "FDE owner",
+      label: "FDE Owner",
       icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),

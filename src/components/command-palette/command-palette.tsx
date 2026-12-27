@@ -313,12 +313,12 @@ export function CommandPalette() {
                   role="listbox"
                   aria-label="Commands and search results"
                 >
-                  <ul className="rows" role="group" aria-label="Quick actions">
+                  <ul className="rows" role="group" aria-label="Quick Actions">
                     <li
                       role="presentation"
                       className="px-2.5 py-1.5 text-xs font-semibold text-muted-foreground"
                     >
-                      Quick actions
+                      Quick Actions
                     </li>
                     {actions.map(row)}
                   </ul>

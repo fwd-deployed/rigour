@@ -77,7 +77,7 @@ export function StatusExportActions({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id={titleId} className="font-display text-xl font-semibold">
-              Markdown status export
+              Markdown Status Export
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Preview the exact Markdown before sharing it with your team.
