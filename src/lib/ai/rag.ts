@@ -42,7 +42,7 @@ export function excerpt(content: string) {
 
 type Scope = Pick<ContextSearch, "accountId" | "useCaseId" | "query">;
 type Retrieval = Scope &
-  Pick<ContextSearch, "deploymentId" | "anyTerm" | "limit">;
+  Pick<ContextSearch, "deploymentId" | "excludeSource" | "anyTerm" | "limit">;
 
 export async function retrieveContext({
   relevantOnly,

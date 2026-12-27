@@ -35,6 +35,8 @@ export async function askAgent(
       useCaseId: scope.useCaseId,
       deploymentId: scope.deploymentId,
       query,
+      // Deployment records are newer than their indexed copies.
+      excludeSource: "deployment",
       anyTerm: true,
       relevantOnly: true,
       limit: chunkLimit,
@@ -47,14 +49,11 @@ export async function askAgent(
       url: record.url,
       content: record.text,
     })),
-    // Deployment records above are newer than their indexed copies.
-    ...chunks
-      .filter((chunk) => chunk.source !== "deployment")
-      .map((chunk) => ({
-        source_type: chunk.source,
-        url: chunkUrl(chunk),
-        content: chunk.content,
-      })),
+    ...chunks.map((chunk) => ({
+      source_type: chunk.source,
+      url: chunkUrl(chunk),
+      content: chunk.content,
+    })),
   ];
   const context = sources
     .map(

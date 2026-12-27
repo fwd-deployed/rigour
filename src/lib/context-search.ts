@@ -8,6 +8,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -44,6 +45,7 @@ export type ContextSearch = {
   useCaseId?: string;
   /** Excludes content of use cases hosted elsewhere. */
   deploymentId?: string;
+  excludeSource?: string;
   query: string;
   /** Without one, only keyword matches are returned. */
   embedding?: number[] | null;
@@ -60,6 +62,7 @@ export async function searchContext({
   accountId,
   useCaseId,
   deploymentId,
+  excludeSource,
   query,
   embedding,
   embeddingModel,
@@ -76,6 +79,7 @@ export async function searchContext({
     deploymentId
       ? onDeployment(db, contextChunks.useCaseId, deploymentId)
       : undefined,
+    excludeSource ? ne(contextChunks.source, excludeSource) : undefined,
     inArray(
       contextChunks.accountId,
       db

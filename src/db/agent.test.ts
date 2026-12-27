@@ -332,6 +332,18 @@ describe.skipIf(!connectionString)("Context agent", () => {
       .where(eq(schema.activities.useCaseId, other.id));
   });
 
+  it("does not let indexed deployments crowd out documents", async () => {
+    await db
+      .insert(schema.contextChunks)
+      .values([
+        ...Array.from({ length: 8 }, () =>
+          chunk("quokka quokka quokka topology", { source: "deployment" }),
+        ),
+        chunk("quokka thread", { source: "slack" }),
+      ]);
+    expect(await promptFor("quokka")).toContain("quokka thread");
+  });
+
   it("validates requests and scopes", async () => {
     const body = { messages: [{ role: "user", content: "Hi" }] };
     expect(
