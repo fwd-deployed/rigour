@@ -10,7 +10,14 @@ import {
   or,
 } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, activities, asks, deployments, users } from "@/db/schema";
+import {
+  accounts,
+  activities,
+  asks,
+  contextChunks,
+  deployments,
+  users,
+} from "@/db/schema";
 import type { DeploymentFields, DeploymentFilters } from "./deployments";
 
 function database() {
@@ -134,6 +141,15 @@ export async function updateDeployment(
           and(
             eq(activities.deploymentId, id),
             ne(activities.accountId, accountId),
+          ),
+        );
+      await tx
+        .update(contextChunks)
+        .set({ accountId })
+        .where(
+          and(
+            eq(contextChunks.deploymentId, id),
+            ne(contextChunks.accountId, accountId),
           ),
         );
     }

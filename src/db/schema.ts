@@ -1,13 +1,17 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  customType,
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 import { healthValues, tierValues } from "../lib/accounts";
 
@@ -53,6 +57,17 @@ export const activityKind = pgEnum("activity_kind", [
   "Note",
   "Follow-up",
 ]);
+
+export const integrationAuthType = pgEnum("integration_auth_type", [
+  "oauth",
+  "api_token",
+]);
+
+export const embeddingDimensions = 1536;
+
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
 
 const timestamps = () => ({
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -199,6 +214,68 @@ export const activities = pgTable(
   ],
 );
 
+export const integrationConnections = pgTable(
+  "integration_connections",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    provider: text().notNull(),
+    externalAccountId: text("external_account_id").notNull(),
+    authType: integrationAuthType("auth_type").notNull(),
+    accessTokenEncrypted: text("access_token_encrypted").notNull(),
+    refreshTokenEncrypted: text("refresh_token_encrypted"),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    scopes: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    syncCursors: jsonb("sync_cursors")
+      .$type<Record<string, string>>()
+      .default({})
+      .notNull(),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("integration_connections_provider_external_unique").on(
+      table.provider,
+      table.externalAccountId,
+    ),
+  ],
+);
+
+export const contextChunks = pgTable(
+  "context_chunks",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+      onDelete: "set null",
+    }),
+    connectionId: uuid("connection_id").references(
+      () => integrationConnections.id,
+      { onDelete: "set null" },
+    ),
+    source: text().notNull(),
+    sourceId: text("source_id").notNull(),
+    sourceUrl: text("source_url"),
+    chunkIndex: integer("chunk_index").default(0).notNull(),
+    content: text().notNull(),
+    embedding: vector({ dimensions: embeddingDimensions }).notNull(),
+    searchVector: tsvector("search_vector")
+      .notNull()
+      .generatedAlwaysAs(sql`to_tsvector('english', "content")`),
+    ...timestamps(),
+  },
+  (table) => [
+    index("context_chunks_account_idx").on(table.accountId),
+    index("context_chunks_deployment_idx").on(table.deploymentId),
+    index("context_chunks_connection_idx").on(table.connectionId),
+    index("context_chunks_search_idx").using("gin", table.searchVector),
+  ],
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
   deployments: many(deployments),
@@ -214,6 +291,7 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
   contacts: many(contacts),
   asks: many(asks),
   activities: many(activities),
+  contextChunks: many(contextChunks),
 }));
 
 export const deploymentsRelations = relations(deployments, ({ one, many }) => ({
@@ -227,6 +305,7 @@ export const deploymentsRelations = relations(deployments, ({ one, many }) => ({
   }),
   asks: many(asks),
   activities: many(activities),
+  contextChunks: many(contextChunks),
 }));
 
 export const contactsRelations = relations(contacts, ({ one }) => ({
@@ -267,6 +346,26 @@ export const activitiesRelations = relations(activities, ({ one }) => ({
   }),
 }));
 
+export const integrationConnectionsRelations = relations(
+  integrationConnections,
+  ({ many }) => ({ contextChunks: many(contextChunks) }),
+);
+
+export const contextChunksRelations = relations(contextChunks, ({ one }) => ({
+  account: one(accounts, {
+    fields: [contextChunks.accountId],
+    references: [accounts.id],
+  }),
+  deployment: one(deployments, {
+    fields: [contextChunks.deploymentId],
+    references: [deployments.id],
+  }),
+  connection: one(integrationConnections, {
+    fields: [contextChunks.connectionId],
+    references: [integrationConnections.id],
+  }),
+}));
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Account = typeof accounts.$inferSelect;
@@ -279,3 +378,8 @@ export type Ask = typeof asks.$inferSelect;
 export type NewAsk = typeof asks.$inferInsert;
 export type Activity = typeof activities.$inferSelect;
 export type NewActivity = typeof activities.$inferInsert;
+export type IntegrationConnection = typeof integrationConnections.$inferSelect;
+export type NewIntegrationConnection =
+  typeof integrationConnections.$inferInsert;
+export type ContextChunk = typeof contextChunks.$inferSelect;
+export type NewContextChunk = typeof contextChunks.$inferInsert;

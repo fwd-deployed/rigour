@@ -15,7 +15,7 @@ flowchart LR
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM + pg connection pool"]
     end
-    Postgres[("PostgreSQL 16")]
+    Postgres[("PostgreSQL 16 + pgvector")]
     Browser -->|GET /| Home
     Browser --> Access
     Browser --> Records
@@ -59,6 +59,9 @@ erDiagram
     deployments |o..o{ asks : groups
     deployments |o..o{ activities : groups
     asks |o..o{ activities : has
+    accounts ||..o{ context_chunks : has
+    deployments |o..o{ context_chunks : groups
+    integration_connections |o..o{ context_chunks : supplies
 
     users {
         uuid id PK
@@ -107,23 +110,45 @@ erDiagram
         activity_kind kind
         timestamptz occurred_at
     }
+    integration_connections {
+        uuid id PK
+        text provider
+        text external_account_id
+        integration_auth_type auth_type
+        text access_token_encrypted
+        jsonb sync_cursors
+    }
+    context_chunks {
+        uuid id PK
+        uuid account_id FK
+        uuid deployment_id FK "nullable"
+        uuid connection_id FK "nullable"
+        text content
+        vector embedding "1536 dimensions"
+        tsvector search_vector "generated"
+    }
 ```
 
-All four account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, and activities. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. The required owner and author links to users use `NO ACTION`.
+All five account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, activities, and context chunks. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.deployment_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and hides it from active account views and contact routes without deleting the account or triggering a cascade. The account domain is optional and remains unique when set.
 
-| PostgreSQL enum    | Values                                                        |
-| ------------------ | ------------------------------------------------------------- |
-| `account_tier`     | Enterprise, Mid-Market, Startup                               |
-| `account_health`   | Green, Yellow, Red                                            |
-| `deployment_stage` | Scoping, Validation, Building, Live, Handover, Paused         |
-| `contact_persona`  | Champion, Technical Lead, Exec Sponsor, Operator              |
-| `ask_kind`         | Delivery Task, Blocker, Product Feedback, Integration Promise |
-| `ask_waiting_on`   | FDE, Customer, Core Product                                   |
-| `ask_status`       | Open, In Progress, Blocked, Done, Won't Do                    |
-| `ask_priority`     | P0, P1, P2                                                    |
-| `activity_kind`    | Call, Slack Decision, Milestone, Note, Follow-up              |
+| PostgreSQL enum         | Values                                                        |
+| ----------------------- | ------------------------------------------------------------- |
+| `account_tier`          | Enterprise, Mid-Market, Startup                               |
+| `account_health`        | Green, Yellow, Red                                            |
+| `deployment_stage`      | Scoping, Validation, Building, Live, Handover, Paused         |
+| `contact_persona`       | Champion, Technical Lead, Exec Sponsor, Operator              |
+| `ask_kind`              | Delivery Task, Blocker, Product Feedback, Integration Promise |
+| `ask_waiting_on`        | FDE, Customer, Core Product                                   |
+| `ask_status`            | Open, In Progress, Blocked, Done, Won't Do                    |
+| `ask_priority`          | P0, P1, P2                                                    |
+| `activity_kind`         | Call, Slack Decision, Milestone, Note, Follow-up              |
+| `integration_auth_type` | oauth, api_token                                              |
+
+## Integration context
+
+[`integration-store.ts`](../src/lib/integration-store.ts) saves workspace-level OAuth and API tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection. [`context-search.ts`](../src/lib/context-search.ts) searches one account's chunks, optionally narrowed to a deployment, and skips archived accounts. It takes the query text and a 1536-dimension query embedding, then merges the top cosine-distance and PostgreSQL full-text (English) matches with reciprocal rank fusion. Vector distance is computed exactly over the account's rows; there is no approximate vector index. Nothing ingests content or generates embeddings yet.
 
 ## Schema changes and fixtures
 
@@ -148,4 +173,4 @@ Vitest covers authentication, API handlers (health, auth, accounts, and contacts
 
 ## Current scope and direction
 
-Rigour is a single-workspace internal CRM with first-account signup, sign-in, account and contact management, deployment management, ask triage, follow-ups, and status and feedback exports. It also includes a public health API and local demo fixtures. Slack, Linear, and GitHub are link-outs rather than synced integrations. A customer portal and AI are out of scope for v1.
+Rigour is a single-workspace internal CRM with first-account signup, sign-in, account and contact management, deployment management, ask triage, follow-ups, and status and feedback exports. It also includes a public health API and local demo fixtures. Slack, Linear, and GitHub are link-outs rather than synced integrations; the integration connection and context chunk storage is groundwork that nothing in the app uses yet. A customer portal and AI are out of scope for v1.
