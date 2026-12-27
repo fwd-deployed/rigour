@@ -1,0 +1,104 @@
+import { redirect } from "next/navigation";
+import { SlackPanel } from "@/components/integrations/slack-panel";
+import { listUseCaseAccounts } from "@/lib/use-case-store";
+import { currentUser } from "@/lib/session";
+import { slackPages } from "@/lib/slack-api";
+import {
+  getSlackConnection,
+  listChannelMappings,
+  listSlackConnections,
+} from "@/lib/slack-store";
+
+type Channel = { id: string; name: string; is_ext_shared?: boolean };
+
+async function availableChannels(connectionId: string) {
+  try {
+    const connection = await getSlackConnection({ id: connectionId });
+    if (!connection) return null;
+    return await slackPages(
+      "users.conversations",
+      connection.token,
+      { types: "public_channel,private_channel", exclude_archived: "true" },
+      (page) => page.channels as Channel[],
+    );
+  } catch {
+    return null;
+  }
+}
+
+export default async function Integrations({
+  searchParams,
+}: {
+  searchParams: Promise<{ slack?: string }>;
+}) {
+  if (!(await currentUser())) redirect("/login");
+  const [{ slack }, connections, mappings, accounts] = await Promise.all([
+    searchParams,
+    listSlackConnections(),
+    listChannelMappings(),
+    listUseCaseAccounts(),
+  ]);
+  const workspaces = await Promise.all(
+    connections.map(async ({ id, teamId, syncCursors }) => {
+      const channels = await availableChannels(id);
+      const mapped = mappings.filter((row) => row.connectionId === id);
+      return {
+        id,
+        teamId,
+        channels:
+          channels &&
+          channels
+            .filter(
+              (channel) => !mapped.some((row) => row.channelId === channel.id),
+            )
+            .map((channel) => ({
+              id: channel.id,
+              name: channel.name,
+              shared: Boolean(channel.is_ext_shared),
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        mappings: mapped.map((row) => ({
+          id: row.id,
+          name: row.name,
+          accountId: row.accountId,
+          accountName: row.accountName,
+          syncedThrough: syncCursors[row.channelId]
+            ? new Date(Number(syncCursors[row.channelId]) * 1000)
+                .toISOString()
+                .slice(0, 10)
+            : null,
+        })),
+      };
+    }),
+  );
+
+  return (
+    <>
+      <header>
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">
+          Integrations
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Bring customer conversations into their accounts.
+        </p>
+      </header>
+      {slack && (
+        <p role="status" className="mt-4 text-sm">
+          {slack === "connected"
+            ? "Slack connected."
+            : "Slack could not be connected. Try again."}
+        </p>
+      )}
+      <SlackPanel
+        workspaces={workspaces}
+        accounts={accounts}
+        oauth={Boolean(
+          process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
+        )}
+        missing={["INTEGRATION_ENCRYPTION_KEY", "SLACK_SIGNING_SECRET"].filter(
+          (name) => !process.env[name],
+        )}
+      />
+    </>
+  );
+}

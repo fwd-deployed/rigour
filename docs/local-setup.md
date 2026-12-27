@@ -71,7 +71,7 @@ A connected status confirms **connectivity only**. It does not confirm migration
 
 If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
 
-Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) before storing integration tokens. Nothing in the app UI needs it yet.
+Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) before storing integration tokens. Connecting Slack needs it; see [Slack setup](self-hosting.md#slack).
 
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 

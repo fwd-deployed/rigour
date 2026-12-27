@@ -302,7 +302,7 @@ export const contextChunks = pgTable(
     sourceUrl: text("source_url"),
     chunkIndex: integer("chunk_index").default(0).notNull(),
     content: text().notNull(),
-    embedding: vector({ dimensions: embeddingDimensions }).notNull(),
+    embedding: vector({ dimensions: embeddingDimensions }),
     searchVector: tsvector("search_vector")
       .notNull()
       .generatedAlwaysAs(sql`to_tsvector('english', "content")`),
@@ -313,6 +313,57 @@ export const contextChunks = pgTable(
     index("context_chunks_use_case_idx").on(table.useCaseId),
     index("context_chunks_connection_idx").on(table.connectionId),
     index("context_chunks_search_idx").using("gin", table.searchVector),
+  ],
+);
+
+export const slackChannels = pgTable(
+  "slack_channels",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull(),
+    name: text().notNull(),
+    ...timestamps(),
+  },
+  (table) => [
+    unique("slack_channels_connection_channel_unique").on(
+      table.connectionId,
+      table.channelId,
+    ),
+    index("slack_channels_account_idx").on(table.accountId),
+  ],
+);
+
+// One row per captured reaction target, so Slack retries and repeat reactions
+// create nothing new. Deleting the Ask or Follow-up allows capturing it again.
+export const slackCaptures = pgTable(
+  "slack_captures",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    channelId: text("channel_id").notNull(),
+    messageTs: text("message_ts").notNull(),
+    kind: text({ enum: ["ask", "followup"] }).notNull(),
+    askId: uuid("ask_id").references(() => asks.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").references(() => activities.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    unique("slack_captures_message_kind_unique").on(
+      table.connectionId,
+      table.channelId,
+      table.messageTs,
+      table.kind,
+    ),
   ],
 );
 

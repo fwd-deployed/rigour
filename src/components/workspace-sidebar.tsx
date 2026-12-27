@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Server } from "lucide-react";
+import { Plug, Server } from "lucide-react";
 import {
   AccountsPixelIcon,
   CommandCenterPixelIcon,
@@ -26,6 +26,7 @@ export const workspaceLinks = [
     label: "Product Feedback",
     icon: ProductFeedbackPixelIcon,
   },
+  { href: "/integrations", label: "Integrations", icon: Plug },
 ];
 
 export function isWithin(pathname: string, href: string) {

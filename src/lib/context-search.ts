@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   inArray,
+  isNotNull,
   isNull,
   sql,
 } from "drizzle-orm";
@@ -58,7 +59,7 @@ export async function searchContext({
   const semantic = db
     .select(rankedBy(distance))
     .from(contextChunks)
-    .where(scope)
+    .where(and(scope, isNotNull(contextChunks.embedding)))
     .orderBy(distance, asc(contextChunks.id))
     .limit(candidates);
   const keyword = db
