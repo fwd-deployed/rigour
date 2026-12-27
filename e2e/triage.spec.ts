@@ -96,7 +96,13 @@ test("sign in, scope Monday Triage, complete a follow-up and resolve a blocker",
 
   await followUp.getByRole("button", { name: "Mark Done" }).click();
   await expect(followUp).toHaveCount(0);
+  const resolved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      new URL(response.url()).pathname.startsWith("/api/asks/"),
+  );
   await blocker.getByRole("button", { name: "Resolve" }).click();
+  expect((await resolved).ok()).toBe(true);
   await expect(blocker).toHaveCount(0);
   await page.reload();
   await expect(followUp).toHaveCount(0);

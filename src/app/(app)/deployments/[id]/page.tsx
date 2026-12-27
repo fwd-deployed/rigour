@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
+import type { DetailSearch } from "@/components/detail-tabs";
 import { Card } from "@/components/ui/card";
 import {
   UseCaseLink,
@@ -14,13 +15,16 @@ import {
   deploymentFacetKeys,
   deploymentFacets,
 } from "@/lib/deployment-topology";
+import { queryHref, toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
 import { getUseCase } from "@/lib/use-case-store";
 
 export default async function DeploymentDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: DetailSearch;
 }) {
   if (!(await currentUser())) redirect("/login");
   const { id } = await params;
@@ -28,7 +32,13 @@ export default async function DeploymentDetail({
   const deployment = await getDeployment(id);
   if (!deployment) {
     const useCase = await getUseCase(id);
-    if (useCase) redirect(`/use-cases/${useCase.id}`);
+    if (useCase)
+      redirect(
+        queryHref(
+          `/use-cases/${useCase.id}`,
+          toSearchParams(await searchParams),
+        ),
+      );
     notFound();
   }
   const useCases = await listDeploymentUseCases(id, deployment.accountId);
