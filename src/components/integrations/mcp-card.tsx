@@ -14,7 +14,7 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [token, setToken] = useState("");
+  const [fresh, setFresh] = useState<{ id: string; token: string }>();
 
   async function send(url: string, method: string, body: object) {
     setBusy(true);
@@ -46,7 +46,7 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
     );
     if (!created) return;
     form.reset();
-    setToken(created.token);
+    setFresh(created);
   }
 
   return (
@@ -73,10 +73,10 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
           Create token
         </button>
       </form>
-      {token && (
+      {fresh && (
         <div role="status" className="mt-3 text-sm">
           <p>Copy this token now. It is not shown again.</p>
-          <code className="mt-1 block break-all">{token}</code>
+          <code className="mt-1 block break-all">{fresh.token}</code>
         </div>
       )}
       {tokens.length > 0 && (
@@ -98,7 +98,9 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
                   if (
                     await send(`/api/settings/tokens/${item.id}`, "DELETE", {})
                   )
-                    setToken("");
+                    setFresh((shown) =>
+                      shown?.id === item.id ? undefined : shown,
+                    );
                 }}
               >
                 Revoke {item.name}

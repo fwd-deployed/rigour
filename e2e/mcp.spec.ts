@@ -65,8 +65,17 @@ test("a coding agent reads and records through MCP", async ({
   await expect(page.getByText("Ask from MCP e2e")).toBeVisible();
 
   await page.goto("/integrations");
+  await page.getByLabel("Token name").fill("E2E spare");
+  await page.getByRole("button", { name: "Create token" }).click();
+  const spare = page.getByText(/^rgr_/);
+  await expect(spare).toBeVisible();
+
+  // Revoking another token keeps the new one on screen; revoking it does not.
   await page.getByRole("button", { name: "Revoke E2E agent" }).click();
   await expect(
     page.getByRole("button", { name: "Revoke E2E agent" }),
   ).toBeHidden();
+  await expect(spare).toBeVisible();
+  await page.getByRole("button", { name: "Revoke E2E spare" }).click();
+  await expect(spare).toBeHidden();
 });
