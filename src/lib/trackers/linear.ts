@@ -1,0 +1,116 @@
+import type { AskFields } from "../asks";
+import {
+  type IntegrationAdapter,
+  parseLink,
+  readJson,
+  type Transport,
+  validDate,
+} from "./adapter";
+import { matchesSignature } from "./signature";
+
+const endpoint = "https://api.linear.app/graphql";
+const stateTypes: Record<AskFields["status"], string> = {
+  Open: "unstarted",
+  "In Progress": "started",
+  Blocked: "started",
+  Done: "completed",
+  "Won't Do": "canceled",
+};
+
+export type LinearIssuePayload = {
+  action: "create" | "update" | "remove";
+  type: string;
+  actor?: { email?: string };
+  data: {
+    identifier: string;
+    title: string;
+    url: string;
+    completedAt?: string | null;
+    state?: { type: string; name: string };
+  };
+  updatedFrom?: { stateId?: string };
+  webhookTimestamp: number;
+};
+
+type IssueState = { id: string; type: string; position: number };
+
+function linkKey(url: string) {
+  const [workspace, kind, identifier] = parseLink(url, "linear.app") ?? [];
+  return kind === "issue" && identifier
+    ? `${workspace}/${identifier}`.toLowerCase()
+    : null;
+}
+
+export function createLinearAdapter(transport: Transport): IntegrationAdapter {
+  return {
+    provider: "linear",
+    linkKey,
+    verifyWebhook(headers, body, secret) {
+      if (!matchesSignature(headers.get("linear-signature"), body, secret))
+        return false;
+      try {
+        const { webhookTimestamp } = JSON.parse(body);
+        return Math.abs(Date.now() - webhookTimestamp) <= 60_000;
+      } catch {
+        return false;
+      }
+    },
+    completedItem(_headers, payload) {
+      const event = payload as LinearIssuePayload | null;
+      // `updatedFrom.stateId` is only present when the workflow state changed.
+      if (
+        event?.type !== "Issue" ||
+        event.action !== "update" ||
+        !event.updatedFrom?.stateId ||
+        event.data?.state?.type !== "completed"
+      )
+        return null;
+      const { identifier, title, url, completedAt } = event.data;
+      const key = linkKey(url);
+      return key
+        ? {
+            key,
+            summary: `Linear ${identifier} completed: ${title}\n${url}`,
+            completedAt: validDate(completedAt),
+            actorEmail: event.actor?.email,
+          }
+        : null;
+    },
+    async pushStatus(url, status) {
+      const key = linkKey(url);
+      if (!key) return;
+      const { fetch, token } = transport(url);
+      const graphql = async (query: string, variables: object) => {
+        const result = await readJson(
+          await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ query, variables }),
+            signal: AbortSignal.timeout(10_000),
+          }),
+        );
+        if (result.errors?.length) throw new Error(result.errors[0].message);
+        return result.data;
+      };
+      const { issue } = await graphql(
+        "query Issue($id: String!) { issue(id: $id) { id url state { type } team { states { nodes { id type position } } } } }",
+        { id: key.split("/")[1].toUpperCase() },
+      );
+      const type = stateTypes[status];
+      // The API key may belong to another workspace with the same identifier.
+      if (linkKey(issue.url) !== key || issue.state.type === type) return;
+      const [state] = (issue.team.states.nodes as IssueState[])
+        .filter((node) => node.type === type)
+        .sort((a, b) => a.position - b.position);
+      if (!state) return;
+      const { issueUpdate } = await graphql(
+        "mutation IssueUpdate($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }",
+        { id: issue.id, stateId: state.id },
+      );
+      if (!issueUpdate.success) throw new Error("Linear rejected the update.");
+    },
+  };
+}

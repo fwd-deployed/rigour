@@ -3,6 +3,7 @@ import { isUuid } from "./accounts";
 import {
   createAsk,
   deleteAsk,
+  getAskStatus,
   InvalidAskUseCase,
   listAsks,
   updateAsk,
@@ -10,6 +11,7 @@ import {
 import { parseAskFields, parseAskFilters } from "./ask-validation";
 import { SESSION_COOKIE } from "./auth";
 import { resolveSession } from "./session";
+import { pushAskStatus } from "./trackers";
 
 const headers = { "Cache-Control": "no-store" };
 function json(body: object, status = 200) {
@@ -102,7 +104,11 @@ function withId(
   });
 }
 
-export function patchAsk(request: NextRequest, context: Context) {
+export function patchAsk(
+  request: NextRequest,
+  context: Context,
+  defer: (task: () => Promise<void>) => void,
+) {
   return withId(request, context, async (id) => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
@@ -110,7 +116,12 @@ export function patchAsk(request: NextRequest, context: Context) {
       return error("An ask cannot move to another account.");
     if (!Object.keys(fields).length)
       return error("Provide an ask field to update.");
+    const previous = fields.status ? await getAskStatus(id) : undefined;
     const ask = await updateAsk(id, fields);
+    if (ask && fields.status && ask.status !== previous && ask.externalUrl) {
+      const { externalUrl, status } = ask;
+      defer(() => pushAskStatus(externalUrl, status));
+    }
     return ask ? json({ ask }) : error("Ask not found.", 404);
   });
 }

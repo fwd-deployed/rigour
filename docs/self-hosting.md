@@ -87,3 +87,19 @@ Slack must reach `/api/slack/events` from the internet. Allow that one path thro
 React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
 
 `EMBEDDINGS_API_KEY` is optional. Setting it sends ingested message text, which includes customer messages, to OpenAI or the compatible API in `EMBEDDINGS_BASE_URL`. `EMBEDDINGS_MODEL` defaults to `text-embedding-3-small` and must return 1536 dimensions.
+
+## Linear and GitHub
+
+Asks link to a Linear issue or GitHub pull request through their external URL. Set the webhook secrets in `.env`; each endpoint rejects deliveries until its secret is set. Both providers must reach your instance from the internet.
+
+- **Linear:** create a webhook for **Issues** with the URL `https://your-host/api/linear/webhook`, and copy its signing secret to `LINEAR_WEBHOOK_SECRET`.
+- **GitHub:** create a repository or organization webhook with the URL `https://your-host/api/github/webhook`, content type `application/json`, the secret in `GITHUB_WEBHOOK_SECRET`, and only the **Pull requests** event.
+
+When a Linear issue moves into a completed state, or a pull request is merged, every linked ask on an active account becomes Done and gets a Milestone activity. The activity's author is the Rigour user with the Linear actor's email, otherwise the account's FDE owner. Closing a pull request without merging, canceling an issue, and reopening either one change nothing.
+
+Outbound updates are off by default (`TRACKER_SYNC_MODE="mock"`), which only logs them. With `TRACKER_SYNC_MODE="live"`, changing a linked ask's status in Rigour:
+
+- moves the Linear issue to a matching workflow state, using `LINEAR_API_KEY`;
+- comments the new status on the GitHub issue or pull request, using `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
+
+Anyone who can edit asks can point one at any issue these credentials can write to, so scope them accordingly. Live mode has not been verified against the real services. Failed outbound updates are logged and not retried.

@@ -248,6 +248,13 @@ A workspace is connected with OAuth or a pasted bot token, and each channel is m
 
 Events are not queued durably: if processing fails or the server stops, use **Sync** to recover messages, and remove and re-add a reaction to retry a capture.
 
+## Tracker status sync
+
+Linear and GitHub implement [`IntegrationAdapter`](../src/lib/trackers/adapter.ts). An ask is linked by its `external_url`; no connection record or extra table is involved.
+
+- **Inbound:** `/api/linear/webhook` and `/api/github/webhook` have no session. They verify the provider's HMAC signature (and Linear's one-minute timestamp window), then [`tracker-store.ts`](../src/lib/tracker-store.ts) marks linked asks Done and logs Milestones in one transaction. Only asks that were not already Done change, so redeliveries do nothing.
+- **Outbound:** after `PATCH /api/asks/[id]` changes a status, the adapter pushes it after the response. `TRACKER_SYNC_MODE` selects only the transport: an in-process mock (default) or the real API.
+
 ## Schema changes and fixtures
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.
@@ -294,4 +301,4 @@ flowchart LR
 
 The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
-Rigour is a single-workspace internal CRM. Slack channels can be ingested as described above; Linear and GitHub are link-outs rather than synced integrations. Nothing in the app UI searches ingested context yet. There is no customer portal or user-facing AI feature.
+Rigour is a single-workspace internal CRM. Slack channels can be ingested and Linear and GitHub status synced as described above. Nothing in the app UI searches ingested context yet. There is no customer portal or user-facing AI feature.

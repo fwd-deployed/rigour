@@ -67,6 +67,14 @@ export function createAsk(fields: AskFields) {
   });
 }
 
+export async function getAskStatus(id: string) {
+  const [record] = await database()
+    .select({ status: asks.status })
+    .from(asks)
+    .where(eq(asks.id, id));
+  return record?.status;
+}
+
 export function updateAsk(id: string, fields: AskChanges) {
   return database().transaction(async (tx) => {
     if (fields.useCaseId) {

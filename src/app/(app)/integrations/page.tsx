@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SlackPanel } from "@/components/integrations/slack-panel";
+import { TrackerCard } from "@/components/integrations/tracker-card";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { currentUser } from "@/lib/session";
 import { slackPages } from "@/lib/slack-api";
@@ -8,6 +9,7 @@ import {
   listChannelMappings,
   listSlackConnections,
 } from "@/lib/slack-store";
+import { trackerMode, trackerWebhookSecrets } from "@/lib/trackers";
 
 type Channel = { id: string; name: string; is_ext_shared?: boolean };
 
@@ -80,7 +82,7 @@ export default async function Integrations({
           Integrations
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Bring customer conversations into their accounts.
+          Bring customer conversations and tracker status into their accounts.
         </p>
       </header>
       {slack && (
@@ -99,6 +101,19 @@ export default async function Integrations({
         missing={["INTEGRATION_ENCRYPTION_KEY", "SLACK_SIGNING_SECRET"].filter(
           (name) => !process.env[name],
         )}
+      />
+      <TrackerCard
+        mode={trackerMode()}
+        trackers={(
+          [
+            ["Linear", "linear"],
+            ["GitHub", "github"],
+          ] as const
+        ).map(([name, provider]) => ({
+          name,
+          path: `/api/${provider}/webhook`,
+          configured: Boolean(process.env[trackerWebhookSecrets[provider]]),
+        }))}
       />
     </>
   );

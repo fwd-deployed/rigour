@@ -95,6 +95,24 @@ The mock keeps messages in memory, so restarting it resets them. Events go to `A
 
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 
+### Mock Linear and GitHub
+
+No Linear or GitHub account is needed. Add any secrets of your choosing to `.env`, then restart the app:
+
+```dotenv
+LINEAR_WEBHOOK_SECRET="local-linear-secret"
+GITHUB_WEBHOOK_SECRET="local-github-secret"
+```
+
+Put an issue or pull request URL in an ask's external URL, such as `https://linear.app/acme/issue/ENG-123` or `https://github.com/acme/app/pull/42`. Then replay the matching signed webhook:
+
+```bash
+npm run tracker:mock -- https://linear.app/acme/issue/ENG-123
+npm run tracker:mock -- https://github.com/acme/app/pull/42 "Add SSO"
+```
+
+The ask becomes Done and gets a Milestone activity. Changing that ask's status in Rigour logs the outbound request (`[mock linear]` or `[mock github]`) in the app's terminal. The script posts to `APP_URL`, or `http://127.0.0.1:3000`.
+
 ## Try the workspace with demo data
 
 After seeding and signing in:
