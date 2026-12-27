@@ -4,6 +4,13 @@ import { aiConfig, type AiConfig } from "./config";
 import { baseUrl, postJson } from "./http";
 
 const batch = 100;
+const openaiUrl = "https://api.openai.com/v1";
+
+const openaiEndpoint = () =>
+  baseUrl(
+    process.env.EMBEDDINGS_BASE_URL || process.env.OPENAI_BASE_URL,
+    openaiUrl,
+  );
 
 // A deterministic bag of words, for tests and demos without a model.
 export function mockEmbedding(text: string) {
@@ -31,7 +38,7 @@ async function request(config: AiConfig, input: string[]) {
   const { data } = await postJson<{
     data: { index: number; embedding: number[] }[];
   }>(
-    `${baseUrl(process.env.EMBEDDINGS_BASE_URL || process.env.OPENAI_BASE_URL, "https://api.openai.com/v1")}/embeddings`,
+    `${openaiEndpoint()}/embeddings`,
     { model, input },
     { Authorization: `Bearer ${key}` },
     20_000,
@@ -54,7 +61,12 @@ export function embeddingIdentity({ embeddings, embeddingsKey }: AiConfig) {
   const { provider, model } = embeddings;
   if (provider === "none" || (provider === "openai" && !embeddingsKey()))
     return null;
-  return `${provider}:${model}`;
+  const identity = `${provider}:${model}`;
+  const url = provider === "openai" && openaiEndpoint();
+  if (!url || url === openaiUrl) return identity;
+  // Another endpoint may serve a different model under the same name. Hashed
+  // because a URL can carry credentials.
+  return `${identity}@${createHash("sha256").update(url).digest("hex").slice(0, 8)}`;
 }
 
 // Returns a null vector per text when embeddings are off or the request fails,

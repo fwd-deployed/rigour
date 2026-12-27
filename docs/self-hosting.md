@@ -143,4 +143,4 @@ Anthropic has no embeddings API, so embeddings stay on their own setting. `OPENA
 
 The **AI provider** card on the Integrations page overrides providers, models, and keys without a restart. Keys saved there are encrypted with `INTEGRATION_ENCRYPTION_KEY` and never shown again. Every workspace user can change these settings, including choosing a hosted provider, which sends questions and retrieved customer content to it.
 
-Embeddings of up to 1536 dimensions are supported. Vectors from different models are never compared; after changing the provider or model, run **Index all accounts** to re-embed. Archived accounts are not re-embedded.
+Embeddings of up to 1536 dimensions are supported. Vectors from different models are never compared; after changing the provider, model, or OpenAI-compatible base URL, run **Index all accounts** to re-embed. This includes upgrading an install that already uses `EMBEDDINGS_BASE_URL`. Archived accounts are not re-embedded.

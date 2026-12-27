@@ -104,6 +104,22 @@ describe("AI providers", () => {
     expect(embeddingIdentity(await aiConfig())).toBeNull();
   });
 
+  it("tells vectors from different endpoints apart", async () => {
+    const identity = async (url: string) => {
+      stub({
+        EMBEDDINGS_PROVIDER: "openai",
+        EMBEDDINGS_API_KEY: "key",
+        EMBEDDINGS_BASE_URL: url,
+      });
+      return embeddingIdentity(await aiConfig());
+    };
+    const plain = "openai:text-embedding-3-small";
+    expect(await identity("https://api.openai.com/v1/")).toBe(plain);
+    const first = await identity("https://one.example/v1");
+    expect(first).toMatch(new RegExp(`^${plain}@[0-9a-f]{8}$`));
+    expect(await identity("https://two.example/v1")).not.toBe(first);
+  });
+
   it("still selects OpenAI when only an embeddings key is set", async () => {
     stub({ EMBEDDINGS_API_KEY: "key" });
     expect((await aiConfig()).embeddings.provider).toBe("openai");
