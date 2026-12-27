@@ -47,7 +47,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. The app runs on your host. AI answers and embeddings use a local [Ollama](docs/local-setup.md#ai-with-ollama) by default, with no API keys. See [local setup](docs/local-setup.md) for a demo walkthrough or [self-hosting](docs/self-hosting.md) for the separate production Compose stack.
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. The app runs on your host. Press `Cmd+J` / `Ctrl+J` for the [context agent](docs/architecture.md#context-agent). AI answers and embeddings use a local [Ollama](docs/local-setup.md#ai-with-ollama) by default, with no API keys. See [local setup](docs/local-setup.md) for a demo walkthrough or [self-hosting](docs/self-hosting.md) for the separate production Compose stack.
 
 ## Documentation
 

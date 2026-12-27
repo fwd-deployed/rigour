@@ -1,0 +1,287 @@
+"use client";
+
+import { Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  type FormEvent,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { AgentReply, AgentScope } from "@/lib/agent/types";
+import { tooltip } from "@/lib/tooltip";
+import { DraftCard } from "./draft-card";
+
+type Turn =
+  | { role: "user"; content: string }
+  | ({ role: "assistant"; content: string } & AgentReply);
+
+const scopePaths: Record<string, AgentScope["type"]> = {
+  accounts: "account",
+  "use-cases": "useCase",
+  deployments: "deployment",
+};
+
+export function agentScope(pathname: string): AgentScope | undefined {
+  const [, section, id] = pathname.split("/");
+  const type = scopePaths[section];
+  return type && id ? { type, id } : undefined;
+}
+
+const subscribeToPlatform = () => () => {};
+const serverShortcutHint = () => "Ctrl+J";
+const shortcutHintForPlatform = () =>
+  /^(Mac|iPhone|iPad|iPod)/i.test(navigator.platform) ? "⌘J" : "Ctrl+J";
+
+export function ContextAgent() {
+  const pathname = usePathname();
+  const scope = agentScope(pathname);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const shortcutHint = useSyncExternalStore(
+    subscribeToPlatform,
+    shortcutHintForPlatform,
+    serverShortcutHint,
+  );
+
+  function show() {
+    const modal = dialog.current;
+    if (!modal || document.querySelector("dialog[open]")) return;
+    modal.showModal();
+    setOpen(true);
+    modal.querySelector("textarea")?.focus();
+  }
+
+  useEffect(() => {
+    function shortcut(event: globalThis.KeyboardEvent) {
+      if (
+        event.key.toLowerCase() !== "j" ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.repeat
+      )
+        return;
+      event.preventDefault();
+      if (dialog.current?.open) dialog.current.close();
+      else show();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Ask agent ${shortcutHint}`}
+        onClick={show}
+        className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-md border border-border bg-card px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+      >
+        <Sparkles aria-hidden className="size-5.5 shrink-0" />
+        <span className="flex-1 text-left">Ask agent</span>
+        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap">
+          {shortcutHint}
+        </kbd>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Context agent"
+        onClose={() => setOpen(false)}
+        className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md border-l border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/45"
+      >
+        {/* Keyed by scope, so a conversation never carries across records. */}
+        <Conversation
+          key={scope ? `${scope.type}:${scope.id}` : "workspace"}
+          scope={scope}
+          open={open}
+          close={() => dialog.current?.close()}
+        />
+      </dialog>
+    </>
+  );
+}
+
+function Conversation({
+  scope,
+  open,
+  close,
+}: {
+  scope: AgentScope | undefined;
+  open: boolean;
+  close: () => void;
+}) {
+  const [label, setLabel] = useState(scope ? "" : "Whole workspace");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const end = useRef<HTMLDivElement>(null);
+  const type = scope?.type;
+  const id = scope?.id;
+
+  useEffect(() => {
+    if (!open || !type || !id) return;
+    const controller = new AbortController();
+    fetch(`/api/agent?${new URLSearchParams({ type, id })}`, {
+      signal: controller.signal,
+    })
+      .then((response) => response.json())
+      .then((result: { label?: string; error?: string }) =>
+        setLabel(result.label ?? result.error ?? ""),
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, [open, type, id]);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [turns, busy]);
+
+  async function send(event?: FormEvent) {
+    event?.preventDefault();
+    const content = value.trim();
+    if (!content || busy) return;
+    const next: Turn[] = [...turns, { role: "user", content }];
+    setTurns(next);
+    setValue("");
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope,
+          messages: next.map(({ role, content }) => ({ role, content })),
+        }),
+      });
+      const result = (await response.json()) as AgentReply & { error?: string };
+      if (!response.ok) throw new Error(result.error);
+      setTurns([
+        ...next,
+        { role: "assistant", content: result.answer, ...result },
+      ]);
+    } catch (cause) {
+      // Let the message be sent again.
+      setTurns(turns);
+      setValue(content);
+      setError((cause instanceof Error && cause.message) || "No answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex items-start gap-3 border-b border-border px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">Context agent</h2>
+          <p className="truncate text-xs text-muted-foreground">
+            Scope: {label || "Loading…"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={close}
+          {...tooltip("Close", "Close agent")}
+          className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
+        >
+          <X aria-hidden className="size-4" />
+        </button>
+      </header>
+      <div role="log" className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {!turns.length && (
+          <p className="text-sm text-muted-foreground">
+            Ask about blockers, deployments, or past discussions, or ask for an
+            Ask, Follow-up, or activity to be drafted.
+          </p>
+        )}
+        {turns.map((turn, index) =>
+          turn.role === "user" ? (
+            <p
+              key={index}
+              className="ml-8 rounded-lg bg-secondary px-3 py-2 text-sm break-words whitespace-pre-wrap"
+            >
+              {turn.content}
+            </p>
+          ) : (
+            <div key={index} className="space-y-3">
+              <p className="text-sm break-words whitespace-pre-wrap">
+                {turn.content}
+              </p>
+              {turn.citations.length > 0 && (
+                <ul aria-label="Citations" className="space-y-2 text-xs">
+                  {turn.citations.map((citation) => (
+                    <li key={citation.number}>
+                      [{citation.number}]{" "}
+                      <Link
+                        href={citation.url}
+                        onClick={close}
+                        {...(!citation.url.startsWith("/") && {
+                          target: "_blank",
+                          rel: "noreferrer",
+                        })}
+                        className="font-medium break-all text-link underline underline-offset-4"
+                      >
+                        {citation.source_type.replaceAll("_", " ")}
+                      </Link>
+                      <span className="line-clamp-2 text-muted-foreground">
+                        {citation.excerpt}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {turn.drafts.map((draft, position) => (
+                <DraftCard key={position} draft={draft} onNavigate={close} />
+              ))}
+            </div>
+          ),
+        )}
+        {busy && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Thinking…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div ref={end} />
+      </div>
+      <form onSubmit={send} className="flex gap-2 border-t border-border p-3">
+        <textarea
+          aria-label="Message the agent"
+          rows={2}
+          maxLength={2000}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              send();
+            }
+          }}
+          placeholder="Ask or request a draft…"
+          className="min-w-0 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={busy || !value.trim()}
+          className="self-end rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-60"
+        >
+          Send
+        </button>
+      </form>
+    </div>
+  );
+}

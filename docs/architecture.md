@@ -267,6 +267,12 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 
 [`src/lib/ai/`](../src/lib/ai/) holds the chat and embeddings adapters. [`config.ts`](../src/lib/ai/config.ts) merges the single `ai_settings` row over the environment. `POST /api/ai/answer` takes `question` and optional `accountId` and `useCaseId`, retrieves up to 8 chunks by hybrid search (keywords match any word; semantic matches below a per-provider similarity floor are dropped), and returns `answer` plus `citations` of `source_type`, `url`, and `excerpt`. Citation `[n]` in the answer refers to `citations[n - 1]`. All retrieved chunks are listed, and a small model may omit the inline numbers. Retrieval covers `context_chunks` only, not asks or other CRM records. `GET` and `PUT /api/settings/ai` manage the workspace overrides.
 
+## Context agent
+
+The sidebar's **Ask agent** button or `Cmd+J` / `Ctrl+J` opens a chat panel scoped to the account, use case, or deployment page you are on, otherwise the whole workspace. [`src/lib/agent/`](../src/lib/agent/) builds numbered sources from current CRM records (accounts, use cases, deployments, open asks, recent activities), ranked by word overlap with the question, plus indexed context retrieved as for cited answers. `POST /api/agent` takes `messages` and an optional `scope`, and returns `answer`, `citations`, and `drafts`. The conversation lives only in the browser.
+
+The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_activity`. They are offered only when the message asks for a record (for example "Create an ask…", "Log…", or "Remind me…"), because small local models otherwise call them to answer questions. A tool call only produces a draft. **Approve** sends it to the ordinary `POST /api/asks` or `POST /api/activities`; nothing is written before that. Indexed text can try to steer the model, so read a draft before approving it. The agent does not edit existing records.
+
 ## Schema changes and fixtures
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.
