@@ -45,6 +45,8 @@ pub struct Transcript {
     recorded: usize,
     // Set while a call is selected. Speech outside one is never recorded.
     recording: bool,
+    // Sources whose unfinished sentence was already recorded.
+    taken: Vec<SourceName>,
     entries: VecDeque<Entry>,
     errors: Vec<(SourceName, String)>,
     next_id: u64,
@@ -59,7 +61,19 @@ impl Transcript {
     }
 
     /// Hands over what was said, leaving the record empty.
+    /// A sentence still being transcribed goes with it as heard so far, so
+    /// that its end can't land in the next call's record.
     pub fn take_record(&mut self) -> Vec<Said> {
+        let unfinished: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|entry| !entry.is_final && !self.taken.contains(&entry.source))
+            .map(|entry| (entry.source, entry.text.clone()))
+            .collect();
+        for (source, text) in unfinished {
+            self.note(source, &text);
+            self.taken.push(source);
+        }
         self.recorded = 0;
         std::mem::take(&mut self.record)
     }
@@ -85,8 +99,12 @@ impl Transcript {
     /// Adds speech, replacing what the source was still saying. Empty final
     /// text withdraws it.
     pub fn push(&mut self, source: SourceName, text: &str, is_final: bool, now_ms: u64) {
-        if is_final && !text.trim().is_empty() {
-            self.note(source, text.trim());
+        if is_final {
+            if self.taken.contains(&source) {
+                self.taken.retain(|taken| *taken != source);
+            } else if !text.trim().is_empty() {
+                self.note(source, text.trim());
+            }
         }
         self.errors.retain(|(failed, _)| *failed != source);
         let pending = self
@@ -118,6 +136,7 @@ impl Transcript {
     }
 
     pub fn fail(&mut self, source: SourceName, error: String) {
+        self.taken.retain(|taken| *taken != source);
         self.errors.retain(|(failed, _)| *failed != source);
         self.errors.push((source, error));
     }
@@ -136,8 +155,8 @@ impl Transcript {
     /// Ties the transcript to a call, discarding what another call said.
     pub fn bind(&mut self, call: &str) {
         if self.call.as_deref().is_some_and(|bound| bound != call) {
-            self.entries.clear();
             self.take_record();
+            self.entries.clear();
         }
         self.call = Some(call.into());
         self.recording = true;
@@ -271,5 +290,19 @@ mod tests {
         transcript.push(SourceName::System, "Between calls.", true, 0);
         transcript.bind("two");
         assert!(transcript.take_record().is_empty());
+    }
+
+    #[test]
+    fn keeps_a_sentence_cut_by_a_call_switch_out_of_the_next_call() {
+        let mut transcript = Transcript::default();
+        transcript.bind("one");
+        transcript.push(SourceName::System, "We need", false, 0);
+        assert_eq!(transcript.take_record()[0].text, "We need");
+        transcript.bind("two");
+        transcript.push(SourceName::System, "We need SCIM.", true, 0);
+        transcript.push(SourceName::System, "Hello from two.", true, 0);
+        let record = transcript.take_record();
+        assert_eq!(record.len(), 1);
+        assert_eq!(record[0].text, "Hello from two.");
     }
 }
