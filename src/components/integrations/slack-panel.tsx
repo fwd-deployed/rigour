@@ -14,6 +14,7 @@ type Workspace = {
     name: string;
     accountId: string;
     accountName: string;
+    archived: boolean;
     syncedThrough: string | null;
   }[];
 };
@@ -174,12 +175,16 @@ export function SlackPanel({
                 >
                   <span>
                     <span className="font-semibold">#{mapping.name}</span> →{" "}
-                    <Link
-                      href={`/accounts/${mapping.accountId}`}
-                      className="text-primary hover:underline"
-                    >
-                      {mapping.accountName}
-                    </Link>
+                    {mapping.archived ? (
+                      `${mapping.accountName} (archived)`
+                    ) : (
+                      <Link
+                        href={`/accounts/${mapping.accountId}`}
+                        className="text-primary hover:underline"
+                      >
+                        {mapping.accountName}
+                      </Link>
+                    )}
                     <span className="ms-2 text-xs text-muted-foreground">
                       {mapping.syncedThrough
                         ? `History synced through ${mapping.syncedThrough}`
@@ -187,21 +192,23 @@ export function SlackPanel({
                     </span>
                   </span>
                   <span className="flex gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className={secondary}
-                      aria-label={`Sync #${mapping.name}`}
-                      onClick={() =>
-                        void send(
-                          `/api/slack/channels/${mapping.id}/sync`,
-                          "POST",
-                          "Sync started.",
-                        )
-                      }
-                    >
-                      Sync
-                    </button>
+                    {!mapping.archived && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className={secondary}
+                        aria-label={`Sync #${mapping.name}`}
+                        onClick={() =>
+                          void send(
+                            `/api/slack/channels/${mapping.id}/sync`,
+                            "POST",
+                            "Sync started.",
+                          )
+                        }
+                      >
+                        Sync
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busy}

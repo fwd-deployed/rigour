@@ -62,6 +62,7 @@ export default async function Integrations({
           name: row.name,
           accountId: row.accountId,
           accountName: row.accountName,
+          archived: Boolean(row.accountArchivedAt),
           syncedThrough: syncCursors[row.channelId]
             ? new Date(Number(syncCursors[row.channelId]) * 1000)
                 .toISOString()

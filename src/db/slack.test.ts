@@ -11,6 +11,7 @@ import { syncChannel } from "@/lib/slack-ingest";
 import {
   createChannelMapping,
   deleteChannelMapping,
+  listChannelMappings,
   listSlackConnections,
 } from "@/lib/slack-store";
 import * as databaseModule from "./index";
@@ -309,5 +310,17 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     const [connection] = await listSlackConnections();
     expect(connection.syncCursors).toHaveProperty("CNEW");
     expect(connection.syncCursors).not.toHaveProperty("GOLD");
+  });
+
+  it("lists mappings of archived accounts so they can be removed", async () => {
+    const { account, mappingId } = await setup("CARCHIVED");
+    await db
+      .update(schema.accounts)
+      .set({ archivedAt: new Date() })
+      .where(eq(schema.accounts.id, account.id));
+    expect(await listChannelMappings()).toContainEqual(
+      expect.objectContaining({ id: mappingId }),
+    );
+    expect(await deleteChannelMapping(mappingId)).toBe(true);
   });
 });

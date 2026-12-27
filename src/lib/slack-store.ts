@@ -70,14 +70,15 @@ const channelSelection = {
   name: slackChannels.name,
   accountId: slackChannels.accountId,
   accountName: accounts.name,
+  accountArchivedAt: accounts.archivedAt,
 };
 
+// Includes archived accounts so their mappings can still be removed.
 export function listChannelMappings() {
   return slackDatabase()
     .select(channelSelection)
     .from(slackChannels)
     .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
-    .where(isNull(accounts.archivedAt))
     .orderBy(asc(slackChannels.name), asc(slackChannels.id));
 }
 
