@@ -175,6 +175,23 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     expect(await pendingCloseouts()).toEqual([]);
   });
 
+  it("trims a long call's summary so that it can be approved", async () => {
+    vi.stubEnv("LLM_PROVIDER", "ollama");
+    const complete = vi
+      .spyOn(llm, "complete")
+      .mockResolvedValue(JSON.stringify({ summary: "s".repeat(4000) }));
+    await closeout({
+      lines: Array.from({ length: 80 }, () => ({
+        speaker: "them",
+        text: "word ".repeat(200),
+      })),
+    });
+    complete.mockRestore();
+    vi.stubEnv("LLM_PROVIDER", "mock");
+    const [pending] = await pendingCloseouts();
+    expect((await review(pending.items[0].id, "approve")).status).toBe(200);
+  });
+
   it("records approved feedback as a Product Feedback ask", async () => {
     await closeout();
     const [pending] = await pendingCloseouts();

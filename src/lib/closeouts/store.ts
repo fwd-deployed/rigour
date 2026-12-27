@@ -61,7 +61,8 @@ export async function saveCloseout(
       body: {
         ...base,
         kind: "Call",
-        summary: `${call.title}\n\n${extracted.summary}`,
+        // The most an activity takes; a long call has many part summaries.
+        summary: `${call.title}\n\n${extracted.summary}`.slice(0, 20_000),
         occurredAt: call.endedAt.toISOString(),
       },
     },
