@@ -65,7 +65,7 @@ const fields = (entries: [string, unknown][]) =>
     .map(([name, value]) => `${name}: ${value}`)
     .join("\n");
 
-const words = (text: string) =>
+export const words = (text: string) =>
   new Set(
     (text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).map((word) =>
       word.replace(/(ed|ing|ers?|s)$/, ""),

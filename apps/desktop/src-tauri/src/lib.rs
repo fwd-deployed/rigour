@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use audio::{Capture, CaptureStatus};
 use auth::Session;
-use calls::Call;
+use calls::{Call, Card};
 use serde::Serialize;
 use tauri::State;
 use tokio::sync::mpsc;
@@ -158,6 +158,46 @@ async fn active_call(app: State<'_, App>, pick: Option<String>) -> Result<CallSt
     Ok(CallState { calls, current })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CallCards {
+    call_id: String,
+    cards: Vec<Card>,
+}
+
+/// Cards for what was just said. The transcript is only sent for a bound call.
+#[tauri::command]
+async fn context_cards(app: State<'_, App>, model: bool) -> Result<Option<CallCards>, String> {
+    let session = app.session.lock().unwrap().clone();
+    let call = app.call.lock().unwrap().clone();
+    let (Some(session), Some(call)) = (session, call) else {
+        return Ok(None);
+    };
+    // Interim words change too often to be worth a model's time.
+    let lines = app
+        .transcript
+        .lock()
+        .unwrap()
+        .recent_lines(model, stt::now_ms());
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    let cards = auth::context_cards(&session, &call, &lines, model).await?;
+    Ok(Some(CallCards {
+        call_id: call.id,
+        cards,
+    }))
+}
+
+#[tauri::command]
+async fn queue_ask(app: State<'_, App>, ask: serde_json::Value) -> Result<(), String> {
+    let session = app.session.lock().unwrap().clone();
+    let Some(session) = session else {
+        return Err("Sign in to queue an ask.".into());
+    };
+    auth::create_ask(&session, &ask).await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(App::default())
@@ -170,7 +210,9 @@ pub fn run() {
             capture_status,
             stt_defaults,
             transcript,
-            active_call
+            active_call,
+            context_cards,
+            queue_ask
         ])
         .run(tauri::generate_context!())
         .expect("Rigour Live could not start");

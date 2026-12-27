@@ -1,6 +1,6 @@
 # Rigour Live (desktop)
 
-Rigour Live is a small always-on-top window for use during calls, built with [Tauri 2](https://tauri.app) in `apps/desktop`. It is macOS-first. It signs in to your workspace, finds the call you are on, and transcribes your microphone and system audio as you talk. Context cards are not built yet.
+Rigour Live is a small always-on-top window for use during calls, built with [Tauri 2](https://tauri.app) in `apps/desktop`. It is macOS-first. It signs in to your workspace, finds the call you are on, transcribes your microphone and system audio as you talk, and shows context cards about what is said.
 
 ## Run it
 
@@ -60,6 +60,28 @@ Every 15 seconds the app asks the workspace (`GET /api/calendar/active`) for cal
 
 The app reads what the workspace has already synced, so sync the calendar (or enable the brief schedule) before the call. To try this with the mock calendar, start the workspace with `CALENDAR_MOCK_LIVE_CALL=true`, sign in as an attendee such as `maya@rigour.example`, and sync.
 
+## Context cards
+
+While a call is selected, the app sends its latest transcript lines (up to 8 from the last 90 seconds) to `POST /api/live/context`, and the workspace returns cards from the call's account:
+
+| Card        | Shown when the lines                                                           |
+| ----------- | ------------------------------------------------------------------------------ |
+| Deployment  | mention networking or an environment, or name a connector or region            |
+| Compliance  | mention compliance or security (HIPAA, SOC 2, residency, encryption and so on) |
+| Environment | share at least two words with the account's environment notes                  |
+| Ask         | share at least two words with an open ask's title; Linear or GitHub is named   |
+| Decision    | share at least two words with a Slack decision                                 |
+| Scope       | name an integration, custom setup or go-live date that is not on record        |
+
+A **Scope** card compares what was said with the use case (title, success criteria, promised integrations, compliance notes and target date), the account's deployments and its open asks. When the call has no matched use case, all of the account's use cases count. **Queue as Ask** saves it at once as an open P2 ask tagged `scope-creep`; review it in Rigour. Nothing else is written. Dismissed cards stay hidden until you sign out, and at most six cards are shown.
+
+Matching happens twice:
+
+- **Rules** run as words arrive and need no model. They only know a fixed list of integrations and settings ([`detect.ts`](../src/lib/live/detect.ts)).
+- **The configured model** (local Ollama by default, see [local setup](local-setup.md)) reads each finished line to catch other wordings. It is slower and adds to the rules' cards. On a 4-vCPU machine without a GPU, `llama3.2` took 2 to 7 s. With `LLM_PROVIDER=mock`, only the rules run.
+
+Cards are suggestions: both can miss things and raise false alarms. Status is what Rigour last synced from Linear or GitHub, and Slack decisions are those logged as **Slack Decision** activities or indexed messages that mention a decision.
+
 ## Screen sharing
 
 The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on macOS. **Do not assume this hides the window from your meeting app.** On macOS 15 and later, apps that capture the screen with ScreenCaptureKit can include it anyway. Before relying on it, share your screen in a test Zoom or Meet call and check what the other side sees.
@@ -68,7 +90,8 @@ The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on ma
 
 - Audio is captured only after you press **Start listening**, and stops on **Stop listening**, **Sign out** or quit.
 - Audio is held in memory only until it is transcribed, and is never written to disk. It leaves this computer only if you choose Deepgram or point Whisper at another server.
-- The transcript stays in the app's memory and is not sent to the workspace. It keeps the last 10 minutes and is discarded on sign out or quit.
+- The transcript is kept in the app's memory for 10 minutes and discarded on sign out or quit.
+- While a call is selected, recent transcript lines are sent to the workspace for context cards. The workspace does not store them, but passes them to its configured model: if that is Anthropic or OpenAI, the text leaves your infrastructure. The text of a queued ask, including the line that raised it, is saved.
 - macOS asks for microphone and system audio recording permission on first use. If a meter stays flat, check System Settings → Privacy & Security.
 - If the default output device also has a microphone (some headsets), system audio is refused for it. Choose another output.
 - The app uses the default devices at the time you press **Start listening**. Stop and start again after changing them.
@@ -76,7 +99,7 @@ The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on ma
 
 ## Sign-in
 
-The app calls `POST /api/auth/login` and `GET /api/auth/me`, the same endpoints as the web app, and `GET /api/calendar/active`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
+The app calls `POST /api/auth/login` and `GET /api/auth/me`, the same endpoints as the web app, `GET /api/calendar/active`, `POST /api/live/context` and `POST /api/asks`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
 
 ## Tests
 

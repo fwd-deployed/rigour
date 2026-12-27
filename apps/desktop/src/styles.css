@@ -64,3 +64,24 @@ ol {
 .interim {
   opacity: 0.6;
 }
+
+article {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid #8884;
+  border-radius: 6px;
+}
+
+article.scope {
+  border-color: #c77700;
+}
+
+article header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+article p {
+  margin: 4px 0;
+}

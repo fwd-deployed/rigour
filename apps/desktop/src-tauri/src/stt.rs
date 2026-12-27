@@ -260,14 +260,15 @@ async fn report(engine: &Engine, audio: &[f32], index: usize, is_final: bool, ou
 
 // Scripted lines, revealed at four words a second while being "spoken".
 fn mock(source: SourceName, audio: &[f32], index: usize, is_final: bool) -> String {
-    let lines = match source {
-        SourceName::Microphone => [
+    let lines: &[&str] = match source {
+        SourceName::Microphone => &[
             "Let me walk you through the rollout plan.",
             "We can confirm that after the call.",
         ],
-        SourceName::System => [
+        SourceName::System => &[
             "Is our production deployment on PrivateLink?",
             "Does the integration support Okta SCIM?",
+            "Could you also sync cases into Salesforce?",
         ],
     };
     let line = lines[index % lines.len()];

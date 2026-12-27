@@ -3,7 +3,7 @@ use std::time::Duration;
 use reqwest::{header, redirect, Client, Response, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 
-use crate::calls::Call;
+use crate::calls::{Call, Card};
 
 const COOKIE: &str = "rigour_session=";
 
@@ -138,6 +138,58 @@ pub async fn active_calls(session: &Session) -> Result<Option<Vec<Call>>, String
     }
     let body: Calls = response.json().await.map_err(|_| failed())?;
     Ok(Some(body.calls))
+}
+
+/// Context cards for what was just said on a call.
+pub async fn context_cards(
+    session: &Session,
+    call: &Call,
+    lines: &[String],
+    model: bool,
+) -> Result<Vec<Card>, String> {
+    #[derive(Deserialize)]
+    struct Cards {
+        cards: Vec<Card>,
+    }
+    let failed = || "The workspace could not look up context.".to_owned();
+    // A local model can take far longer than the rules.
+    let wait = Duration::from_secs(if model { 90 } else { 15 });
+    let response = client()?
+        .post(format!("{}/api/live/context", session.server))
+        .timeout(wait)
+        .header(header::COOKIE, format!("{COOKIE}{}", session.token))
+        .json(&serde_json::json!({
+            "accountId": call.account.id,
+            "useCaseId": call.use_case.as_ref().map(|item| &item.id),
+            "lines": lines,
+            "model": model,
+        }))
+        .send()
+        .await
+        .map_err(unreachable)?;
+    if !response.status().is_success() {
+        return Err(failed());
+    }
+    let body: Cards = response.json().await.map_err(|_| failed())?;
+    Ok(body.cards)
+}
+
+/// Saves a scope warning's ask to the workspace.
+pub async fn create_ask(session: &Session, ask: &serde_json::Value) -> Result<(), String> {
+    let response = client()?
+        .post(format!("{}/api/asks", session.server))
+        .header(header::COOKIE, format!("{COOKIE}{}", session.token))
+        .json(ask)
+        .send()
+        .await
+        .map_err(unreachable)?;
+    if response.status().is_success() {
+        return Ok(());
+    }
+    let body: Option<Body> = response.json().await.ok();
+    Err(body
+        .and_then(|body| body.error)
+        .unwrap_or_else(|| "The workspace could not save the ask.".into()))
 }
 
 #[cfg(test)]

@@ -275,7 +275,7 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 
 ## Rigour Live
 
-[`apps/desktop`](../apps/desktop/) is a Tauri app: a React window over Rust commands. [`auth.rs`](../apps/desktop/src-tauri/src/auth.rs) signs in to the web API and keeps the session cookie in memory. [`audio.rs`](../apps/desktop/src-tauri/src/audio.rs) captures the microphone and system audio as 16 kHz mono. [`stt.rs`](../apps/desktop/src-tauri/src/stt.rs) streams it to local Whisper, Deepgram or a test double, and [`transcript.rs`](../apps/desktop/src-tauri/src/transcript.rs) keeps a rolling in-memory transcript. [`calls.rs`](../apps/desktop/src-tauri/src/calls.rs) binds it to the current call from `GET /api/calendar/active` ([`active.ts`](../src/lib/calendar/active.ts)). See [Rigour Live](desktop.md).
+[`apps/desktop`](../apps/desktop/) is a Tauri app: a React window over Rust commands. [`auth.rs`](../apps/desktop/src-tauri/src/auth.rs) signs in to the web API and keeps the session cookie in memory. [`audio.rs`](../apps/desktop/src-tauri/src/audio.rs) captures the microphone and system audio as 16 kHz mono. [`stt.rs`](../apps/desktop/src-tauri/src/stt.rs) streams it to local Whisper, Deepgram or a test double, and [`transcript.rs`](../apps/desktop/src-tauri/src/transcript.rs) keeps a rolling in-memory transcript. [`calls.rs`](../apps/desktop/src-tauri/src/calls.rs) binds it to the current call from `GET /api/calendar/active` ([`active.ts`](../src/lib/calendar/active.ts)). `POST /api/live/context` ([`src/lib/live/`](../src/lib/live/)) matches recent lines against the account's records, by rules and optionally through the model. See [Rigour Live](desktop.md).
 
 ## Schema changes and fixtures
 
