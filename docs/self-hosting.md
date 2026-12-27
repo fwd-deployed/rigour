@@ -113,3 +113,15 @@ An event is stored when an attendee matches an active account: by a contact's em
 Everyone in the workspace sees matched events, including their titles, so choose a calendar that is safe to share.
 
 The default `CALENDAR_SYNC_MODE="mock"` reads a built-in demo feed. `live` calls the Google Calendar API for `GOOGLE_CALENDAR_ID` with `GOOGLE_CALENDAR_ACCESS_TOKEN` (scope `calendar.events.readonly`). Rigour has no Google OAuth flow or token refresh yet, and access tokens expire after about an hour. Live mode has not been verified against Google.
+
+## Docs and repo context
+
+An account's **Context** tab indexes, for hybrid search:
+
+- GitHub repositories linked on its use cases or added as sources: the README and up to 50 Markdown files under `docs/`, three levels deep, from the default branch.
+- Markdown URLs added as sources (up to 1 MB each).
+- Its deployment topology records, including connector endpoints and compliance notes.
+
+**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without an embeddings key, search is keyword-only.
+
+The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and serves only built-in fixtures. In either mode, if `EMBEDDINGS_API_KEY` is set, indexed text (including deployment topology and compliance notes) and search queries are sent to the embeddings provider. Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.

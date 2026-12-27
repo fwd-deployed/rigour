@@ -21,7 +21,8 @@ export type ContextSearch = {
   accountId: string;
   useCaseId?: string;
   query: string;
-  embedding: number[];
+  /** Without one, only keyword matches are returned. */
+  embedding?: number[] | null;
   limit?: number;
 };
 
@@ -46,7 +47,6 @@ export async function searchContext({
         .where(isNull(accounts.archivedAt)),
     ),
   );
-  const distance = cosineDistance(contextChunks.embedding, embedding);
   const tsquery = sql`websearch_to_tsquery('english', ${query})`;
   const relevance = sql`ts_rank_cd(${contextChunks.searchVector}, ${tsquery})`;
   const rankedBy = (order: ReturnType<typeof sql>) => ({
@@ -56,19 +56,24 @@ export async function searchContext({
     ),
   });
 
-  const semantic = db
-    .select(rankedBy(distance))
-    .from(contextChunks)
-    .where(and(scope, isNotNull(contextChunks.embedding)))
-    .orderBy(distance, asc(contextChunks.id))
-    .limit(candidates);
   const keyword = db
     .select(rankedBy(sql`${relevance} desc`))
     .from(contextChunks)
     .where(and(scope, sql`${contextChunks.searchVector} @@ ${tsquery}`))
     .orderBy(desc(relevance), asc(contextChunks.id))
     .limit(candidates);
-  const matches = unionAll(semantic, keyword).as("matches");
+  let ranked = keyword.$dynamic();
+  if (embedding) {
+    const distance = cosineDistance(contextChunks.embedding, embedding);
+    const semantic = db
+      .select(rankedBy(distance))
+      .from(contextChunks)
+      .where(and(scope, isNotNull(contextChunks.embedding)))
+      .orderBy(distance, asc(contextChunks.id))
+      .limit(candidates);
+    ranked = unionAll(semantic, keyword) as unknown as typeof ranked;
+  }
+  const matches = ranked.as("matches");
 
   const score =
     sql<number>`sum(1.0 / (${rankConstant}::int + ${matches.rank}))`.mapWith(

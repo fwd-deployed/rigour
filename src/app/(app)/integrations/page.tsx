@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { ContextCard } from "@/components/context/context-card";
 import { CalendarCard } from "@/components/integrations/calendar-card";
 import { SlackPanel } from "@/components/integrations/slack-panel";
 import { TrackerCard } from "@/components/integrations/tracker-card";
+import { contextIndexMode } from "@/lib/context-index/sources";
 import { calendarMode } from "@/lib/calendar";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
@@ -108,6 +110,10 @@ export default async function Integrations({
         missing={["INTEGRATION_ENCRYPTION_KEY", "SLACK_SIGNING_SECRET"].filter(
           (name) => !process.env[name],
         )}
+      />
+      <ContextCard
+        mode={contextIndexMode()}
+        minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}
       />
       <CalendarCard mode={calendarMode()} matched={calls} />
       <TrackerCard

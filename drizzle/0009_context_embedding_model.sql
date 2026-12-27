@@ -1,0 +1,1 @@
+ALTER TABLE "context_chunks" ADD COLUMN "embedding_model" text;
