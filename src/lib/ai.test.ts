@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiConfig } from "./ai/config";
 import { embeddingIdentity, embedTexts } from "./ai/embeddings";
 import { complete } from "./ai/llm";
+import * as databaseModule from "@/db";
 
 const prompt = { system: "Be brief.", user: "Hello?" };
 
@@ -15,6 +16,8 @@ function respond(body: object) {
 }
 
 function stub(env: Record<string, string>) {
+  // No saved workspace settings: only the environment applies.
+  vi.spyOn(databaseModule, "getDb").mockReturnValue(null);
   for (const name of [
     "LLM_PROVIDER",
     "LLM_MODEL",
@@ -31,6 +34,7 @@ function stub(env: Record<string, string>) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -115,6 +119,5 @@ describe("AI providers", () => {
     });
     expect((await embedTexts(["text"])).vectors).toEqual([null]);
     await expect(complete(await aiConfig(), prompt)).rejects.toThrow();
-    vi.restoreAllMocks();
   });
 });
