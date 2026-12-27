@@ -2,7 +2,6 @@ import type { Deployment } from "@/db/schema";
 import type { SourceDocument } from "./adapters";
 
 const maxChunk = 1500;
-const maxChunks = 200;
 
 /** Splits Markdown at headings and blank lines, repeating the title per chunk. */
 export function chunkDocument({ title, text }: SourceDocument) {
@@ -22,7 +21,7 @@ export function chunkDocument({ title, text }: SourceDocument) {
     current += current ? `\n\n${block}` : block;
   }
   if (current) chunks.push(current);
-  return chunks.slice(0, maxChunks).map((chunk) => `${title}\n\n${chunk}`);
+  return chunks.map((chunk) => `${title}\n\n${chunk}`);
 }
 
 export function deploymentDocument(

@@ -124,6 +124,16 @@ describe("Markdown sources", () => {
     );
   });
 
+  it("keeps the end of a document at the size limit", () => {
+    const chunks = chunkDocument({
+      sourceId: "a",
+      sourceUrl: "a",
+      title: "Guide",
+      text: `${"word ".repeat(200_000)}\n\nlast section`,
+    });
+    expect(chunks.at(-1)).toContain("last section");
+  });
+
   it("chunks long documents and repeats the title", () => {
     const chunks = chunkDocument({
       sourceId: "a",
