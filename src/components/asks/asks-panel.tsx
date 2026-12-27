@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -161,15 +160,16 @@ export function AsksPanel({
           <ul className="divide-y divide-border">
             {asks.map((ask) => {
               const href = accountLinkOut(ask.externalUrl);
-              const deployment = deployments.find(
-                ({ id }) => ask.deploymentId === id,
-              );
               const priorityVariant =
-                ask.priority === "P2"
+                ask.priority === "P2" ||
+                ask.status === "Done" ||
+                ask.status === "Won't Do"
                   ? "outline"
-                  : ask.status !== "Done" && ask.status !== "Won't Do"
-                    ? priorityVariants[ask.priority]
-                    : undefined;
+                  : priorityVariants[ask.priority];
+              const status =
+                ask.status === "Open" && ask.waitingOn
+                  ? `Waiting on ${ask.waitingOn}`
+                  : ask.status;
               return (
                 <li
                   id={`ask-${ask.id}`}
@@ -179,24 +179,14 @@ export function AsksPanel({
                   <div className="min-w-0 flex-1 basis-56 space-y-1.5">
                     <h3 className="font-semibold break-words">{ask.title}</h3>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      {priorityVariant && (
-                        <Badge variant={priorityVariant}>{ask.priority}</Badge>
-                      )}
-                      <span>{ask.kind}</span>
-                      {!priorityVariant && <span>{ask.priority}</span>}
-                      <span>Waiting on {ask.waitingOn}</span>
-                      <span>{ask.status}</span>
-                      {deployment && (
-                        <Link
-                          href={`/deployments/${deployment.id}?tab=asks`}
-                          className="hover:underline"
-                        >
-                          {deployment.title}
-                        </Link>
-                      )}
+                      <Badge variant={priorityVariant}>{ask.priority}</Badge>
+                      <span>{status}</span>
                       {ask.tags.length > 0 && (
                         <span className="wrap-anywhere">
-                          {ask.tags.map((tag) => `#${tag}`).join(" ")}
+                          {ask.tags
+                            .slice(0, 2)
+                            .map((tag) => `#${tag}`)
+                            .join(" ")}
                         </span>
                       )}
                     </div>

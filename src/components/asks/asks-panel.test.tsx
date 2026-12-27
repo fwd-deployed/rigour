@@ -27,7 +27,7 @@ function render(asks: Ask[], filters: AskFilters = {}) {
     <AsksPanel
       asks={asks}
       accountId={ask.accountId}
-      deployments={[]}
+      deployments={[{ id: "deployment-1", title: "Cloud rollout" }]}
       filters={filters}
       toolbar={<button>Filter</button>}
     />,
@@ -38,13 +38,19 @@ describe("AsksPanel", () => {
   it("places an urgent priority at the start of the metadata, after the heading", () => {
     const markup = render([ask]);
     expect(markup).toMatch(
-      /Confirm cutover<\/h3><div[^>]+><span[^>]+>P0<\/span><span>Blocker<\/span>/,
+      /Confirm cutover<\/h3><div[^>]+><span[^>]+>P0<\/span><span>Waiting on Customer<\/span><\/div>/,
     );
   });
 
-  it("keeps closed ask priority as plain metadata", () => {
-    const markup = render([{ ...ask, status: "Done" }]);
-    expect(markup).toContain("<span>Blocker</span><span>P0</span>");
+  it.each([
+    ["In Progress", "In Progress"],
+    ["Blocked", "Blocked"],
+    ["Done", "Done"],
+    ["Won't Do", "Won&#x27;t Do"],
+  ] as const)("shows %s without a waiting-on label", (status, label) => {
+    const markup = render([{ ...ask, status }]);
+    expect(markup).toContain(`>P0</span><span>${label}</span></div>`);
+    expect(markup).not.toContain("Waiting on Customer");
   });
 
   it.each(["Open", "Done"] as const)(
@@ -52,10 +58,23 @@ describe("AsksPanel", () => {
     (status) => {
       const markup = render([{ ...ask, priority: "P2", status }]);
       expect(markup).toMatch(
-        /Confirm cutover<\/h3><div[^>]+><span class="[^"]*border-border text-muted-foreground">P2<\/span><span>Blocker<\/span>/,
+        /Confirm cutover<\/h3><div[^>]+><span class="[^"]*border-border text-muted-foreground">P2<\/span><span>(Waiting on Customer|Done)<\/span>/,
       );
     },
   );
+
+  it("shows at most two tags and keeps kind and deployment out of the row", () => {
+    const markup = render([
+      {
+        ...ask,
+        deploymentId: "deployment-1",
+        kind: "Integration Promise",
+        tags: ["cutover", "launch", "internal"],
+      },
+    ]);
+    expect(markup).toContain("#cutover #launch");
+    expect(markup).not.toMatch(/#internal|Integration Promise|Cloud rollout/);
+  });
 
   it("shows the empty message when there are no asks", () => {
     expect(render([])).toContain("No asks yet.");

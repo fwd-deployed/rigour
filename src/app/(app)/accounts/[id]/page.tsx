@@ -76,12 +76,6 @@ export default async function AccountDetail({
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <HealthStatus health={account.health} />
             <span className="text-muted-foreground">{account.tier}</span>
-            {account.industry && (
-              <span className="text-muted-foreground">{account.industry}</span>
-            )}
-            {account.domain && (
-              <span className="text-muted-foreground">{account.domain}</span>
-            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
