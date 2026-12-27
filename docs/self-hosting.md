@@ -6,7 +6,7 @@ Rigour is an internal, single-workspace CRM. Run it behind HTTPS and a team-only
 
 Use Docker Engine with Docker Compose v2. Run from a checked-out release. The default `docker-compose.yml` is for local development; production uses the separate `compose.production.yml` file.
 
-1. Create a private file named `.env.production` outside version control, with mode `0600`. Use separate values from two runs of `openssl rand -hex 32` for the PostgreSQL password and session secret.
+1. Create a private file named `.env.production` outside version control, with mode `0600`. Use a separate run of `openssl rand -hex 32` for each secret you set.
 
    ```dotenv
    POSTGRES_PASSWORD=<generated database password>
@@ -16,7 +16,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    INTEGRATION_ENCRYPTION_KEY=<another generated secret>
    ```
 
-   `DATABASE_URL` is read by the app and migration tools. If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` (64 hex characters) encrypts stored integration tokens; keep it stable and back it up separately, because tokens cannot be decrypted without it. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
+   `DATABASE_URL` is read by the app and migration tools. If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` is optional at startup but must be set to 64 hex characters before storing or reading integration tokens. Keep it stable and back it up separately, because existing tokens cannot be decrypted without the original key. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
 
 2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app:
 
@@ -27,7 +27,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    curl --fail http://127.0.0.1:3000/api/health
    ```
 
-   Health should report `"database":"connected"`. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
+   The [production Compose stack](../compose.production.yml) uses `pgvector/pgvector:0.8.1-pg16`. It waits for the TCP `pg_isready` check before running the tools service, which enables the `vector` extension through [migration 0003](../drizzle/0003_pgvector_context_chunks.sql). App health should report `"database":"connected"`; this checks connectivity, not the migration state. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
 
 3. Configure a trusted reverse proxy to terminate TLS for `APP_URL` and forward to `http://127.0.0.1:3000` (or `RIGOUR_PORT`). Preserve the original Host and set `X-Forwarded-Proto: https` at the proxy rather than trusting a client-supplied value. Restrict access to the intended team. Do not expose the app port or PostgreSQL publicly. Open `/signup` over the private HTTPS route to create the first user; `/signup` then closes. Use `/login` thereafter.
 
@@ -51,7 +51,7 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
   pg_dump -U rigour -d rigour -Fc > "rigour-$(date -u +%F).dump"
 ```
 
-Test restoration into an **empty, isolated** staging database. With the staging app stopped and its PostgreSQL service running:
+Test restoration into an **empty, isolated** staging database. Install pgvector on the staging server and use a restore role that can enable `vector` if the backup includes it. With the staging app stopped and its PostgreSQL service running:
 
 ```sh
 docker compose --env-file .env.production -f compose.production.yml exec -T postgres \
@@ -60,7 +60,7 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
 
 ### Moving from `postgres:16-alpine` to pgvector
 
-The Compose files now use a Debian-based pgvector image with the same PostgreSQL major version, so the data volume is reused. Its text sort order differs from Alpine's, so existing text indexes must be rebuilt. Stop the app, take a backup, then run:
+The Compose files now use a Debian-based pgvector image with the same PostgreSQL major version, so the data volume is reused. Its text sort order differs from Alpine's, so existing text indexes must be rebuilt. Stop the app and take a backup before switching images, then run:
 
 ```sh
 docker compose --env-file .env.production -f compose.production.yml up -d --wait postgres
@@ -68,6 +68,6 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
   psql -U rigour -d rigour -c 'REINDEX DATABASE rigour;'
 ```
 
-Then run the migration and app startup commands above. A PostgreSQL server you manage yourself needs pgvector installed, and the migration role must be allowed to run `CREATE EXTENSION vector`.
+Then run the migration and app startup commands above. If you manage PostgreSQL yourself, install pgvector on the server first. The migration role must be allowed to enable `vector` in the Rigour database unless it is already enabled.
 
 For upgrades, stop writes, take a backup, check out the new release, and rerun the migration and app startup commands above. Confirm health, login, and a representative workflow before reopening access. Rollback after an incompatible migration requires restoring the matching database backup, not just restarting the old image. Do not use `down -v` unless you intend to delete the database volume.

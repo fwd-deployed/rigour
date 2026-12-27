@@ -21,6 +21,8 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 Slack channels, repositories, and tracker issues are links, not synced integrations.
 
+Rigour has backend support for encrypted integration credentials and account-scoped [hybrid context search](docs/architecture.md#integration-context). It does not ingest content or generate embeddings yet, and the command palette searches CRM records, not context chunks.
+
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
 
 ## Quick start
@@ -66,7 +68,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 
 ## End-to-end tests
 
-Run the Playwright workflows against a production build with a local PostgreSQL role that can create databases:
+Run the Playwright workflows against a production build with pgvector installed on PostgreSQL and a local role that can create databases and enable the `vector` extension:
 
 ```sh
 docker compose up -d --wait postgres
