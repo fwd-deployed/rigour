@@ -45,6 +45,8 @@ Seeded demo users cannot sign in. Use `/signup` to create the first usable accou
 
 Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
 
+If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For **Add to Slack**, the user's browser must also be able to reach the OAuth callback after authorization.
+
 | Integration     | How it authenticates                              | To go live                                                                               | Inbound from the internet |
 | --------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
 | Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                  | `/api/slack/events`       |
@@ -91,6 +93,8 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
 Then run the migration and app startup commands above. If you manage PostgreSQL yourself, install pgvector on the server first. The migration role must be allowed to enable `vector` in the Rigour database unless it is already enabled.
 
 For upgrades, stop writes, take a backup, check out the new release, and rerun the migration and app startup commands above. Confirm health, login, and a representative workflow before reopening access. Rollback after an incompatible migration requires restoring the matching database backup, not just restarting the old image. Do not use `down -v` unless you intend to delete the database volume.
+
+When upgrading from before the Use Cases split, the [rename migration](../drizzle/0004_rename_delivery_to_use_cases.sql) preserves the old delivery records and their references as use cases. The [next migration](../drizzle/0005_infrastructure_deployments.sql) creates a new, initially empty Deployments table for infrastructure. Add infrastructure records separately and link them to the use cases they host; older links to delivery records under `/deployments` should now use `/use-cases`. Rehearse the upgrade using the [v2 release checklist](v2-release-checklist.md).
 
 ## Slack
 
@@ -147,7 +151,7 @@ Anyone who can edit asks can point one at any issue these credentials can write 
 
 ## Google Calendar
 
-**Sync calendar** on the Integrations page reads events for the next 14 days and replaces the stored copy. It only reads the calendar, and there is no scheduled sync.
+**Sync calendar** on the Integrations page reads events for the next 14 days and replaces the stored copy. Rigour does not write to Google Calendar. With live sync and the [brief schedule](#rigour-bot-and-briefs) enabled, Rigour also refreshes the calendar every five minutes; otherwise, sync is manual.
 
 An event is stored when an attendee matches an active account: by a contact's email, otherwise by the account's domain. Rigour users are ignored. If several accounts match, the one with the most matching contacts wins, then the one with the most matching attendees. It links a use case when the account has exactly one in Scoping, Validation, or Building (or only one at all), or when exactly one of them is owned by an attending Rigour user. All-day, canceled, and unmatched events are not stored.
 
