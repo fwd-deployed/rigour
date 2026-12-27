@@ -12,6 +12,7 @@ import {
   mockMarkdownUrl,
 } from "./context-index/mock";
 import { isPublicAddress, publicFetch } from "./context-index/public-fetch";
+import { scheduleContextIndexing } from "./context-index/schedule";
 
 vi.mock("node:https", () => ({ get: vi.fn() }));
 
@@ -125,4 +126,11 @@ describe("Markdown sources", () => {
       expect(chunk.length).toBeLessThan(1600);
     }
   });
+});
+
+it("keeps long schedule intervals within Node's timer limit", () => {
+  const spy = vi.spyOn(globalThis, "setInterval");
+  clearInterval(scheduleContextIndexing(30 * 24 * 60));
+  expect(spy).toHaveBeenLastCalledWith(expect.any(Function), 2 ** 31 - 1);
+  spy.mockRestore();
 });

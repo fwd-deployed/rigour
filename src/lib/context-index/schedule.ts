@@ -21,5 +21,7 @@ export function scheduleContextIndexing(minutes: number) {
       running = false;
     }
   };
-  return setInterval(run, minutes * 60_000).unref();
+  // Node runs delays above this limit every millisecond instead.
+  const delay = Math.min(minutes * 60_000, 2 ** 31 - 1);
+  return setInterval(run, delay).unref();
 }

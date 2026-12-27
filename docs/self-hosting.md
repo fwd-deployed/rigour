@@ -122,6 +122,6 @@ An account's **Context** tab indexes, for hybrid search:
 - Markdown URLs added as sources (up to 1 MB each).
 - Its deployment topology records, including connector endpoints and compliance notes.
 
-**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running. A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without an embeddings key, search is keyword-only.
+**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without an embeddings key, search is keyword-only.
 
 The default `CONTEXT_INDEX_MODE="mock"` makes no network requests and serves only built-in fixtures. Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
