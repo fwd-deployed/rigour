@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, PATCH } from "@/app/api/asks/[id]/route";
 import { GET, POST } from "@/app/api/asks/route";
+import { patchAsk } from "./ask-handlers";
 import * as store from "./ask-store";
 import { parseAskFields } from "./ask-validation";
 import { askFormFields } from "./asks";
@@ -212,5 +213,25 @@ describe("Ask fields", () => {
     form.set("tags", "");
     form.set("status", "Done");
     expect(askFormFields(form, initial)).toEqual({ tags: [], status: "Done" });
+  });
+});
+
+describe("Ask status sync", () => {
+  const linked = {
+    ...ask,
+    status: "Done",
+    externalUrl: "https://github.com/acme/app/pull/1",
+  } as const;
+
+  it("pushes only real status changes to linked trackers", async () => {
+    const defer = vi.fn();
+    vi.mocked(store.updateAsk).mockResolvedValue(linked);
+    vi.mocked(store.getAskStatus)
+      .mockResolvedValueOnce("Open")
+      .mockResolvedValueOnce("Done");
+    for (let attempt = 0; attempt < 2; attempt++)
+      await patchAsk(request("PATCH", { status: "Done" }), context, defer);
+    await patchAsk(request("PATCH", { title: "Renamed" }), context, defer);
+    expect(defer).toHaveBeenCalledTimes(1);
   });
 });

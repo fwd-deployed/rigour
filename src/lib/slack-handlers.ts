@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "./accounts";
 import { SESSION_COOKIE } from "./auth";
 import { saveConnection } from "./integration-store";
+import { readLimited } from "./read-limited";
 import { resolveSession } from "./session";
 import { slackApi, SlackError, slackUrl } from "./slack-api";
 import {
@@ -53,25 +54,6 @@ function background(defer: Defer, label: string, task: () => Promise<void>) {
       );
     }
   });
-}
-
-// The events route is public, so stop reading before the signature check can be
-// used to exhaust memory.
-async function readLimited(request: NextRequest, limit: number) {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 export async function postSlackEvent(request: NextRequest, defer: Defer) {
