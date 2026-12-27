@@ -95,6 +95,8 @@ The mock keeps messages in memory, so restarting it resets them. Events go to `A
 
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 
+With mock Slack running, its page can mention `@rigour`, send it a DM, and show the DMs it sends. The bot only answers mock users whose email has a Rigour login, such as Maya with the demo data.
+
 ### Mock Linear and GitHub
 
 No Linear or GitHub account is needed. Add any secrets of your choosing to `.env`, then restart the app:

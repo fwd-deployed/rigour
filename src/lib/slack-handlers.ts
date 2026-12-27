@@ -21,10 +21,13 @@ import {
 } from "./slack-store";
 
 export const slackScopes = [
+  "app_mentions:read",
   "channels:history",
   "channels:read",
+  "chat:write",
   "groups:history",
   "groups:read",
+  "im:history",
   "reactions:read",
   "users:read",
   "users:read.email",

@@ -76,7 +76,7 @@ For upgrades, stop writes, take a backup, check out the new release, and rerun t
 
 Set `INTEGRATION_ENCRYPTION_KEY`, then:
 
-1. Create an app at <https://api.slack.com/apps>. Under **OAuth & Permissions**, add the bot scopes `channels:history`, `channels:read`, `groups:history`, `groups:read`, `reactions:read`, `users:read`, and `users:read.email`. Keep token rotation off.
+1. Create an app at <https://api.slack.com/apps>. Under **OAuth & Permissions**, add the bot scopes `app_mentions:read`, `channels:history`, `channels:read`, `chat:write`, `groups:history`, `groups:read`, `im:history`, `reactions:read`, `users:read`, and `users:read.email`. Keep token rotation off.
 2. Set `SLACK_SIGNING_SECRET` from **Basic Information**.
 3. Under **Event Subscriptions**, set the request URL to `https://<your-host>/api/slack/events` and subscribe to the bot events `message.channels`, `message.groups`, `reaction_added`, and `channel_id_changed`.
 4. Connect in one of two ways on the **Integrations** page. For **Add to Slack**, set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` and register `<APP_URL>/api/slack/oauth/callback` as a redirect URL. Otherwise install the app from Slack and paste its bot token.
@@ -87,6 +87,19 @@ Slack must reach `/api/slack/events` from the internet. Allow that one path thro
 React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
 
 See [AI providers](#ai-providers) for how ingested message text is embedded.
+
+## `@rigour` bot and briefs
+
+Add the bot events `app_mention` and `message.im`, and enable the **Messages** tab under **App Home**. Existing installations must add the new scopes and reinstall.
+
+The bot answers DMs and `@rigour` mentions through the context agent, only for members of your own workspace whose Slack email matches a Rigour login. Mentions in a mapped channel are scoped to its account. In a mapped channel of your own workspace the answer is a threaded reply that everyone in the channel can read. In Slack Connect and unmapped channels it is sent by DM. Each question is answered on its own, without earlier thread messages, and drafts can only be approved in Rigour.
+
+Briefs open from **Upcoming Calls** in Command Center, and **Send to my Slack DM** sends one on demand. They are built from records without a model. Set `BRIEF_SCHEDULE_ENABLED=true` to send, once each:
+
+- a pre-call brief 15 minutes before a matched call, to attending Rigour users, otherwise the use case or account owner;
+- the Monday triage, from 08:00 UTC on Mondays, to every Rigour user.
+
+Scheduled briefs use synced calendar events. With `CALENDAR_SYNC_MODE=live` the schedule also re-reads the calendar every 5 minutes. Run one app instance with the schedule enabled.
 
 ## Linear and GitHub
 
