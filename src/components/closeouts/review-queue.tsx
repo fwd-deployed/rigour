@@ -64,6 +64,11 @@ export function ReviewQueue({ items }: { items: Item[] }) {
                 {labels[item.type]}
               </p>
               <p className="whitespace-pre-line wrap-anywhere">{title}</p>
+              {item.body.description && (
+                <p className="whitespace-pre-line wrap-anywhere">
+                  {item.body.description}
+                </p>
+              )}
               <p className="text-muted-foreground">{details(item)}</p>
               {status === "pending" ? (
                 <div className="mt-1 flex gap-2">
