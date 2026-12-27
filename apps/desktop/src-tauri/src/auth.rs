@@ -3,7 +3,7 @@ use std::time::Duration;
 use reqwest::{header, redirect, Client, Response, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 
-use crate::calls::{Call, Card};
+use crate::calls::{Call, Card, PendingCloseout};
 
 const COOKIE: &str = "rigour_session=";
 
@@ -190,6 +190,62 @@ pub async fn create_ask(session: &Session, ask: &serde_json::Value) -> Result<()
     Err(body
         .and_then(|body| body.error)
         .unwrap_or_else(|| "The workspace could not save the ask.".into()))
+}
+
+/// A short cited answer about an account, or the whole workspace.
+pub async fn quick_query(
+    session: &Session,
+    account: Option<&str>,
+    question: &str,
+) -> Result<serde_json::Value, String> {
+    post(
+        session,
+        "/api/live/query",
+        &serde_json::json!({ "accountId": account, "question": question }),
+        Duration::from_secs(200),
+    )
+    .await
+}
+
+/// Drafts a finished call's write-up for review in the workspace.
+pub async fn close_out(
+    session: &Session,
+    pending: &PendingCloseout,
+) -> Result<serde_json::Value, String> {
+    // A long call takes a local model several passes.
+    post(
+        session,
+        "/api/live/closeouts",
+        &serde_json::to_value(pending).map_err(|_| "Could not send the call.")?,
+        Duration::from_secs(20 * 60),
+    )
+    .await
+}
+
+async fn post(
+    session: &Session,
+    path: &str,
+    body: &serde_json::Value,
+    wait: Duration,
+) -> Result<serde_json::Value, String> {
+    let response = client()?
+        .post(format!("{}{path}", session.server))
+        .timeout(wait)
+        .header(header::COOKIE, format!("{COOKIE}{}", session.token))
+        .json(body)
+        .send()
+        .await
+        .map_err(unreachable)?;
+    let success = response.status().is_success();
+    let body: Option<serde_json::Value> = response.json().await.ok();
+    match (success, body) {
+        (true, Some(body)) => Ok(body),
+        (_, body) => Err(body
+            .as_ref()
+            .and_then(|body| body["error"].as_str())
+            .unwrap_or("The workspace could not answer.")
+            .into()),
+    }
 }
 
 #[cfg(test)]

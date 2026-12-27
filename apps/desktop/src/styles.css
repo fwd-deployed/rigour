@@ -85,3 +85,15 @@ article header {
 article p {
   margin: 4px 0;
 }
+
+.answer p {
+  margin: 4px 0;
+  font-weight: 600;
+}
+
+.answer li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: GrayText;
+}

@@ -47,8 +47,11 @@ async function useCaseAccount(db: ReadSession, id: string) {
   return record?.accountId;
 }
 
-export function createAsk(fields: AskFields) {
-  return database().transaction(async (tx) => {
+export function createAsk(
+  fields: AskFields,
+  db: Pick<ReturnType<typeof database>, "transaction"> = database(),
+) {
+  return db.transaction(async (tx) => {
     const [account] = await tx
       .update(accounts)
       .set({ lastActivityAt: sql`now()` })

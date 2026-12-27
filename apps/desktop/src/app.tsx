@@ -17,6 +17,8 @@ import {
   type SttSettings,
   type Transcript,
 } from "./bridge";
+import { CloseoutPanel, useCloseout } from "./closeout";
+import { QueryBar } from "./query-bar";
 
 const labels = { microphone: "Microphone", system: "System audio" };
 
@@ -421,9 +423,20 @@ export function App({ api }: { api: Bridge }) {
   const signedIn = session !== null;
   const context = useContextCards(api, call.current?.id, transcript);
   const resetCards = context.reset;
+  const closeout = useCloseout(api);
+  const writeUp = closeout.run;
+  const resetCloseout = closeout.reset;
+  // Switching calls ends the earlier one.
+  const callId = call.current?.id;
   useEffect(() => {
-    if (!signedIn) resetCards();
-  }, [signedIn, resetCards]);
+    if (signedIn) void writeUp();
+  }, [signedIn, callId, writeUp]);
+  useEffect(() => {
+    if (!signedIn) {
+      resetCards();
+      resetCloseout();
+    }
+  }, [signedIn, resetCards, resetCloseout]);
   useEffect(() => {
     if (!signedIn) return;
     const read = () => {
@@ -490,6 +503,7 @@ export function App({ api }: { api: Bridge }) {
             </button>
           </p>
           <CallPanel state={call} onPick={findCall} />
+          <QueryBar api={api} />
           {defaults && (
             <SttForm
               defaults={defaults}
@@ -508,8 +522,15 @@ export function App({ api }: { api: Bridge }) {
                     ? api.stopCapture()
                     : api.startCapture(settings)),
                 );
+                // Stopping ends the call. The write-up runs in the background.
+                if (capture.running) void writeUp();
               })
             }
+          />
+          <CloseoutPanel
+            state={closeout.state}
+            server={session.server}
+            onRetry={() => void writeUp()}
           />
           {context.error && <p role="alert">{context.error}</p>}
           <CardList

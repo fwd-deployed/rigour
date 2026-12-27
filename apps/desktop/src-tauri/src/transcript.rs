@@ -11,6 +11,9 @@ const MAX_ENTRIES: usize = 500;
 // What context cards are matched against.
 const RECENT_MS: u64 = 90 * 1000;
 const RECENT_LINES: usize = 8;
+// The most the workspace accepts for one write-up.
+const MAX_RECORD: usize = 250_000;
+const MAX_RECORD_LINES: usize = 5000;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,8 +31,18 @@ pub struct View {
     pub errors: Vec<String>,
 }
 
+/// One settled line of a call.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Said {
+    pub speaker: &'static str,
+    pub text: String,
+}
+
 #[derive(Default)]
 pub struct Transcript {
+    // Everything settled on the bound call, kept for its write-up.
+    record: Vec<Said>,
+    recorded: usize,
     entries: VecDeque<Entry>,
     errors: Vec<(SourceName, String)>,
     next_id: u64,
@@ -43,9 +56,33 @@ impl Transcript {
         self.epoch
     }
 
+    /// Hands over what was said, leaving the record empty.
+    pub fn take_record(&mut self) -> Vec<Said> {
+        self.recorded = 0;
+        std::mem::take(&mut self.record)
+    }
+
+    fn note(&mut self, source: SourceName, text: &str) {
+        let said = Said {
+            speaker: match source {
+                SourceName::Microphone => "you",
+                SourceName::System => "them",
+            },
+            text: text.chars().take(2000).collect(),
+        };
+        self.recorded += said.text.len();
+        self.record.push(said);
+        while self.recorded > MAX_RECORD || self.record.len() > MAX_RECORD_LINES {
+            self.recorded -= self.record.remove(0).text.len();
+        }
+    }
+
     /// Adds speech, replacing what the source was still saying. Empty final
     /// text withdraws it.
     pub fn push(&mut self, source: SourceName, text: &str, is_final: bool, now_ms: u64) {
+        if is_final && !text.trim().is_empty() {
+            self.note(source, text.trim());
+        }
         self.errors.retain(|(failed, _)| *failed != source);
         let pending = self
             .entries
@@ -95,6 +132,7 @@ impl Transcript {
     pub fn bind(&mut self, call: &str) {
         if self.call.as_deref().is_some_and(|bound| bound != call) {
             self.entries.clear();
+            self.take_record();
         }
         self.call = Some(call.into());
     }
@@ -195,5 +233,20 @@ mod tests {
         assert_eq!(all.last().unwrap(), "still talking");
         assert_eq!(transcript.recent_lines(true, 100_000)[0], "line 1");
         assert!(transcript.recent_lines(false, 200_000).is_empty());
+    }
+
+    #[test]
+    fn records_the_whole_call_for_its_write_up() {
+        let mut transcript = Transcript::default();
+        transcript.bind("one");
+        transcript.push(SourceName::System, "Can you add it?", true, 0);
+        transcript.push(SourceName::Microphone, "Still", false, 0);
+        transcript.push(SourceName::Microphone, "Yes.", true, 0);
+        // Older than the rolling view, but still part of the call.
+        assert!(transcript.view(3_600_000).entries.is_empty());
+        let record = transcript.take_record();
+        assert_eq!(record.len(), 2);
+        assert_eq!((record[0].speaker, record[1].speaker), ("them", "you"));
+        assert!(transcript.take_record().is_empty());
     }
 }

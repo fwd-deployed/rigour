@@ -1,5 +1,6 @@
 //! Which calendar call the transcript belongs to.
 
+use crate::transcript::Said;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -25,6 +26,29 @@ pub struct Call {
     pub attending: bool,
     pub account: Account,
     pub use_case: Option<UseCase>,
+}
+
+/// A finished call waiting to be written up, as the workspace takes it.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingCloseout {
+    pub key: String,
+    pub account_id: String,
+    pub use_case_id: Option<String>,
+    pub title: String,
+    pub lines: Vec<Said>,
+}
+
+impl PendingCloseout {
+    pub fn new(call: &Call, lines: Vec<Said>) -> Self {
+        Self {
+            key: uuid::Uuid::new_v4().to_string(),
+            account_id: call.account.id.clone(),
+            use_case_id: call.use_case.as_ref().map(|item| item.id.clone()),
+            title: call.title.clone(),
+            lines,
+        }
+    }
 }
 
 /// A context card from the workspace.
