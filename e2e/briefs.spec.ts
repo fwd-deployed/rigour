@@ -5,7 +5,7 @@ test("opens a pre-call brief and the Monday triage", async ({ page }) => {
   await signIn(page);
   await page.goto("/integrations");
   await page.getByRole("button", { name: "Sync calendar" }).click();
-  await expect(page.getByText(/matched/i).first()).toBeVisible();
+  await expect(page.getByText(/^Synced \d+ events/)).toBeVisible();
 
   await page.goto("/");
   await page.getByRole("link", { name: "Pre-call brief" }).first().click();
