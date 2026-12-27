@@ -1,0 +1,164 @@
+//! The rolling transcript of the current call. Held in memory only.
+
+use std::collections::VecDeque;
+
+use serde::Serialize;
+
+use crate::audio::SourceName;
+
+const MAX_AGE_MS: u64 = 10 * 60 * 1000;
+const MAX_ENTRIES: usize = 500;
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    pub id: u64,
+    pub source: SourceName,
+    pub text: String,
+    pub is_final: bool,
+    pub at_ms: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct View {
+    pub entries: Vec<Entry>,
+    pub errors: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct Transcript {
+    entries: VecDeque<Entry>,
+    errors: Vec<(SourceName, String)>,
+    next_id: u64,
+    // Bumped by `clear`, so that work started before it cannot write after it.
+    epoch: u64,
+    call: Option<String>,
+}
+
+impl Transcript {
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    /// Adds speech, replacing what the source was still saying. Empty final
+    /// text withdraws it.
+    pub fn push(&mut self, source: SourceName, text: &str, is_final: bool, now_ms: u64) {
+        self.errors.retain(|(failed, _)| *failed != source);
+        let pending = self
+            .entries
+            .iter()
+            .position(|entry| entry.source == source && !entry.is_final);
+        match pending {
+            Some(index) if text.is_empty() => {
+                self.entries.remove(index);
+            }
+            Some(index) => {
+                let entry = &mut self.entries[index];
+                entry.text = text.into();
+                entry.is_final = is_final;
+            }
+            None if text.is_empty() => {}
+            None => {
+                self.next_id += 1;
+                self.entries.push_back(Entry {
+                    id: self.next_id,
+                    source,
+                    text: text.into(),
+                    is_final,
+                    at_ms: now_ms,
+                });
+            }
+        }
+        self.prune(now_ms);
+    }
+
+    pub fn fail(&mut self, source: SourceName, error: String) {
+        self.errors.retain(|(failed, _)| *failed != source);
+        self.errors.push((source, error));
+    }
+
+    fn prune(&mut self, now_ms: u64) {
+        while self.entries.len() > MAX_ENTRIES
+            || self
+                .entries
+                .front()
+                .is_some_and(|entry| now_ms.saturating_sub(entry.at_ms) > MAX_AGE_MS)
+        {
+            self.entries.pop_front();
+        }
+    }
+
+    /// Ties the transcript to a call, discarding what another call said.
+    pub fn bind(&mut self, call: &str) {
+        if self.call.as_deref().is_some_and(|bound| bound != call) {
+            self.entries.clear();
+        }
+        self.call = Some(call.into());
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self {
+            epoch: self.epoch + 1,
+            next_id: self.next_id,
+            ..Self::default()
+        };
+    }
+
+    pub fn view(&mut self, now_ms: u64) -> View {
+        self.prune(now_ms);
+        View {
+            entries: self.entries.iter().cloned().collect(),
+            errors: self.errors.iter().map(|(_, error)| error.clone()).collect(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use SourceName::{Microphone, System};
+
+    fn texts(transcript: &mut Transcript, now: u64) -> Vec<String> {
+        let view = transcript.view(now);
+        view.entries.into_iter().map(|entry| entry.text).collect()
+    }
+
+    #[test]
+    fn interim_text_is_replaced_in_place() {
+        let mut transcript = Transcript::default();
+        transcript.push(System, "Is our", false, 0);
+        transcript.push(Microphone, "Yes", true, 1);
+        transcript.push(System, "Is our prod", false, 2);
+        transcript.push(System, "Is our prod private?", true, 3);
+        transcript.push(Microphone, "Um", false, 4);
+        transcript.push(Microphone, "", true, 5);
+        assert_eq!(texts(&mut transcript, 5), ["Is our prod private?", "Yes"]);
+    }
+
+    #[test]
+    fn keeps_a_rolling_window() {
+        let mut transcript = Transcript::default();
+        for index in 0..=MAX_ENTRIES {
+            transcript.push(System, &index.to_string(), true, 0);
+        }
+        assert_eq!(texts(&mut transcript, 0).len(), MAX_ENTRIES);
+        transcript.push(System, "later", true, MAX_AGE_MS + 1);
+        assert_eq!(texts(&mut transcript, MAX_AGE_MS + 1), ["later"]);
+    }
+
+    #[test]
+    fn a_different_call_or_clearing_discards_speech() {
+        let mut transcript = Transcript::default();
+        transcript.push(System, "Hello", true, 0);
+        transcript.bind("first");
+        transcript.bind("first");
+        assert_eq!(texts(&mut transcript, 0).len(), 1);
+        transcript.bind("second");
+        assert!(texts(&mut transcript, 0).is_empty());
+        transcript.push(System, "Hi", true, 0);
+        let epoch = transcript.epoch();
+        transcript.clear();
+        assert!(texts(&mut transcript, 0).is_empty());
+        assert_ne!(transcript.epoch(), epoch);
+    }
+}

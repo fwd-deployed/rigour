@@ -12,6 +12,35 @@ export type CaptureStatus = {
   sources: SourceStatus[];
 };
 
+export type Call = {
+  id: string;
+  title: string;
+  attending: boolean;
+  account: { id: string; name: string };
+  useCase: { id: string; title: string; stage: string } | null;
+};
+export type CallState = { calls: Call[]; current: Call | null };
+export type Provider = "whisper" | "deepgram" | "mock";
+export type SttDefaults = {
+  provider: Provider;
+  whisperUrl: string;
+  hasDeepgramKey: boolean;
+};
+export type SttSettings = {
+  provider?: Provider;
+  whisperUrl?: string;
+  deepgramKey?: string;
+};
+export type Transcript = {
+  entries: {
+    id: number;
+    source: SourceStatus["name"];
+    text: string;
+    isFinal: boolean;
+  }[];
+  errors: string[];
+};
+
 export type Invoke = <T>(
   command: string,
   args?: Record<string, unknown>,
@@ -23,9 +52,14 @@ export function bridge(invoke: Invoke) {
       invoke<Session>("login", { server, email, password }),
     session: () => invoke<Session | null>("session"),
     logout: () => invoke<void>("logout"),
-    startCapture: () => invoke<CaptureStatus>("start_capture"),
+    startCapture: (settings: SttSettings) =>
+      invoke<CaptureStatus>("start_capture", { settings }),
     stopCapture: () => invoke<CaptureStatus>("stop_capture"),
     captureStatus: () => invoke<CaptureStatus>("capture_status"),
+    sttDefaults: () => invoke<SttDefaults>("stt_defaults"),
+    transcript: () => invoke<Transcript>("transcript"),
+    activeCall: (pick: string | null) =>
+      invoke<CallState>("active_call", { pick }),
   };
 }
 

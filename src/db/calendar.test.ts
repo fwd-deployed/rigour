@@ -6,7 +6,12 @@ import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
-import { deleteCalendarSync, postCalendarSync } from "@/lib/calendar/handlers";
+import { activeCalls } from "@/lib/calendar/active";
+import {
+  deleteCalendarSync,
+  getActiveCalls,
+  postCalendarSync,
+} from "@/lib/calendar/handlers";
 import { countCalendarEvents, syncCalendar } from "@/lib/calendar/store";
 import { getCommandCenter } from "@/lib/command-center";
 import * as databaseModule from "./index";
@@ -85,6 +90,84 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     expect(await countCalendarEvents()).toBeGreaterThan(0);
     expect((await deleteCalendarSync(request(cookie))).status).toBe(204);
     expect(await countCalendarEvents()).toBe(0);
+    vi.unstubAllEnvs();
+  });
+
+  it("finds the signed-in user's current call", async () => {
+    const [user] = await db.select().from(schema.users);
+    const [account] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.name, "Meridian Logistics"));
+    const [useCase] = await db
+      .select()
+      .from(schema.useCases)
+      .where(eq(schema.useCases.accountId, account.id));
+    await db
+      .update(schema.accounts)
+      .set({ archivedAt: null })
+      .where(eq(schema.accounts.id, account.id));
+    const now = new Date();
+    const at = (minutes: number) => new Date(+now + minutes * 60_000);
+    const call = (title: string, from: number, attendee: string) => ({
+      externalId: title,
+      title,
+      startsAt: at(from),
+      endsAt: at(from + 60),
+      attendeeEmails: [attendee],
+      accountId: account.id,
+      useCaseId: useCase.id,
+    });
+    await db
+      .insert(schema.calendarEvents)
+      .values([
+        call("colleague", -5, "someone@rigour.example"),
+        call("soon", 3, user.email.toLowerCase()),
+        call("running", -30, user.email.toLowerCase()),
+        call("later", 20, user.email.toLowerCase()),
+        call("over", -61, user.email.toLowerCase()),
+      ]);
+
+    const calls = await activeCalls(user.email.toUpperCase(), now);
+    expect(calls.map(({ title, attending }) => [title, attending])).toEqual([
+      ["running", true],
+      ["soon", true],
+      ["colleague", false],
+    ]);
+    expect(calls[0]).toMatchObject({
+      account: { id: account.id, name: "Meridian Logistics" },
+      useCase: { id: useCase.id, stage: useCase.stage },
+    });
+    expect(calls[0]).not.toHaveProperty("attendees");
+
+    const request = (cookie: string) =>
+      new NextRequest("http://localhost/api/calendar/active", {
+        headers: { cookie },
+      });
+    expect((await getActiveCalls(request(""))).status).toBe(401);
+    vi.stubEnv("SESSION_SECRET", "s".repeat(32));
+    const response = await getActiveCalls(
+      request(
+        `${SESSION_COOKIE}=${createSessionToken(user.id, "s".repeat(32))}`,
+      ),
+    );
+    expect((await response.json()).calls).toHaveLength(3);
+    vi.unstubAllEnvs();
+
+    await db
+      .update(schema.accounts)
+      .set({ archivedAt: now })
+      .where(eq(schema.accounts.id, account.id));
+    expect(await activeCalls(user.email, now)).toEqual([]);
+  });
+
+  it("offers a call in progress in the mock feed only on request", async () => {
+    await db.update(schema.accounts).set({ archivedAt: null });
+    vi.stubEnv("CALENDAR_MOCK_LIVE_CALL", "true");
+    expect((await syncCalendar()).events).toBe(4);
+    expect(await activeCalls("maya@rigour.example")).toMatchObject([
+      { title: "Northstar architecture call", attending: true },
+    ]);
     vi.unstubAllEnvs();
   });
 });
