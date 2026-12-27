@@ -79,6 +79,26 @@ describe("Google Calendar adapter", () => {
     ]);
   });
 
+  it("takes the video entry point when there is no Meet link", async () => {
+    const [first] = mockFeed(from).items;
+    const conferenceData = {
+      entryPoints: [
+        { entryPointType: "phone", uri: "tel:+1-555-0100" },
+        { entryPointType: "video", uri: "https://zoom.example/j/1" },
+      ],
+    };
+    const adapter = createGoogleCalendarAdapter(() => ({
+      fetch: async () =>
+        Response.json({
+          items: [{ ...first, hangoutLink: undefined, conferenceData }],
+        }),
+      token: "token",
+    }));
+    expect(await adapter.listEvents(from, to)).toMatchObject([
+      { meetingUrl: "https://zoom.example/j/1" },
+    ]);
+  });
+
   it("fails on an API error", async () => {
     const adapter = createGoogleCalendarAdapter(() => ({
       fetch: async () => new Response("", { status: 401 }),

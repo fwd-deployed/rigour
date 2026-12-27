@@ -26,6 +26,9 @@ export type GoogleEvent = {
   summary?: string;
   htmlLink?: string;
   hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: { entryPointType?: string; uri?: string }[];
+  };
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
   attendees?: {
@@ -47,7 +50,12 @@ function toEvent(event: GoogleEvent): CalendarEvent | null {
     startsAt,
     endsAt,
     url: event.htmlLink ?? null,
-    meetingUrl: event.hangoutLink ?? null,
+    meetingUrl:
+      event.hangoutLink ??
+      event.conferenceData?.entryPoints?.find(
+        (entry) => entry.entryPointType === "video",
+      )?.uri ??
+      null,
     attendeeEmails: [
       ...new Set(
         (event.attendees ?? []).flatMap(
