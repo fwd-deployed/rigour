@@ -51,14 +51,14 @@ export default async function DeploymentDetail({
       />
       <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold break-words sm:text-4xl">
             {deployment.title}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <HealthStatus health={deployment.account.health} />
             <Link
               href={`/accounts/${deployment.account.id}`}
-              className="text-sm font-semibold text-primary hover:underline"
+              className="text-sm font-semibold text-link hover:underline"
             >
               {deployment.account.name}
             </Link>
@@ -150,7 +150,7 @@ export default async function DeploymentDetail({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm text-primary hover:bg-secondary"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm text-link hover:bg-secondary"
                 >
                   {label} <ExternalLink aria-hidden className="size-3.5" />
                 </a>

@@ -4,6 +4,24 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { deploymentStages, type DeploymentStage } from "@/lib/deployments";
 
+const progression = deploymentStages.filter((stage) => stage !== "Paused");
+
+export function StageProgress({ stage }: { stage: DeploymentStage }) {
+  const reached = progression.indexOf(stage as (typeof progression)[number]);
+  if (reached < 0) return null;
+  return (
+    <span aria-hidden className="mt-1.5 flex gap-0.5">
+      {progression.map((step, index) => (
+        <span
+          key={step}
+          data-reached={index <= reached}
+          className="h-1.5 flex-1 rounded-[1px] bg-track data-[reached=true]:bg-rigour-fern"
+        />
+      ))}
+    </span>
+  );
+}
+
 export function StageSelect({
   id,
   title,
@@ -52,6 +70,7 @@ export function StageSelect({
           <option key={option}>{option}</option>
         ))}
       </select>
+      <StageProgress stage={selected} />
       {error && (
         <p role="alert" className="mt-1 text-xs text-destructive">
           {error}

@@ -33,7 +33,7 @@ const priorityVariants = {
   P0: "danger",
   P1: "warning",
 } as const;
-const recordLink = "font-medium text-primary hover:underline";
+const recordLink = "font-medium text-link hover:underline";
 
 function trackerLabel(url: string) {
   const hostname = new URL(url).hostname;
@@ -130,7 +130,7 @@ export default async function Feedback({
                 {value}
               </dd>
             </div>
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-primary">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-link">
               <Icon aria-hidden className="size-4" />
             </span>
           </Card>
@@ -148,7 +148,7 @@ export default async function Feedback({
             {items.length} {items.length === 1 ? "ask" : "asks"}
           </span>
         </div>
-        <Card className="overflow-hidden">
+        <Card className="frame overflow-hidden">
           {items.length ? (
             <ul className="divide-y divide-border">
               {items.map((item) => {
@@ -221,7 +221,7 @@ export default async function Feedback({
                     </div>
                     {issue && (
                       <a
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-primary hover:bg-secondary"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-link hover:bg-secondary"
                         href={issue}
                         target="_blank"
                         rel="noopener noreferrer"

@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { loadStatusExport } from "@/lib/status-export-action";
 
 const button =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-primary hover:bg-secondary disabled:opacity-50";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-link hover:bg-secondary disabled:opacity-50";
 
 export function StatusExportActions({
   kind,

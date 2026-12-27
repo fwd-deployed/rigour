@@ -12,7 +12,7 @@ export function WorkspaceHeading({
 }) {
   return (
     <header>
-      <h1 className="font-display text-2xl font-semibold sm:text-3xl">
+      <h1 className="font-display text-2xl font-semibold sm:text-4xl">
         {title}
       </h1>
       <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -46,7 +46,7 @@ export function ComingSoon({
       </div>
       <Card className="mt-7 max-w-2xl p-6 sm:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <span className="rounded-lg bg-accent p-3 text-primary">
+          <span className="rounded-lg bg-accent p-3 text-link">
             <Icon aria-hidden className="size-6" />
           </span>
           <Badge variant="outline">{milestone}</Badge>

@@ -1,47 +1,74 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --rigour-pine: #0f3d33;
   --rigour-lime: #c8f169;
   --rigour-fern: #2f8f5b;
   --rigour-mist: #f4f7f1;
   --rigour-night: #0b1f1a;
-  --background: var(--rigour-mist);
+  --background: #f8faf7;
   --foreground: var(--rigour-night);
   --card: #fff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
   --primary: var(--rigour-pine);
-  --primary-foreground: var(--rigour-mist);
-  --secondary: #e8eee4;
+  --primary-foreground: #fff;
+  --secondary: #f1f5ef;
   --secondary-foreground: var(--foreground);
-  --muted: #edf2e9;
-  --muted-foreground: #4f625c;
-  --accent: var(--rigour-lime);
+  --muted: #f1f5ef;
+  --muted-foreground: #4b6059;
+  --accent: #f1f5ef;
   --accent-foreground: var(--rigour-night);
-  --destructive: #93352e;
-  --border: #dbe3d7;
-  --input: #ccd7c8;
+  --destructive: #b8423b;
+  --warning: #775117;
+  --success: #206a47;
+  --border: #e2e8e2;
+  --input: #cbd6cc;
   --ring: var(--rigour-fern);
-  --radius: 0.75rem;
+  --link: var(--primary);
+  --radius: 0.5rem;
+  --sidebar: #f8faf7;
+  --stats: #fff;
+  --track: #e2e8e2;
+  --bevel: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --frame-rim: #f1f5ef;
+  --frame-light: #fff;
+  --frame-shade: #dde5db;
+  --frame-gold: #8e7338;
+  --frame-shadow: 0 18px 44px -12px rgb(11 31 26 / 0.08);
+  color-scheme: light;
 }
 
 .dark {
   --background: var(--rigour-night);
   --foreground: var(--rigour-mist);
-  --card: #102a23;
+  --card: #0e2620;
   --primary: var(--rigour-lime);
   --primary-foreground: var(--rigour-night);
-  --secondary: #16342c;
-  --muted: #132e27;
-  --muted-foreground: #a9bdb5;
-  --accent: var(--rigour-pine);
+  --link: var(--foreground);
+  --secondary: #14332a;
+  --muted: #14332a;
+  --muted-foreground: #9ab5a9;
+  --accent: #14332a;
   --accent-foreground: var(--rigour-mist);
   --destructive: #f2a39b;
-  --border: #24473d;
-  --input: #2d554a;
-  --ring: var(--rigour-lime);
+  --warning: #e0c071;
+  --success: #8fd4ae;
+  --border: rgb(244 247 241 / 0.1);
+  --input: rgb(244 247 241 / 0.22);
+  --sidebar: #0e2620;
+  --stats: #14332a;
+  --track: #254339;
+  --bevel: inset 0 1px 0 #1f5243, inset 0 -1px 0 #05110e;
+  --frame-rim: #14332a;
+  --frame-light: #1f5243;
+  --frame-shade: #05110e;
+  --frame-gold: #c9a44c;
+  --frame-shadow: 0 10px 24px -16px rgb(5 17 14 / 0.48);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -63,6 +90,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-sidebar: var(--sidebar);
+  --color-stats: var(--stats);
+  --color-track: var(--track);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -94,6 +127,42 @@
   }
 }
 
+.frame {
+  position: relative;
+  padding: 5px;
+  border-color: var(--input);
+  box-shadow:
+    inset 1px 1px 0 var(--frame-light),
+    inset -1px -1px 0 var(--frame-shade),
+    inset 0 0 0 3px var(--frame-rim),
+    inset 4px 4px 0 var(--frame-shade),
+    inset -4px -4px 0 var(--frame-light),
+    var(--frame-shadow);
+}
+
+.frame::before,
+.frame::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 0 solid var(--frame-gold);
+  pointer-events: none;
+}
+
+.frame::before {
+  inset: 3px auto auto 3px;
+  border-width: 1px 0 0 1px;
+  border-start-start-radius: 3px;
+}
+
+.frame::after {
+  inset: auto 3px 3px auto;
+  border-width: 0 1px 1px 0;
+  border-end-end-radius: 3px;
+}
+
 @media (forced-colors: none) {
   select:not([multiple], [size]) {
     appearance: none;
@@ -120,6 +189,10 @@
     color-mix(in srgb, var(--rigour-lime) 45%, transparent),
     transparent 46%
   );
+}
+
+.dark .hero {
+  background-image: none;
 }
 
 .hero-grid {

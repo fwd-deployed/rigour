@@ -7,12 +7,12 @@ const variants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
+        default: "border-input bg-secondary text-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         outline: "border-border text-muted-foreground",
-        success: "border-[#c9e8da] bg-[#e9f7ef] text-[#206a47]",
-        warning: "border-[#eadbbb] bg-[#fbf4e5] text-[#775117]",
-        danger: "border-[#f1d2ce] bg-[#fbefed] text-[#93352e]",
+        success: "border-success/35 bg-success/8 text-success",
+        warning: "border-warning/35 bg-warning/8 text-warning",
+        danger: "border-destructive/35 bg-destructive/8 text-destructive",
       },
     },
     defaultVariants: { variant: "default" },

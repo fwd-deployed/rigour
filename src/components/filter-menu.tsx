@@ -113,10 +113,7 @@ export function FilterMenu({
                 >
                   <span className="break-words">{label}</span>
                   {selected && (
-                    <Check
-                      aria-hidden
-                      className="size-4 shrink-0 text-primary"
-                    />
+                    <Check aria-hidden className="size-4 shrink-0 text-link" />
                   )}
                 </Link>
               ))
@@ -185,7 +182,7 @@ export function FilterMenu({
           )}
           <Link
             href={clearHref}
-            className="inline-flex min-h-8 items-center px-1 text-xs font-medium text-muted-foreground hover:text-primary hover:underline"
+            className="inline-flex min-h-8 items-center px-1 text-xs font-medium text-muted-foreground hover:text-link hover:underline"
           >
             Clear all
           </Link>

@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 
 const button =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-link hover:bg-secondary";
 
 export function DigestActions({
   markdown,
@@ -73,7 +73,7 @@ export function DigestActions({
         </p>
       )}
       <details ref={details} className="border-t border-border pt-3">
-        <summary className="w-fit cursor-pointer text-sm font-semibold text-primary hover:underline">
+        <summary className="w-fit cursor-pointer text-sm font-semibold text-link hover:underline">
           <FileText
             aria-hidden
             className="mr-1.5 inline size-4 align-text-bottom"

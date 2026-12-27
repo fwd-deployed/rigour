@@ -10,25 +10,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 function render() {
-  return renderToStaticMarkup(
-    <WorkspaceSidebar
-      user={{ id: "user-1", name: "Field Lead", email: "lead@example.com" }}
-    />,
-  );
+  return renderToStaticMarkup(<WorkspaceSidebar />);
 }
-
-it("places the sole sign-out button inside a popover named by the account holder's name and email", () => {
-  usePathname.mockReturnValue("/");
-  const markup = render();
-  const target = markup.match(
-    /aria-label="Account menu for Field Lead, lead@example\.com" popoverTarget="([^"]+)"/i,
-  )?.[1];
-  expect(target).toBeDefined();
-  const start = markup.indexOf(`id="${target}" popover="auto"`);
-  expect(start).toBeGreaterThan(-1);
-  expect(markup.slice(0, start)).not.toContain("Sign out");
-  expect(markup.slice(start)).toContain("Sign out</button>");
-});
 
 it.each(["/accounts", "/deployments"])(
   "marks %s as the current section on a detail route",

@@ -169,49 +169,51 @@ export default async function Deployments({
         </p>
       )}
       {view === "board" ? (
-        <div className="min-w-0 max-w-full overflow-x-auto pb-3">
-          <div
-            className="grid min-w-250 grid-cols-6 items-stretch gap-2"
-            aria-label="Deployment stage board"
-          >
-            {deploymentStages.map((stage) => {
-              const items = deployments.filter(
-                (deployment) => deployment.stage === stage,
-              );
-              return (
-                <section
-                  key={stage}
-                  aria-label={stage}
-                  className="min-h-40 min-w-0 rounded-lg border border-border bg-secondary/45 p-2"
-                >
-                  <div className="mb-2.5 flex items-center justify-between gap-1">
-                    <h2 className="text-sm font-semibold">{stage}</h2>
-                    <span className="text-xs text-muted-foreground">
-                      {items.length}
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {items.length ? (
-                      items.map((deployment) => (
-                        <BoardCard
-                          key={deployment.id}
-                          deployment={deployment}
-                        />
-                      ))
-                    ) : (
-                      <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
-                        No deployments
-                      </p>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
+        <Card className="frame max-w-full min-w-0">
+          <div className="min-w-0 max-w-full overflow-x-auto p-1.5">
+            <div
+              className="grid min-w-250 grid-cols-6 items-stretch gap-2"
+              aria-label="Deployment stage board"
+            >
+              {deploymentStages.map((stage) => {
+                const items = deployments.filter(
+                  (deployment) => deployment.stage === stage,
+                );
+                return (
+                  <section
+                    key={stage}
+                    aria-label={stage}
+                    className="min-h-40 min-w-0 rounded-lg border border-border bg-secondary/45 p-2"
+                  >
+                    <div className="mb-2.5 flex items-center justify-between gap-1">
+                      <h2 className="text-sm font-semibold">{stage}</h2>
+                      <span className="text-xs text-muted-foreground">
+                        {items.length}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {items.length ? (
+                        items.map((deployment) => (
+                          <BoardCard
+                            key={deployment.id}
+                            deployment={deployment}
+                          />
+                        ))
+                      ) : (
+                        <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
+                          No deployments
+                        </p>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </Card>
       ) : (
         deployments.length > 0 && (
-          <Card className="overflow-hidden">
+          <Card className="frame overflow-hidden">
             <div className="overflow-x-auto">
               <table
                 aria-label="Deployments"

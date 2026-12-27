@@ -107,8 +107,7 @@ export function ContactsPanel({
             id="contacts-heading"
             className="flex items-center gap-2 font-semibold"
           >
-            <ContactsIcon aria-hidden className="size-4 text-primary" />{" "}
-            Contacts
+            <ContactsIcon aria-hidden className="size-4 text-link" /> Contacts
           </h2>
           <button
             type="button"

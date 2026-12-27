@@ -21,6 +21,7 @@ function recordPath({ accountId, deploymentId }: ScopedRecord) {
     : `/accounts/${accountId}`;
 }
 
+export const newFollowUpEvent = "rigour:new-follow-up";
 export const quickAddLabels = {
   activity: "Log Activity",
   ask: "New Ask",
@@ -76,11 +77,13 @@ function Select({
 
 export function QuickAdd({
   kind,
+  initialActivityKind,
   onBack,
   onSaving,
   onSave,
 }: {
   kind: QuickAddKind;
+  initialActivityKind?: (typeof activityKinds)[number];
   onBack: () => void;
   onSaving: (saving: boolean) => void;
   onSave: (confirmation: QuickAddConfirmation) => void;
@@ -89,7 +92,9 @@ export function QuickAdd({
   const [options, setOptions] = useState<Options | null>(null);
   const [optionError, setOptionError] = useState("");
   const [accountId, setAccountId] = useState("");
-  const [activityKind, setActivityKind] = useState<string>("Note");
+  const [activityKind, setActivityKind] = useState<string>(
+    initialActivityKind ?? "Note",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);

@@ -19,7 +19,7 @@ const secondary =
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50";
 const pill =
-  "inline-flex flex-wrap items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-primary hover:bg-secondary";
+  "inline-flex flex-wrap items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-link hover:bg-secondary";
 const dateTime = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -244,7 +244,7 @@ export function ActivityPanel({
                   <li key={entry.id} className="relative flex gap-3 px-5 py-4">
                     <span
                       aria-hidden
-                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary/75 ring-4 ring-secondary"
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-muted-foreground ring-4 ring-secondary"
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <Summary content={entry.summary} />

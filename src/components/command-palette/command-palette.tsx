@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { SearchItem, SearchResults } from "@/lib/search";
 import {
+  newFollowUpEvent,
   QuickAdd,
   quickAddLabels,
   type QuickAddConfirmation,
@@ -53,6 +54,7 @@ export function CommandPalette() {
   const saving = useRef(false);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<QuickAddKind | null>(null);
+  const [followUp, setFollowUp] = useState(false);
   const [value, setValue] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
@@ -79,7 +81,7 @@ export function CommandPalette() {
     items.find(({ key }) => key === activeKey) ??
     (query ? matched.find(({ items }) => items.length)?.items[0] : actions[0]);
 
-  function show() {
+  function show(initialForm: QuickAddKind | null = null) {
     const modal = dialog.current;
     if (!modal || document.querySelector("dialog[open]")) return;
     wasFocused.current =
@@ -89,7 +91,8 @@ export function CommandPalette() {
     setSearch(null);
     setValue("");
     setActiveKey(null);
-    setForm(null);
+    setForm(initialForm);
+    setFollowUp(initialForm === "activity");
     modal.showModal();
     setOpen(true);
     input.current?.focus();
@@ -110,8 +113,13 @@ export function CommandPalette() {
         if (!saving.current) dialog.current.close();
       } else show();
     }
+    const newFollowUp = () => show("activity");
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    window.addEventListener(newFollowUpEvent, newFollowUp);
+    return () => {
+      window.removeEventListener("keydown", shortcut);
+      window.removeEventListener(newFollowUpEvent, newFollowUp);
+    };
   }, []);
 
   useEffect(() => {
@@ -156,6 +164,7 @@ export function CommandPalette() {
   function select(item: Command) {
     if ("kind" in item) {
       setForm(item.kind);
+      setFollowUp(false);
     } else {
       dialog.current?.close();
       router.push(item.href);
@@ -203,10 +212,10 @@ export function CommandPalette() {
         onClick={() => select(item)}
         className={cn(
           "flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-sm hover:bg-secondary",
-          active && "bg-secondary text-primary",
+          active && "bg-secondary text-link",
         )}
       >
-        <Icon aria-hidden className="size-4 shrink-0 text-primary" />
+        <Icon aria-hidden className="size-4 shrink-0 text-link" />
         <span className="min-w-0 flex-1 truncate font-medium">
           {item.label}
         </span>
@@ -224,12 +233,12 @@ export function CommandPalette() {
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={show}
-        className="mt-5 flex min-h-10 w-full items-center gap-2 rounded-lg border border-border bg-background px-2.5 text-sm text-muted-foreground hover:bg-secondary hover:text-primary"
+        onClick={() => show()}
+        className="mt-5 flex min-h-10 w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-[13px] whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-link"
       >
         <Search aria-hidden className="size-4 shrink-0" />
         <span className="flex-1 text-left">Search / Quick add</span>
-        <kbd className="rounded border border-border bg-card px-1.5 py-0.5 text-xs whitespace-nowrap">
+        <kbd className="rounded border border-border bg-card px-1 py-0.5 text-[10px] whitespace-nowrap">
           {shortcutHint}
         </kbd>
       </button>
@@ -250,6 +259,7 @@ export function CommandPalette() {
             <QuickAdd
               key={form}
               kind={form}
+              initialActivityKind={followUp ? "Follow-up" : undefined}
               onBack={() => setForm(null)}
               onSaving={(value) => {
                 saving.current = value;
@@ -264,7 +274,7 @@ export function CommandPalette() {
           ) : (
             <>
               <div className="flex items-center gap-3 border-b border-border px-4 py-2">
-                <Search aria-hidden className="size-5 shrink-0 text-primary" />
+                <Search aria-hidden className="size-5 shrink-0 text-link" />
                 <input
                   ref={input}
                   role="combobox"
@@ -303,7 +313,7 @@ export function CommandPalette() {
                   <ul role="group" aria-label="Quick actions">
                     <li
                       role="presentation"
-                      className="px-2.5 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                      className="px-2.5 py-1.5 text-xs font-semibold text-muted-foreground"
                     >
                       Quick actions
                     </li>
@@ -320,7 +330,7 @@ export function CommandPalette() {
                       >
                         <li
                           role="presentation"
-                          className="px-2.5 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                          className="px-2.5 py-1.5 text-xs font-semibold text-muted-foreground"
                         >
                           {label}
                         </li>
@@ -382,7 +392,7 @@ export function CommandPalette() {
             <Link
               href={confirmation.href}
               onClick={() => setConfirmation(null)}
-              className="font-medium text-primary underline underline-offset-4"
+              className="font-medium text-link underline underline-offset-4"
             >
               {confirmation.linkLabel}
             </Link>

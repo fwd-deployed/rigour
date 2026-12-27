@@ -12,7 +12,7 @@ export function SegmentedNav({
   return (
     <nav
       aria-label={label}
-      className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1"
+      className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-0.75"
     >
       {items.map(({ href, label, active }) => (
         <Link
@@ -20,10 +20,10 @@ export function SegmentedNav({
           href={href}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium",
+            "inline-flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-xs font-semibold",
             active
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:bg-secondary",
+              ? "border-border bg-card text-foreground"
+              : "text-muted-foreground hover:bg-card",
           )}
         >
           {label}

@@ -14,7 +14,7 @@ export function Breadcrumb({
         <li className="shrink-0">
           <Link
             href={parent.href}
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-link hover:underline"
           >
             {parent.label}
           </Link>

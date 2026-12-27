@@ -70,7 +70,7 @@ export default async function AccountDetail({
       />
       <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold break-words sm:text-4xl">
             {account.name}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -153,7 +153,7 @@ export default async function AccountDetail({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm text-primary hover:bg-secondary"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm text-link hover:bg-secondary"
                 >
                   {label} <ExternalLink aria-hidden className="size-3.5" />
                 </a>
@@ -167,11 +167,11 @@ export default async function AccountDetail({
             id="environment-heading"
             className="mb-3 flex items-center gap-2 font-semibold"
           >
-            <BookOpen aria-hidden className="size-4 text-primary" /> Environment
+            <BookOpen aria-hidden className="size-4 text-link" /> Environment
             notes
           </h2>
           {account.environmentNotes ? (
-            <div className="space-y-3 text-sm leading-relaxed break-words text-muted-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:border-border [&_blockquote]:ps-3 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ms-5 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc">
+            <div className="space-y-3 text-sm leading-relaxed break-words text-muted-foreground [&_a]:text-link [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:border-border [&_blockquote]:ps-3 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ms-5 [&_ol]:list-decimal [&_pre]:overflow-auto [&_ul]:list-disc">
               <Markdown
                 skipHtml
                 disallowedElements={["img"]}
@@ -194,7 +194,7 @@ export default async function AccountDetail({
             id="account-deployments-heading"
             className="flex items-center gap-2 p-5 font-semibold"
           >
-            <DeploymentsIcon aria-hidden className="size-4 text-primary" />{" "}
+            <DeploymentsIcon aria-hidden className="size-4 text-link" />{" "}
             Deployments
           </h2>
           {deployments.length ? (
