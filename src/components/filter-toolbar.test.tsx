@@ -91,8 +91,8 @@ describe("FilterToolbar", () => {
     expect(markup).toContain('aria-label="Apply filters"');
     expect(markup).not.toContain("<form");
     expect(markup).toContain("Edit filter: Status: Open");
-    expect(markup).toContain(
-      'href="/accounts/a?tab=asks&amp;q=external">Clear all',
+    expect(markup).toMatch(
+      /aria-label="Clear all"[^>]*href="\/accounts\/a\?tab=asks&amp;q=external"/,
     );
   });
 });

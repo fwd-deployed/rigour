@@ -10,6 +10,7 @@ import {
   healthValues,
   tierValues,
 } from "@/lib/accounts";
+import { tooltip } from "@/lib/tooltip";
 
 type EditableAccount = AccountFields & { id: string };
 type Mode = "edit" | "archive";
@@ -97,20 +98,21 @@ export function AccountActions({
           <button
             type="button"
             onClick={() => open("edit")}
-            aria-label={detail ? undefined : `Edit ${account.name}`}
+            {...tooltip("Edit", detail ? "Edit" : `Edit ${account.name}`)}
             className={`${button} ${detail ? "border border-border bg-card hover:bg-secondary" : "px-2 text-muted-foreground hover:bg-secondary"}`}
           >
             <Pencil aria-hidden className="size-4" />
-            {detail && "Edit"}
           </button>
           <button
             type="button"
             onClick={() => open("archive")}
-            aria-label={detail ? undefined : `Archive ${account.name}`}
+            {...tooltip(
+              "Archive",
+              detail ? "Archive" : `Archive ${account.name}`,
+            )}
             className={`${button} ${detail ? "border border-border bg-card hover:bg-secondary" : "px-2 text-muted-foreground hover:bg-secondary"}`}
           >
             <Archive aria-hidden className="size-4" />
-            {detail && "Archive"}
           </button>
         </>
       ) : (
@@ -137,7 +139,7 @@ export function AccountActions({
               <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
               <button
                 type="button"
-                aria-label="Close dialog"
+                {...tooltip("Close", "Close dialog")}
                 disabled={busy}
                 onClick={() => dialog.current?.close()}
                 className="rounded-md p-2 text-muted-foreground hover:bg-secondary"

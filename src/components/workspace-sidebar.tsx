@@ -11,6 +11,9 @@ import {
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./brand";
 import { CommandPalette } from "./command-palette/command-palette";
+import type { WorkspaceUser } from "@/lib/auth-store";
+import type { Theme } from "@/lib/theme";
+import { SidebarAccount } from "./sidebar-account";
 
 export const workspaceLinks = [
   { href: "/", label: "Command Center", icon: CommandCenterPixelIcon },
@@ -27,7 +30,13 @@ export function isWithin(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }
 
-export function WorkspaceSidebar() {
+export function WorkspaceSidebar({
+  user,
+  initialTheme = "light",
+}: {
+  user: WorkspaceUser;
+  initialTheme?: Theme;
+}) {
   const pathname = usePathname();
 
   return (
@@ -38,7 +47,7 @@ export function WorkspaceSidebar() {
       <CommandPalette />
       <nav
         aria-label="Workspace navigation"
-        className="mt-5 grid grid-cols-2 gap-1 md:grid-cols-1"
+        className="mt-1 grid grid-cols-2 gap-1 md:grid-cols-1"
       >
         {workspaceLinks.map(({ href, label, icon: Icon }) => {
           const exact = pathname === href;
@@ -59,6 +68,7 @@ export function WorkspaceSidebar() {
           );
         })}
       </nav>
+      <SidebarAccount user={user} initialTheme={initialTheme} />
     </aside>
   );
 }

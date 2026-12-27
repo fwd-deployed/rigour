@@ -12,6 +12,7 @@ import {
   contactPersonaVariants,
   type ContactFields,
 } from "@/lib/contacts";
+import { tooltip } from "@/lib/tooltip";
 
 type ContactRow = ContactFields & { id: string };
 type DialogMode =
@@ -118,7 +119,7 @@ export function ContactsPanel({
           </button>
         </div>
         {contacts.length ? (
-          <ul className="divide-y divide-border border-t border-border">
+          <ul className="rows divide-y divide-border border-t border-border">
             {contacts.map((row) => (
               <li
                 key={row.id}
@@ -151,7 +152,7 @@ export function ContactsPanel({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    aria-label={`Edit ${row.name}`}
+                    {...tooltip("Edit", `Edit ${row.name}`)}
                     onClick={() => open({ kind: "edit", contact: row })}
                     className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
                   >
@@ -159,7 +160,7 @@ export function ContactsPanel({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Delete ${row.name}`}
+                    {...tooltip("Delete", `Delete ${row.name}`)}
                     onClick={() => open({ kind: "delete", contact: row })}
                     className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
                   >
@@ -191,7 +192,7 @@ export function ContactsPanel({
               <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
               <button
                 type="button"
-                aria-label="Close dialog"
+                {...tooltip("Close", "Close dialog")}
                 disabled={busy}
                 onClick={() => dialog.current?.close()}
                 className="rounded-md p-2 text-muted-foreground hover:bg-secondary"

@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
 import type { ActivityDetails } from "@/lib/activity-store";
+import { tooltip } from "@/lib/tooltip";
 
 const input =
   "min-h-9 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-normal";
@@ -182,7 +183,7 @@ export function ActivityPanel({
             </p>
           )}
           {openFollowups.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="rows divide-y divide-border">
               {openFollowups.map((followup) => {
                 const overdue =
                   followup.dueAt !== null && +followup.dueAt < now;
@@ -208,9 +209,9 @@ export function ActivityPanel({
                       className={secondary}
                       type="button"
                       onClick={() => void complete(followup.id)}
+                      {...tooltip("Mark follow-up done")}
                     >
-                      <Check aria-hidden className="size-4" /> Mark follow-up
-                      done
+                      <Check aria-hidden className="size-4" />
                     </button>
                   </li>
                 );
@@ -233,7 +234,7 @@ export function ActivityPanel({
         </div>
         <Card className="overflow-hidden">
           {timeline.length ? (
-            <ol className="divide-y divide-border">
+            <ol className="rows divide-y divide-border">
               {timeline.map((entry) => {
                 const done =
                   entry.completedAt !== null || doneIds.includes(entry.id);

@@ -198,7 +198,7 @@ export default async function AccountDetail({
             Deployments
           </h2>
           {deployments.length ? (
-            <ul className="divide-y divide-border border-t border-border">
+            <ul className="rows divide-y divide-border border-t border-border">
               {deployments.map((deployment) => (
                 <li
                   key={deployment.id}

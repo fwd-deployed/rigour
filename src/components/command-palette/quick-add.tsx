@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { healthValues, tierValues } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
 import { askKinds, askPriorities, askWaitingOnOptions } from "@/lib/asks";
 import { disambiguateOptions } from "@/lib/quick-add-options";
+import { tooltip } from "@/lib/tooltip";
 
 export type QuickAddKind = "activity" | "ask" | "account";
 type ScopedRecord = { accountId: string; deploymentId: string | null };
@@ -197,7 +198,7 @@ export function QuickAdd({
         <button
           ref={first}
           type="button"
-          aria-label="Back to search"
+          {...tooltip("Back", "Back to search")}
           onClick={onBack}
           disabled={busy}
           className="rounded-md p-2 text-muted-foreground hover:bg-secondary disabled:opacity-60"
@@ -215,13 +216,14 @@ export function QuickAdd({
             {optionError}{" "}
             <button
               type="button"
-              className="font-medium underline"
+              {...tooltip("Retry")}
+              className="inline-grid place-items-center align-middle"
               onClick={() => {
                 setOptionError("");
                 setAttempt((value) => value + 1);
               }}
             >
-              Retry
+              <RotateCw aria-hidden className="size-4" />
             </button>
           </p>
         ) : (

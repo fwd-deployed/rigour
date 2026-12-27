@@ -9,6 +9,8 @@ import {
   Flag,
   MoonStar,
   Plus,
+  User,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,6 +33,7 @@ import {
 } from "@/lib/accounts";
 import { goLiveHorizon } from "@/lib/deployments";
 import type { CommandCenterData, TriageScope } from "@/lib/command-center";
+import { tooltip } from "@/lib/tooltip";
 
 const link = "font-medium text-link hover:underline";
 const muted = "text-xs text-muted-foreground";
@@ -97,7 +100,7 @@ function Queue({
         <span className={muted}>{count}</span>
       </div>
       {count ? (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="rows divide-y divide-border border-t border-border">
           {children}
         </ul>
       ) : (
@@ -249,10 +252,16 @@ export function TriageDashboard({
           <SegmentedNav
             label="Triage scope"
             items={[
-              { href: "/", label: "All", active: scope === "all" },
+              {
+                href: "/",
+                name: "All",
+                label: <Users aria-hidden className="size-4" />,
+                active: scope === "all",
+              },
               {
                 href: "/?scope=mine",
-                label: "My Accounts",
+                name: "My Accounts",
+                label: <User aria-hidden className="size-4" />,
                 active: scope === "mine",
               },
             ]}
@@ -338,10 +347,11 @@ export function TriageDashboard({
                 </div>
                 <button
                   type="button"
+                  {...tooltip("Mark Done")}
                   className={button}
                   onClick={() => void dismiss("followups", item.id)}
                 >
-                  <Check aria-hidden className="size-3.5" /> Mark Done
+                  <Check aria-hidden className="size-3.5" />
                 </button>
               </li>
             ))}
@@ -375,13 +385,13 @@ export function TriageDashboard({
                     )}
                     {accountLinkOut(item.externalUrl) && (
                       <a
-                        className={`inline-flex items-center gap-1 ${link}`}
+                        {...tooltip("External link")}
+                        className={`inline-flex items-center ${link}`}
                         href={accountLinkOut(item.externalUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        External link{" "}
-                        <ArrowUpRight aria-hidden className="size-3" />
+                        <ArrowUpRight aria-hidden className="size-3.5" />
                       </a>
                     )}
                     <span>Waiting on {item.waitingOn}</span>
@@ -389,10 +399,11 @@ export function TriageDashboard({
                 </div>
                 <button
                   type="button"
+                  {...tooltip("Resolve")}
                   className={button}
                   onClick={() => void dismiss("blockers", item.id)}
                 >
-                  <Check aria-hidden className="size-3.5" /> Resolve
+                  <Check aria-hidden className="size-3.5" />
                 </button>
               </li>
             ))}
@@ -424,10 +435,10 @@ export function TriageDashboard({
                 </div>
                 <Link
                   href={`/accounts/${item.id}`}
-                  aria-label={`Open ${item.name}`}
+                  {...tooltip("Open account", `Open ${item.name}`)}
                   className={button}
                 >
-                  Open account <ArrowRight aria-hidden className="size-3.5" />
+                  <ArrowRight aria-hidden className="size-3.5" />
                 </Link>
               </li>
             ))}

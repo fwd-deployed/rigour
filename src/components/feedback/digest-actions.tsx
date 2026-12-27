@@ -3,6 +3,7 @@
 import { Check, Clipboard, Download, FileText } from "lucide-react";
 import { useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { tooltip } from "@/lib/tooltip";
 
 const button =
   "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-link hover:bg-secondary";
@@ -49,16 +50,27 @@ export function DigestActions({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={() => void copy()}>
+          <button
+            type="button"
+            {...tooltip(
+              status === "copied" ? "Copied" : "Copy Markdown Digest",
+            )}
+            className={button}
+            onClick={() => void copy()}
+          >
             {status === "copied" ? (
               <Check aria-hidden className="size-4" />
             ) : (
               <Clipboard aria-hidden className="size-4" />
             )}
-            {status === "copied" ? "Copied" : "Copy Markdown Digest"}
           </button>
-          <button type="button" className={button} onClick={download}>
-            <Download aria-hidden className="size-4" /> Download .md
+          <button
+            type="button"
+            {...tooltip("Download .md")}
+            className={button}
+            onClick={download}
+          >
+            <Download aria-hidden className="size-4" />
           </button>
         </div>
       </div>

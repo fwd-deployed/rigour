@@ -137,12 +137,8 @@ export default async function Deployments({
             return {
               href: queryHref("/deployments", nextQuery),
               active: view === key,
-              label: (
-                <>
-                  <Icon aria-hidden className="size-4" />
-                  {label}
-                </>
-              ),
+              name: label,
+              label: <Icon aria-hidden className="size-4" />,
             };
           })}
         />
@@ -191,7 +187,7 @@ export default async function Deployments({
                         {items.length}
                       </span>
                     </div>
-                    <div className="space-y-2">
+                    <div className="rows space-y-2">
                       {items.length ? (
                         items.map((deployment) => (
                           <BoardCard
@@ -232,7 +228,7 @@ export default async function Deployments({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="rows divide-y divide-border">
                   {deployments.map((deployment) => (
                     <tr key={deployment.id}>
                       <th

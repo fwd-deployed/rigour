@@ -29,6 +29,7 @@
   --input: #cbd6cc;
   --ring: var(--rigour-fern);
   --link: var(--primary);
+  --item: #3d5048;
   --radius: 0.5rem;
   --sidebar: #f8faf7;
   --stats: #fff;
@@ -49,6 +50,7 @@
   --primary: var(--rigour-lime);
   --primary-foreground: var(--rigour-night);
   --link: var(--foreground);
+  --item: #c2d1ca;
   --secondary: #14332a;
   --muted: #14332a;
   --muted-foreground: #9ab5a9;
@@ -124,6 +126,7 @@
 @layer components {
   .font-display {
     letter-spacing: -0.02em;
+    word-spacing: 0.1em;
   }
 }
 
@@ -161,6 +164,58 @@
   inset: auto 3px 3px auto;
   border-width: 0 1px 1px 0;
   border-end-end-radius: 3px;
+}
+
+[data-tooltip]:is(:hover, :focus-visible) {
+  anchor-name: --tooltip;
+  anchor-scope: --tooltip;
+}
+
+[data-tooltip]:focus-visible::after {
+  content: attr(data-tooltip);
+}
+
+@media (hover: hover) {
+  [data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+  }
+
+  :root:has([data-tooltip]:hover)
+    [data-tooltip]:focus-visible:not(:hover)::after {
+    display: none;
+  }
+}
+
+[data-tooltip]::after {
+  position: fixed;
+  position-anchor: --tooltip;
+  position-area: top;
+  position-try-fallbacks: flip-block;
+  z-index: 50;
+  width: max-content;
+  margin-block: 6px;
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--background);
+  padding: 4px 8px;
+  font: 500 11px/1.4 var(--font-sans);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:root:has(:popover-open) [popovertarget][data-tooltip]::after {
+  display: none;
+}
+
+.rows {
+  --foreground: var(--item);
+  --card-foreground: var(--item);
+  --link: var(--item);
+  color: var(--item);
+}
+
+.rows :is(.font-semibold, strong) {
+  font-weight: 500;
 }
 
 @media (forced-colors: none) {

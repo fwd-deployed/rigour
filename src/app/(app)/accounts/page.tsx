@@ -116,7 +116,7 @@ export default async function Accounts({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="rows divide-y divide-border">
                 {accounts.map((account) => (
                   <tr
                     key={account.id}

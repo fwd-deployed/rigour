@@ -19,6 +19,8 @@ import {
   type QuickAddConfirmation,
   type QuickAddKind,
 } from "./quick-add";
+import { SearchPixelIcon } from "@/components/icons";
+import { tooltip } from "@/lib/tooltip";
 
 type Command = { key: string; label: string; subtitle?: string | null } & (
   { href: string } | { kind: QuickAddKind }
@@ -233,12 +235,13 @@ export function CommandPalette() {
       <button
         type="button"
         aria-haspopup="dialog"
+        aria-label={`Search / Quick add ${shortcutHint}`}
         onClick={() => show()}
-        className="mt-5 flex min-h-10 w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-xs whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-link"
+        className="mt-5 flex min-h-11 w-full items-center gap-3 rounded-md border border-border bg-card px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
       >
-        <Search aria-hidden className="size-4 shrink-0" />
-        <span className="flex-1 text-left">Search / Quick add</span>
-        <kbd className="rounded border border-border bg-card px-1 py-0.5 text-[10px] whitespace-nowrap">
+        <SearchPixelIcon aria-hidden className="size-5.5 shrink-0" />
+        <span className="flex-1 text-left">Search</span>
+        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap">
           {shortcutHint}
         </kbd>
       </button>
@@ -298,7 +301,7 @@ export function CommandPalette() {
                 <button
                   type="button"
                   onClick={() => dialog.current?.close()}
-                  aria-label="Close palette"
+                  {...tooltip("Close", "Close palette")}
                   className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
                 >
                   <X aria-hidden className="size-4" />
@@ -310,7 +313,7 @@ export function CommandPalette() {
                   role="listbox"
                   aria-label="Commands and search results"
                 >
-                  <ul role="group" aria-label="Quick actions">
+                  <ul className="rows" role="group" aria-label="Quick actions">
                     <li
                       role="presentation"
                       className="px-2.5 py-1.5 text-xs font-semibold text-muted-foreground"
@@ -326,7 +329,7 @@ export function CommandPalette() {
                         key={label}
                         role="group"
                         aria-label={label}
-                        className="mt-2 border-t border-border pt-1"
+                        className="rows mt-2 border-t border-border pt-1"
                       >
                         <li
                           role="presentation"
@@ -399,7 +402,7 @@ export function CommandPalette() {
             <button
               type="button"
               onClick={() => setConfirmation(null)}
-              aria-label="Dismiss confirmation"
+              {...tooltip("Dismiss", "Dismiss confirmation")}
               className="rounded-md p-1 text-muted-foreground hover:bg-secondary"
             >
               <X aria-hidden className="size-4" />

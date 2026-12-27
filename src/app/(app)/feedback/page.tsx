@@ -28,6 +28,7 @@ import {
 } from "@/lib/feedback";
 import { toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
+import { tooltip } from "@/lib/tooltip";
 
 const priorityVariants = {
   P0: "danger",
@@ -150,7 +151,7 @@ export default async function Feedback({
         </div>
         <Card className="frame overflow-hidden">
           {items.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="rows divide-y divide-border">
               {items.map((item) => {
                 const issue = accountLinkOut(item.externalUrl);
                 const priorityVariant =
@@ -223,10 +224,10 @@ export default async function Feedback({
                       <a
                         className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-link hover:bg-secondary"
                         href={issue}
+                        {...tooltip(trackerLabel(issue))}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {trackerLabel(issue)}{" "}
                         <ArrowUpRight aria-hidden className="size-3.5" />
                       </a>
                     )}

@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowLeft, Check, ChevronRight, ListFilter, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  FilterX,
+  ListFilter,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import {
   useId,
@@ -9,6 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { tooltip } from "@/lib/tooltip";
 
 type Chip = {
   label: string;
@@ -61,7 +69,7 @@ export function FilterMenu({
     return (
       <Link
         href={removeHref}
-        aria-label={`Remove filter: ${label}: ${value}`}
+        {...tooltip("Remove filter", `Remove filter: ${label}: ${value}`)}
         className="grid w-7 shrink-0 place-items-center rounded-e-md border-s border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
       >
         <X aria-hidden className="size-3.5" />
@@ -76,12 +84,12 @@ export function FilterMenu({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <button
         type="button"
-        aria-label={triggerLabel}
+        {...tooltip("Filter", triggerLabel)}
         popoverTarget={id}
         onClick={() => browse()}
         className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium hover:bg-secondary"
       >
-        <ListFilter aria-hidden className="size-4" /> Filter
+        <ListFilter aria-hidden className="size-4" />
       </button>
       <div
         ref={popover}
@@ -182,9 +190,10 @@ export function FilterMenu({
           )}
           <Link
             href={clearHref}
-            className="inline-flex min-h-8 items-center px-1 text-xs font-medium text-muted-foreground hover:text-link hover:underline"
+            {...tooltip("Clear all")}
+            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
           >
-            Clear all
+            <FilterX aria-hidden className="size-4" />
           </Link>
         </div>
       )}

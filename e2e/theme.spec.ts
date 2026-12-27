@@ -21,6 +21,10 @@ test("keep the chosen theme and start a follow-up from the command center", asyn
   await expect(dialog.getByLabel("Due date")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Switch to Mist Parchment" }).click();
+  await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page
+    .getByRole("region", { name: "Account actions" })
+    .getByRole("button", { name: "Switch to Mist Parchment" })
+    .click();
   await expect(html).not.toHaveClass(/dark/);
 });
