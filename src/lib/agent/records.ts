@@ -60,7 +60,7 @@ const textLength = 900;
 const fields = (entries: [string, unknown][]) =>
   entries
     .filter(
-      ([, value]) => value !== null && value !== undefined && value !== "",
+      ([, value]) => ![null, undefined, false, ""].includes(value as never),
     )
     .map(([name, value]) => `${name}: ${value}`)
     .join("\n");
@@ -239,6 +239,11 @@ export async function recordSources(
         ["Account", names.get(row.accountId)],
         ["Date", day(row.occurredAt)],
         ["Due", row.dueAt && day(row.dueAt)],
+        [
+          "Status",
+          row.kind === "Follow-up" &&
+            (row.completedAt ? `Completed ${day(row.completedAt)}` : "Open"),
+        ],
       ]),
     })),
   ];

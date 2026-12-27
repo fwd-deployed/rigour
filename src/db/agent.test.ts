@@ -344,6 +344,32 @@ describe.skipIf(!connectionString)("Context agent", () => {
     expect(await promptFor("quokka")).toContain("quokka thread");
   });
 
+  it("says whether a follow-up is still open", async () => {
+    const [{ id: authorId }] = await db.select().from(schema.users);
+    const followUp = (summary: string, completedAt: Date | null) => ({
+      accountId,
+      authorId,
+      kind: "Follow-up" as const,
+      summary,
+      occurredAt: new Date(),
+      completedAt,
+    });
+    await db
+      .insert(schema.activities)
+      .values([
+        followUp("pangolin pending", null),
+        followUp("pangolin finished", new Date("2026-01-02")),
+      ]);
+    const prompt = await promptFor("pangolin follow-ups", {
+      type: "account",
+      id: accountId,
+    });
+    expect(prompt).toMatch(/pangolin pending[^<]*Status: Open/);
+    expect(prompt).toMatch(
+      /pangolin finished[^<]*Status: Completed 2026-01-02/,
+    );
+  });
+
   it("validates requests and scopes", async () => {
     const body = { messages: [{ role: "user", content: "Hi" }] };
     expect(
