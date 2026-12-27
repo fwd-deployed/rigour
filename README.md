@@ -10,7 +10,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It aims to g
 
 Rigour includes a Command Center for triage, account and deployment workflows, Cmd+K search and quick-add, Product Feedback, and Markdown exports.
 
-Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM.
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM.
 
 ## Quick start
 

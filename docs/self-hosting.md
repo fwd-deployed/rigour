@@ -13,9 +13,10 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    DATABASE_URL=postgresql://rigour:<same database password>@postgres:5432/rigour
    SESSION_SECRET=<separate generated session secret>
    APP_URL=https://crm.example.com
+   INTEGRATION_ENCRYPTION_KEY=<another generated secret>
    ```
 
-   `DATABASE_URL` is read by the app and migration tools. If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
+   `DATABASE_URL` is read by the app and migration tools. If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` (64 hex characters) encrypts stored integration tokens; keep it stable and back it up separately, because tokens cannot be decrypted without it. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
 
 2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app:
 
@@ -56,5 +57,17 @@ Test restoration into an **empty, isolated** staging database. With the staging 
 docker compose --env-file .env.production -f compose.production.yml exec -T postgres \
   pg_restore -U rigour -d rigour --exit-on-error < rigour-YYYY-MM-DD.dump
 ```
+
+### Moving from `postgres:16-alpine` to pgvector
+
+The Compose files now use a Debian-based pgvector image with the same PostgreSQL major version, so the data volume is reused. Its text sort order differs from Alpine's, so existing text indexes must be rebuilt. Stop the app, take a backup, then run:
+
+```sh
+docker compose --env-file .env.production -f compose.production.yml up -d --wait postgres
+docker compose --env-file .env.production -f compose.production.yml exec -T postgres \
+  psql -U rigour -d rigour -c 'REINDEX DATABASE rigour;'
+```
+
+Then run the migration and app startup commands above. A PostgreSQL server you manage yourself needs pgvector installed, and the migration role must be allowed to run `CREATE EXTENSION vector`.
 
 For upgrades, stop writes, take a backup, check out the new release, and rerun the migration and app startup commands above. Confirm health, login, and a representative workflow before reopening access. Rollback after an incompatible migration requires restoring the matching database backup, not just restarting the old image. Do not use `down -v` unless you intend to delete the database volume.
