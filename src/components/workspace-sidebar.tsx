@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Server } from "lucide-react";
 import {
   AccountsPixelIcon,
   CommandCenterPixelIcon,
-  DeploymentsPixelIcon,
+  UseCasesPixelIcon,
   ProductFeedbackPixelIcon,
 } from "./icons";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,8 @@ import { SidebarAccount } from "./sidebar-account";
 export const workspaceLinks = [
   { href: "/", label: "Command Center", icon: CommandCenterPixelIcon },
   { href: "/accounts", label: "Accounts", icon: AccountsPixelIcon },
-  { href: "/deployments", label: "Deployments", icon: DeploymentsPixelIcon },
+  { href: "/use-cases", label: "Use Cases", icon: UseCasesPixelIcon },
+  { href: "/deployments", label: "Deployments", icon: Server },
   {
     href: "/feedback",
     label: "Product Feedback",

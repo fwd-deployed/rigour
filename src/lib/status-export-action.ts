@@ -4,19 +4,16 @@ import { getAccount } from "./account-store";
 import { isUuid } from "./accounts";
 import { listActivities } from "./activity-store";
 import { listAsks } from "./ask-store";
-import { getDeployment, listDeployments } from "./deployment-store";
+import { getUseCase, listUseCases } from "./use-case-store";
 import { currentUser } from "./session";
 import {
   generateAccountStatusMarkdown,
-  generateDeploymentStatusMarkdown,
+  generateUseCaseStatusMarkdown,
   recentStatusActivityLimit,
   statusExportFilename,
 } from "./status-export";
 
-async function statusHistory(scope: {
-  accountId: string;
-  deploymentId?: string;
-}) {
+async function statusHistory(scope: { accountId: string; useCaseId?: string }) {
   const [asks, followUps, recentActivity] = await Promise.all([
     listAsks(scope),
     listActivities({ ...scope, openFollowups: true }),
@@ -26,7 +23,7 @@ async function statusHistory(scope: {
 }
 
 export async function loadStatusExport(
-  kind: "account" | "deployment",
+  kind: "account" | "useCase",
   id: string,
 ) {
   if (!(await currentUser()) || typeof id !== "string" || !isUuid(id))
@@ -35,32 +32,32 @@ export async function loadStatusExport(
   if (kind === "account") {
     const account = await getAccount(id);
     if (!account) return null;
-    const [deployments, history] = await Promise.all([
-      listDeployments({ accountId: account.id }),
+    const [useCases, history] = await Promise.all([
+      listUseCases({ accountId: account.id }),
       statusHistory({ accountId: account.id }),
     ]);
     return {
       markdown: generateAccountStatusMarkdown(
-        { account, deployments, ...history },
+        { account, useCases, ...history },
         generatedAt,
       ),
       filename: statusExportFilename(account.name, generatedAt),
     };
   }
-  if (kind !== "deployment") return null;
-  const deployment = await getDeployment(id);
-  if (!deployment) return null;
-  const account = await getAccount(deployment.accountId);
+  if (kind !== "useCase") return null;
+  const useCase = await getUseCase(id);
+  if (!useCase) return null;
+  const account = await getAccount(useCase.accountId);
   if (!account) return null;
   const history = await statusHistory({
     accountId: account.id,
-    deploymentId: deployment.id,
+    useCaseId: useCase.id,
   });
   return {
-    markdown: generateDeploymentStatusMarkdown(
-      { account, deployment, ...history },
+    markdown: generateUseCaseStatusMarkdown(
+      { account, useCase, ...history },
       generatedAt,
     ),
-    filename: statusExportFilename(deployment.title, generatedAt),
+    filename: statusExportFilename(useCase.title, generatedAt),
   };
 }

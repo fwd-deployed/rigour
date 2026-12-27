@@ -8,7 +8,7 @@ Rigour is a single Next.js application. Next.js serves the workspace, sign-in pa
 flowchart LR
     Browser["Browser: workspace UI and command palette"]
     subgraph Next["Next.js App Router"]
-        Pages["Protected pages: Command Center, Accounts, Deployments, Product Feedback"]
+        Pages["Protected pages: Command Center, Accounts, Use Cases, Deployments, Product Feedback"]
         Access["Signup, login, and auth routes"]
         Api["Protected record and search APIs"]
         Export["Status export server action"]
@@ -50,38 +50,41 @@ flowchart LR
 
 The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session cookie to look up the user. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
 
-| Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                                 | The [Command Center](../src/lib/command-center.ts) reads open follow-ups, unresolved blockers, quiet accounts with active deployments, and go-live targets for deployments in Scoping, Validation, or Building. `?scope=mine` filters by FDE ownership. Completing a follow-up or resolving a blocker updates the underlying record via its API. |
-| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage account details and contacts, and view related deployments. Account detail has Overview, Asks, and Activity tabs.                                                                                                                                                                                             |
-| `/deployments`, `/deployments/[id]` | Browse the stage board or list, create a deployment, and manage its details. Deployment detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that deployment.                                                                                                                                                     |
-| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                                                                 |
+| Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                 | The [Command Center](../src/lib/command-center.ts) reads open follow-ups, unresolved blockers, quiet accounts with active use cases, and go-live targets for use cases in Scoping, Validation, or Building. `?scope=mine` filters by FDE ownership. Completing a follow-up or resolving a blocker updates the underlying record via its API. |
+| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage account details and contacts, and view related use cases. Account detail has Overview, Asks, Activity, and Deployments tabs.                                                                                                                                                                              |
+| `/use-cases`, `/use-cases/[id]`     | Browse the stage board or list, create a use case, and manage its details. Use Case detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that use case.                                                                                                                                                       |
+| `/deployments`, `/deployments/[id]` | Filter and manage per-account infrastructure, networking, connectors and private links, and see which use cases run there.                                                                                                                                                                                                                   |
+| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                                                             |
 
-The workspace shell has a [sidebar](../src/components/workspace-sidebar.tsx) with pixel icons and an active section highlight, and a [top bar](../src/components/workspace-topbar.tsx) showing the `Workspace > section` breadcrumb. The [sidebar footer](../src/components/sidebar-account.tsx) houses the theme switch and avatar menu; the menu also offers a theme switch and **Sign Out**. Some secondary actions, such as triage scope and status export, use icon buttons or links with tooltips and accessible names.
+The workspace shell has a [sidebar](../src/components/workspace-sidebar.tsx) with navigation icons and an active section highlight, and a [top bar](../src/components/workspace-topbar.tsx) showing the `Workspace > section` breadcrumb. The [sidebar footer](../src/components/sidebar-account.tsx) shows the signed-in user's avatar, name, and email. It opens the account menu, which contains the theme switch and **Sign Out**.
 
-Select **Search** in the sidebar or press Cmd+K or Ctrl+K to open the [command palette](../src/components/command-palette/command-palette.tsx). Results from the search API link to account, deployment, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
+Some secondary actions, such as triage scope and status export, use icon buttons or links with accessible names. Shared [tooltip styles](../src/app/globals.css) keep the account menu, theme, scope, and row action tooltips consistent. The Command Center scope icon represents the current scope: multiple people for all accounts and one person for **My Accounts**. Its tooltip identifies the scope it switches to.
 
-Accounts, Deployments, and Product Feedback share a [filter toolbar](../src/components/filter-toolbar.tsx). It stores search and filter selections in the URL query string and shows removable chips for active selections.
+Select **Search** in the sidebar or press Cmd+K or Ctrl+K to open the [command palette](../src/components/command-palette/command-palette.tsx). Results from the search API link to account, use case, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
+
+Accounts, Use Cases, and Product Feedback share a [filter toolbar](../src/components/filter-toolbar.tsx). It stores search and filter selections in the URL query string and shows removable chips for active selections.
 
 ### Record and search APIs
 
 These [route handlers](../src/app/api/) check the session independently of the workspace layout. Server-rendered pages query the stores directly rather than making requests to their own APIs.
 
-| Path                                          | Methods            |
-| --------------------------------------------- | ------------------ |
-| `/api/accounts`, `/api/deployments`           | GET, POST          |
-| `/api/accounts/[id]`, `/api/deployments/[id]` | GET, PATCH, DELETE |
-| `/api/accounts/[id]/contacts`                 | GET, POST          |
-| `/api/accounts/[id]/contacts/[contactId]`     | PATCH, DELETE      |
-| `/api/asks`, `/api/activities`                | GET, POST          |
-| `/api/asks/[id]`, `/api/activities/[id]`      | PATCH, DELETE      |
-| `/api/search?q=...`                           | GET                |
+| Path                                                                 | Methods            |
+| -------------------------------------------------------------------- | ------------------ |
+| `/api/accounts`, `/api/use-cases`, `/api/deployments`                | GET, POST          |
+| `/api/accounts/[id]`, `/api/use-cases/[id]`, `/api/deployments/[id]` | GET, PATCH, DELETE |
+| `/api/accounts/[id]/contacts`                                        | GET, POST          |
+| `/api/accounts/[id]/contacts/[contactId]`                            | PATCH, DELETE      |
+| `/api/asks`, `/api/activities`                                       | GET, POST          |
+| `/api/asks/[id]`, `/api/activities/[id]`                             | PATCH, DELETE      |
+| `/api/search?q=...`                                                  | GET                |
 
-Account DELETE archives rather than deleting the row. Activity entries can link to a deployment and an ask, and only Follow-up entries can have a due date or be marked complete.
+Account DELETE archives rather than deleting the row. Activity entries can link to a use case and an ask, and only Follow-up entries can have a due date or be marked complete.
 
 ### Markdown exports
 
-**Export Status** on an account or deployment overview calls the authenticated [status export server action](../src/lib/status-export-action.ts), not a public export API. It reads the selected record, scoped asks, open follow-ups, and the five most recent activity entries. The account report also includes its deployments. Both status reports and the feedback digest can be previewed, copied, or downloaded as `.md` in the browser.
+**Export Status** on an account or use case overview calls the authenticated [status export server action](../src/lib/status-export-action.ts), not a public export API. It reads the selected record, scoped asks, open follow-ups, and the five most recent activity entries. The account report also includes its use cases. Both status reports and the feedback digest can be previewed, copied, or downloaded as `.md` in the browser.
 
 ### Health check
 
@@ -97,22 +100,24 @@ The response is not cached and also includes the app name, package version, and 
 
 ## Data model
 
-Accounts are the customer organizations. Deployments are implementation projects, contacts are customer stakeholders, asks track work or feedback, and activities capture events and follow-ups. Users own accounts and deployments and author activities. [`src/db/schema.ts`](../src/db/schema.ts) is the source of truth; the diagram uses SQL names and shows keys and selected domain fields.
+Accounts are the customer organizations. Use Cases are implementation projects, contacts are customer stakeholders, asks track work or feedback, and activities capture events and follow-ups. Users own accounts and use cases and author activities. [`src/db/schema.ts`](../src/db/schema.ts) is the source of truth; the diagram uses SQL names and shows keys and selected domain fields.
 
 ```mermaid
 erDiagram
     users ||..o{ accounts : owns
-    users ||..o{ deployments : owns
+    users ||..o{ use_cases : owns
     users ||..o{ activities : authors
+    accounts ||..o{ use_cases : has
     accounts ||..o{ deployments : has
+    deployments |o..o{ use_cases : hosts
     accounts ||..o{ contacts : has
     accounts ||..o{ asks : has
     accounts ||..o{ activities : has
-    deployments |o..o{ asks : groups
-    deployments |o..o{ activities : groups
+    use_cases |o..o{ asks : groups
+    use_cases |o..o{ activities : groups
     asks |o..o{ activities : has
     accounts ||..o{ context_chunks : has
-    deployments |o..o{ context_chunks : groups
+    use_cases |o..o{ context_chunks : groups
     integration_connections |o..o{ context_chunks : supplies
 
     users {
@@ -131,13 +136,25 @@ erDiagram
         timestamptz last_activity_at "nullable"
         timestamptz archived_at "nullable"
     }
-    deployments {
+    use_cases {
+        uuid deployment_id FK "nullable"
         uuid id PK
         uuid account_id FK
         uuid fde_owner_id FK
         text title
-        deployment_stage stage
+        use_case_stage stage
         date target_go_live_date "nullable"
+    }
+
+    deployments {
+        uuid id PK
+        uuid account_id FK
+        text name
+        deployment_type deployment_type
+        cloud_provider cloud_provider
+        deployment_environment environment
+        deployment_status status
+        jsonb connectors
     }
     contacts {
         uuid id PK
@@ -148,7 +165,7 @@ erDiagram
     asks {
         uuid id PK
         uuid account_id FK
-        uuid deployment_id FK "nullable"
+        uuid use_case_id FK "nullable"
         text title
         ask_kind kind
         ask_waiting_on waiting_on
@@ -159,7 +176,7 @@ erDiagram
     activities {
         uuid id PK
         uuid account_id FK
-        uuid deployment_id FK "nullable"
+        uuid use_case_id FK "nullable"
         uuid ask_id FK "nullable"
         uuid author_id FK
         activity_kind kind
@@ -182,7 +199,7 @@ erDiagram
     context_chunks {
         uuid id PK
         uuid account_id FK
-        uuid deployment_id FK "nullable"
+        uuid use_case_id FK "nullable"
         uuid connection_id FK "nullable"
         text source
         text source_id
@@ -194,17 +211,17 @@ erDiagram
     }
 ```
 
-All five account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, activities, and context chunks. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.deployment_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
+All account links are required and use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, and context chunks. Optional links use `ON DELETE SET NULL`: deleting a deployment unlinks its use cases, deleting a use case clears `asks.use_case_id` and `activities.use_case_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.use_case_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and remains unique when set. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
 
-Moving a deployment to another account reassigns its linked asks, activities, and context chunks to the destination account in the same transaction. Records linked only to the original account stay there.
+Moving a use case to another account reassigns its linked asks, activities, and context chunks to the destination account in the same transaction. Records linked only to the original account stay there. The use case drops its previous deployment link unless it explicitly selects a deployment in the new account.
 
 | PostgreSQL enum         | Values                                                        |
 | ----------------------- | ------------------------------------------------------------- |
 | `account_tier`          | Enterprise, Mid-Market, Startup                               |
 | `account_health`        | Green, Yellow, Red                                            |
-| `deployment_stage`      | Scoping, Validation, Building, Live, Handover, Paused         |
+| `use_case_stage`        | Scoping, Validation, Building, Live, Handover, Paused         |
 | `contact_persona`       | Champion, Technical Lead, Exec Sponsor, Operator              |
 | `ask_kind`              | Delivery Task, Blocker, Product Feedback, Integration Promise |
 | `ask_waiting_on`        | FDE, Customer, Core Product                                   |
@@ -217,7 +234,7 @@ Moving a deployment to another account reassigns its linked asks, activities, an
 
 An `integration_connections` row is workspace-wide, not tied to a CRM account, and unique by `(provider, external_account_id)`. [`integration-store.ts`](../src/lib/integration-store.ts) stores OAuth and API access tokens and optional refresh tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection.
 
-Each `context_chunks` row holds source metadata, text, and a required 1536-dimensional embedding. [`context-search.ts`](../src/lib/context-search.ts) takes query text and a caller-supplied embedding. It searches one non-archived account, optionally narrowed to one deployment. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
+Each `context_chunks` row holds source metadata, text, and a required 1536-dimensional embedding. [`context-search.ts`](../src/lib/context-search.ts) takes query text and a caller-supplied embedding. It searches one non-archived account, optionally narrowed to one use case. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
 
 Nothing ingests content or generates embeddings yet. The workspace command palette uses the separate CRM record search, not the hybrid context helper.
 
@@ -242,9 +259,9 @@ Nothing ingests content or generates embeddings yet. The workspace command palet
 | [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal                                    |
 | [`public/`](../public/)                 | Static logos, icons, and Open Graph image                                 |
 
-Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, token encryption, and seed fixtures without PostgreSQL. The [database suite](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior. The [integration context suite](../src/db/context.test.ts) covers encrypted credentials, sync cursors, hybrid ranking and scoping, and chunk reassignment when a deployment moves. Both suites use disposable PostgreSQL databases with pgvector. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, token encryption, and seed fixtures without PostgreSQL. The [database suite](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior. The [integration context suite](../src/db/context.test.ts) covers encrypted credentials, sync cursors, hybrid ranking and scoping, and chunk reassignment when a use case moves. Both suites use disposable PostgreSQL databases with pgvector. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
-[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, [feedback filters and status exports](../e2e/exports.spec.ts), and responsive layouts. The [theme test](../e2e/theme.spec.ts) checks reload persistence, both theme controls, no horizontal overflow in Night Stone, and the Command Center follow-up dialog at a mobile viewport.
+[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, linked delivery records, [infrastructure deployment management](../e2e/deployments.spec.ts), command palette search and quick-add, [feedback filters and status exports](../e2e/exports.spec.ts), and responsive layouts. The [triage suite](../e2e/triage.spec.ts) checks scope switching and consistent tooltips across sidebar, scope, and row actions. The [theme test](../e2e/theme.spec.ts) checks the sidebar account details, switching both ways from the account menu, reload persistence, no horizontal overflow in Night Stone, and the Command Center follow-up dialog at a mobile viewport.
 
 ## Deployment
 

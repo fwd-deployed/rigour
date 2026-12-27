@@ -8,7 +8,7 @@ import {
   type AskFilters,
 } from "@/lib/asks";
 import { listAsks } from "@/lib/ask-store";
-import { listDeployments } from "@/lib/deployment-store";
+import { listUseCases } from "@/lib/use-case-store";
 import { toSearchParams } from "@/lib/filter-query";
 import { AsksPanel } from "./asks-panel";
 
@@ -22,26 +22,26 @@ function askTabFilters(query: Awaited<DetailSearch>): AskFilters {
 
 export async function ScopedAsks({
   accountId,
-  deploymentId,
+  useCaseId,
   path,
   query,
 }: {
   accountId: string;
-  deploymentId?: string;
+  useCaseId?: string;
   path: string;
   query: Awaited<DetailSearch>;
 }) {
   const filters = askTabFilters(query);
-  const [asks, deployments] = await Promise.all([
-    listAsks({ ...filters, accountId, deploymentId }),
-    deploymentId ? [] : listDeployments({ accountId }),
+  const [asks, useCases] = await Promise.all([
+    listAsks({ ...filters, accountId, useCaseId }),
+    useCaseId ? [] : listUseCases({ accountId }),
   ]);
   return (
     <AsksPanel
       asks={asks}
       accountId={accountId}
-      deploymentId={deploymentId}
-      deployments={deployments.map(({ id, title }) => ({ id, title }))}
+      useCaseId={useCaseId}
+      useCases={useCases.map(({ id, title }) => ({ id, title }))}
       filters={filters}
       toolbar={
         <FilterToolbar

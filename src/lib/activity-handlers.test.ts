@@ -13,13 +13,13 @@ vi.mock("./activity-store");
 vi.mock("./session");
 
 const accountId = "7269676f-7572-4000-8000-000000000102";
-const deploymentId = "7269676f-7572-4000-8000-000000000203";
+const useCaseId = "7269676f-7572-4000-8000-000000000203";
 const authorId = "7269676f-7572-4000-8000-000000000001";
 const id = "7269676f-7572-4000-8000-000000000501";
 const context = { params: Promise.resolve({ id }) };
 const input = {
   accountId,
-  deploymentId,
+  useCaseId,
   kind: "Follow-up",
   summary: "Check the **runbook**.",
 } as const;
@@ -77,7 +77,7 @@ describe("Activities API", () => {
         {
           ...activity,
           author: { name: "Maya" },
-          deployment: { id: deploymentId, title: "Dispatch" },
+          useCase: { id: useCaseId, title: "Dispatch" },
           ask: null,
         },
       ])
@@ -86,17 +86,17 @@ describe("Activities API", () => {
       request(
         "GET",
         undefined,
-        `?accountId=${accountId}&deploymentId=${deploymentId}&kind=Follow-up&openFollowups=true`,
+        `?accountId=${accountId}&useCaseId=${useCaseId}&kind=Follow-up&openFollowups=true`,
       ),
     );
     expect(await filtered.json()).toMatchObject({
       activities: [
-        { id, author: { name: "Maya" }, deployment: { title: "Dispatch" } },
+        { id, author: { name: "Maya" }, useCase: { title: "Dispatch" } },
       ],
     });
     expect(store.listActivities).toHaveBeenCalledWith({
       accountId,
-      deploymentId,
+      useCaseId,
       kind: "Follow-up",
       openFollowups: true,
     });
@@ -122,7 +122,7 @@ describe("Activities API", () => {
     );
     expect((await POST(request("POST", input))).status).toBe(404);
     vi.mocked(store.createActivity).mockRejectedValueOnce(
-      new store.InvalidActivity("Invalid deployment."),
+      new store.InvalidActivity("Invalid use case."),
     );
     expect((await POST(request("POST", input))).status).toBe(400);
     vi.mocked(store.createActivity).mockRejectedValueOnce(

@@ -4,40 +4,40 @@ import { FilterToolbar } from "@/components/filter-toolbar";
 import { activityKinds, type ActivityFilters } from "@/lib/activities";
 import { listActivities } from "@/lib/activity-store";
 import { listAsks } from "@/lib/ask-store";
-import { listDeployments } from "@/lib/deployment-store";
+import { listUseCases } from "@/lib/use-case-store";
 import { toSearchParams } from "@/lib/filter-query";
 import { ActivityPanel } from "./activity-panel";
 
 async function loadActivity(
   accountId: string,
-  deploymentId: string | undefined,
+  useCaseId: string | undefined,
   kind: ActivityFilters["kind"],
 ) {
-  const scope = { accountId, deploymentId };
-  const [timeline, followups, asks, deployments] = await Promise.all([
+  const scope = { accountId, useCaseId };
+  const [timeline, followups, asks, useCases] = await Promise.all([
     listActivities({ ...scope, kind }),
     listActivities({ ...scope, openFollowups: true }),
     listAsks(scope),
-    deploymentId ? [] : listDeployments({ accountId }),
+    useCaseId ? [] : listUseCases({ accountId }),
   ]);
-  return { timeline, followups, asks, deployments, now: Date.now() };
+  return { timeline, followups, asks, useCases, now: Date.now() };
 }
 
 export async function ScopedActivity({
   accountId,
-  deploymentId,
+  useCaseId,
   path,
   query,
 }: {
   accountId: string;
-  deploymentId?: string;
+  useCaseId?: string;
   path: string;
   query: Awaited<DetailSearch>;
 }) {
   const kind = activityKinds.find((option) => option === query.kind);
-  const { timeline, followups, asks, deployments, now } = await loadActivity(
+  const { timeline, followups, asks, useCases, now } = await loadActivity(
     accountId,
-    deploymentId,
+    useCaseId,
     kind,
   );
   return (
@@ -45,7 +45,7 @@ export async function ScopedActivity({
       timeline={timeline}
       followups={followups}
       accountId={accountId}
-      deploymentId={deploymentId}
+      useCaseId={useCaseId}
       kind={kind}
       toolbar={
         <FilterToolbar
@@ -63,12 +63,12 @@ export async function ScopedActivity({
         />
       }
       now={now}
-      asks={asks.map(({ id, title, deploymentId }) => ({
+      asks={asks.map(({ id, title, useCaseId }) => ({
         id,
         title,
-        deploymentId,
+        useCaseId,
       }))}
-      deployments={deployments.map(({ id, title }) => ({ id, title }))}
+      useCases={useCases.map(({ id, title }) => ({ id, title }))}
     />
   );
 }

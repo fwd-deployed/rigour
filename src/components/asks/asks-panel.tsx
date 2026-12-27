@@ -63,15 +63,15 @@ type Mode = { type: "create" } | { type: "edit" | "delete"; ask: Ask };
 export function AsksPanel({
   asks,
   accountId,
-  deploymentId,
-  deployments,
+  useCaseId,
+  useCases,
   filters,
   toolbar,
 }: {
   asks: Ask[];
   accountId: string;
-  deploymentId?: string;
-  deployments: { id: string; title: string }[];
+  useCaseId?: string;
+  useCases: { id: string; title: string }[];
   filters: AskFilters;
   toolbar: ReactNode;
 }) {
@@ -134,7 +134,7 @@ export function AsksPanel({
       void mutate("POST", undefined, {
         ...fields,
         accountId,
-        ...(deploymentId ? { deploymentId } : {}),
+        ...(useCaseId ? { useCaseId } : {}),
       });
     }
   }
@@ -289,15 +289,15 @@ export function AsksPanel({
                     maxLength={120}
                   />
                 </Field>
-                {!deploymentId && (
-                  <Field label="Deployment (optional)">
+                {!useCaseId && (
+                  <Field label="Use Case (optional)">
                     <select
                       className={input}
-                      name="deploymentId"
-                      defaultValue={editing?.deploymentId ?? ""}
+                      name="useCaseId"
+                      defaultValue={editing?.useCaseId ?? ""}
                     >
-                      <option value="">No deployment</option>
-                      {deployments.map(({ id, title }) => (
+                      <option value="">No use case</option>
+                      {useCases.map(({ id, title }) => (
                         <option key={id} value={id}>
                           {title}
                         </option>

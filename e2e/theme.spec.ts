@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./auth";
+import { signIn, user } from "./auth";
 
 test("keep the chosen theme and start a follow-up from the command center", async ({
   page,
@@ -8,7 +8,16 @@ test("keep the chosen theme and start a follow-up from the command center", asyn
   await signIn(page);
   const html = page.locator("html");
   await expect(html).not.toHaveClass(/dark/);
-  await page.getByRole("button", { name: "Switch to Night Stone" }).click();
+  const account = page.getByRole("button", { name: /^Account menu/ });
+  const menu = page.getByRole("region", { name: "Account actions" });
+  await expect(account.getByText(user.name, { exact: true })).toBeVisible();
+  await expect(account.getByText(user.email, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Switch to Night Stone" }),
+  ).toHaveCount(0);
+  await account.click();
+  await expect(menu.getByRole("button", { name: "Sign Out" })).toBeVisible();
+  await menu.getByRole("button", { name: "Switch to Night Stone" }).click();
   await expect(html).toHaveClass(/dark/);
   await page.reload();
   await expect(html).toHaveClass(/dark/);
@@ -21,10 +30,7 @@ test("keep the chosen theme and start a follow-up from the command center", asyn
   await expect(dialog.getByLabel("Due date")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: /^Account menu/ }).click();
-  await page
-    .getByRole("region", { name: "Account actions" })
-    .getByRole("button", { name: "Switch to Mist Parchment" })
-    .click();
+  await account.click();
+  await menu.getByRole("button", { name: "Switch to Mist Parchment" }).click();
   await expect(html).not.toHaveClass(/dark/);
 });

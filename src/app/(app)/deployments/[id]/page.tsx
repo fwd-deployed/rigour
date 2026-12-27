@@ -1,23 +1,23 @@
-import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { HealthStatus } from "@/components/accounts/account-display";
-import { ScopedActivity } from "@/components/activities/scoped-activity";
-import { ScopedAsks } from "@/components/asks/ask-tabs";
 import { Breadcrumb } from "@/components/breadcrumb";
-import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
-import {
-  DeploymentNotes,
-  GoLiveDate,
-} from "@/components/deployments/deployment-display";
-import { StageSelect } from "@/components/deployments/deployment-stage";
-import { StatusExportActions } from "@/components/status-export/status-export-actions";
+import type { DetailSearch } from "@/components/detail-tabs";
 import { Card } from "@/components/ui/card";
-import { listAccountOwners } from "@/lib/account-store";
-import { accountLinkOut, isUuid } from "@/lib/accounts";
-import { getDeployment, listDeploymentAccounts } from "@/lib/deployment-store";
+import {
+  UseCaseLink,
+  UseCaseNotes,
+} from "@/components/use-cases/use-case-display";
+import { isUuid } from "@/lib/accounts";
+import { getDeployment, listDeploymentUseCases } from "@/lib/deployment-store";
+import {
+  connectorFields,
+  deploymentFacetKeys,
+  deploymentFacets,
+} from "@/lib/deployment-topology";
+import { queryHref, toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
+import { getUseCase } from "@/lib/use-case-store";
 
 export default async function DeploymentDetail({
   params,
@@ -30,149 +30,116 @@ export default async function DeploymentDetail({
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const deployment = await getDeployment(id);
-  if (!deployment) notFound();
-  const [accounts, owners, query] = await Promise.all([
-    listDeploymentAccounts(),
-    listAccountOwners(),
-    searchParams,
-  ]);
-  const showingAsks = query.tab === "asks";
-  const path = `/deployments/${id}`;
-  const links = [
-    { label: "Repository", href: accountLinkOut(deployment.repoUrl) },
-    { label: "Project tracker", href: accountLinkOut(deployment.trackerUrl) },
-  ];
-
-  const heading = (
+  if (!deployment) {
+    const useCase = await getUseCase(id);
+    if (useCase)
+      redirect(
+        queryHref(
+          `/use-cases/${useCase.id}`,
+          toSearchParams(await searchParams),
+        ),
+      );
+    notFound();
+  }
+  const useCases = await listDeploymentUseCases(id, deployment.accountId);
+  return (
     <>
       <Breadcrumb
         parent={{ href: "/deployments", label: "Deployments" }}
-        current={deployment.title}
+        current={deployment.name}
       />
-      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
+      <header className="my-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold break-words sm:text-4xl">
-            {deployment.title}
+          <h1 className="font-display text-2xl font-semibold [overflow-wrap:anywhere] sm:text-4xl">
+            {deployment.name}
           </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <HealthStatus health={deployment.account.health} />
-            <Link
-              href={`/accounts/${deployment.account.id}`}
-              className="text-sm font-semibold text-link hover:underline"
-            >
-              {deployment.account.name}
-            </Link>
-          </div>
+          <Link
+            href={`/accounts/${deployment.accountId}?tab=deployments`}
+            className="text-sm text-link hover:underline"
+          >
+            {deployment.account.name}
+          </Link>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusExportActions kind="deployment" id={deployment.id} />
-          <DeploymentActions
-            deployment={deployment}
-            accounts={accounts}
-            owners={owners}
-          />
-        </div>
+        <DeploymentActions deployment={deployment} accounts={[]} />
       </header>
-      <DetailTabs path={path} active={query.tab} />
-    </>
-  );
-  if (showingAsks)
-    return (
-      <>
-        {heading}
-        <ScopedAsks
-          accountId={deployment.accountId}
-          deploymentId={id}
-          path={path}
-          query={query}
+      <div className="space-y-3">
+        <Card className="p-5">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {[
+              ...deploymentFacetKeys.map((key) => [
+                deploymentFacets[key].label,
+                deployment[key],
+              ]),
+              ["Region", deployment.region ?? "Not set"],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="text-sm font-semibold [overflow-wrap:anywhere]">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <UseCaseNotes
+          title="Networking stack"
+          value={deployment.networkingStack}
         />
-      </>
-    );
-  if (query.tab === "activity")
-    return (
-      <>
-        {heading}
-        <ScopedActivity
-          accountId={deployment.accountId}
-          deploymentId={deployment.id}
-          path={path}
-          query={query}
-        />
-      </>
-    );
-
-  return (
-    <>
-      {heading}
-      <Card className="mt-6 p-5">
-        <dl className="grid grid-cols-2 items-start gap-5 sm:grid-cols-3">
-          <div>
-            <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              Stage
-            </dt>
-            <dd className="max-w-40">
-              <StageSelect
-                id={id}
-                title={deployment.title}
-                stage={deployment.stage}
-              />
-            </dd>
-          </div>
-          <div>
-            <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              Target Go-Live
-            </dt>
-            <dd className="text-sm font-semibold">
-              <GoLiveDate date={deployment.targetGoLiveDate} />
-            </dd>
-          </div>
-          <div>
-            <dt className="mb-1 text-xs font-medium text-muted-foreground">
-              FDE Owner
-            </dt>
-            <dd className="text-sm font-semibold">
-              {deployment.fdeOwner.name}
-            </dd>
-          </div>
-        </dl>
-      </Card>
-      {links.some(({ href }) => href) && (
-        <section
-          aria-label="Quick links"
-          className="mt-4 flex flex-wrap items-center gap-2"
-        >
-          <span className="me-1 text-sm font-semibold">Quick links</span>
-          {links.map(
-            ({ label, href }) =>
-              href && (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm text-link hover:bg-secondary"
+        <Card className="space-y-3 p-5">
+          <h2 className="font-semibold">Connectors and private links</h2>
+          {deployment.connectors.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {deployment.connectors.map((connector, index) => (
+                <li
+                  key={index}
+                  className="rounded-md border border-border p-3 [overflow-wrap:anywhere]"
                 >
-                  {label} <ExternalLink aria-hidden className="size-3.5" />
-                </a>
-              ),
+                  <h3 className="font-semibold">{connector.name}</h3>
+                  <dl className="space-y-1 text-sm">
+                    {connectorFields.slice(1).map(([key, label]) => (
+                      <div key={key}>
+                        <dt className="inline text-muted-foreground">
+                          {label}:{" "}
+                        </dt>
+                        <dd className="inline">{connector[key]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No connectors or private links.
+            </p>
           )}
-        </section>
-      )}
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <DeploymentNotes
-          title="Success Criteria & Evals"
-          value={deployment.successCriteria}
+        </Card>
+        <UseCaseNotes
+          title="Security and compliance notes"
+          value={deployment.securityAndComplianceNotes}
         />
-        <DeploymentNotes
-          title="Compliance Notes"
-          value={deployment.complianceNotes}
-        />
-      </div>
-      <div className="mt-4">
-        <DeploymentNotes
-          title="Promised Integrations"
-          value={deployment.promisedIntegrations}
-        />
+        <Card className="space-y-3 p-5">
+          <h2 className="font-semibold">Linked Use Cases</h2>
+          {useCases.length ? (
+            <ul className="space-y-2">
+              {useCases.map((useCase) => (
+                <li
+                  key={useCase.id}
+                  className="flex flex-wrap items-baseline gap-x-2"
+                >
+                  <UseCaseLink id={useCase.id} title={useCase.title} />
+                  <span className="text-xs text-muted-foreground">
+                    {useCase.stage}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No use cases linked yet.
+            </p>
+          )}
+        </Card>
       </div>
     </>
   );

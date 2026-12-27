@@ -43,13 +43,13 @@ function optionalText(
 
 export function parseAskFilters(params: URLSearchParams): AskFilters {
   const account = params.get("accountId");
-  const deployment = params.get("deploymentId");
+  const useCase = params.get("useCaseId");
   const kind = params.get("kind");
   const status = params.get("status");
   const waitingOn = params.get("waitingOn");
   return {
     accountId: account ? uuid(account, "account") : undefined,
-    deploymentId: deployment ? uuid(deployment, "deployment") : undefined,
+    useCaseId: useCase ? uuid(useCase, "useCase") : undefined,
     kind: kind ? member(kind, askKinds, "kind") : undefined,
     status: status ? member(status, askStatuses, "status") : undefined,
     waitingOn: waitingOn
@@ -67,9 +67,9 @@ export function parseAskFields(input: unknown): Partial<AskFields> {
       case "accountId":
         fields.accountId = uuid(value, "account");
         break;
-      case "deploymentId":
-        fields.deploymentId =
-          value === null || value === "" ? null : uuid(value, "deployment");
+      case "useCaseId":
+        fields.useCaseId =
+          value === null || value === "" ? null : uuid(value, "useCase");
         break;
       case "title": {
         const title = optionalText(value, "Title", 120);

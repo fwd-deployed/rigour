@@ -14,10 +14,17 @@ import {
   vector,
 } from "drizzle-orm/pg-core";
 import { healthValues, tierValues } from "../lib/accounts";
+import {
+  cloudProviders,
+  deploymentEnvironments,
+  deploymentStatuses,
+  deploymentTypes,
+  type DeploymentConnector,
+} from "../lib/deployment-topology";
 
 export const accountTier = pgEnum("account_tier", tierValues);
 export const accountHealth = pgEnum("account_health", healthValues);
-export const deploymentStage = pgEnum("deployment_stage", [
+export const stageOfUseCase = pgEnum("use_case_stage", [
   "Scoping",
   "Validation",
   "Building",
@@ -110,6 +117,14 @@ export const accounts = pgTable(
   (table) => [index("accounts_fde_owner_idx").on(table.fdeOwnerId)],
 );
 
+export const deploymentType = pgEnum("deployment_type", deploymentTypes);
+export const deploymentEnvironment = pgEnum(
+  "deployment_environment",
+  deploymentEnvironments,
+);
+export const deploymentStatus = pgEnum("deployment_status", deploymentStatuses);
+export const cloudProvider = pgEnum("cloud_provider", cloudProviders);
+
 export const deployments = pgTable(
   "deployments",
   {
@@ -117,8 +132,32 @@ export const deployments = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    deploymentType: deploymentType("deployment_type").notNull(),
+    environment: deploymentEnvironment().notNull(),
+    status: deploymentStatus().notNull(),
+    cloudProvider: cloudProvider("cloud_provider").notNull(),
+    region: text(),
+    networkingStack: text("networking_stack"),
+    connectors: jsonb().$type<DeploymentConnector[]>().notNull().default([]),
+    securityAndComplianceNotes: text("security_and_compliance_notes"),
+    ...timestamps(),
+  },
+  (table) => [index("deployments_account_idx").on(table.accountId)],
+);
+
+export const useCases = pgTable(
+  "use_cases",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
     title: text().notNull(),
-    stage: deploymentStage().notNull(),
+    stage: stageOfUseCase().notNull(),
+    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+      onDelete: "set null",
+    }),
     targetGoLiveDate: date("target_go_live_date"),
     successCriteria: text("success_criteria"),
     promisedIntegrations: text("promised_integrations"),
@@ -131,8 +170,9 @@ export const deployments = pgTable(
     ...timestamps(),
   },
   (table) => [
-    index("deployments_account_idx").on(table.accountId),
-    index("deployments_fde_owner_idx").on(table.fdeOwnerId),
+    index("use_cases_account_idx").on(table.accountId),
+    index("use_cases_deployment_idx").on(table.deploymentId),
+    index("use_cases_fde_owner_idx").on(table.fdeOwnerId),
   ],
 );
 
@@ -160,7 +200,7 @@ export const asks = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
-    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+    useCaseId: uuid("use_case_id").references(() => useCases.id, {
       onDelete: "set null",
     }),
     title: text().notNull(),
@@ -178,7 +218,7 @@ export const asks = pgTable(
   },
   (table) => [
     index("asks_account_idx").on(table.accountId),
-    index("asks_deployment_idx").on(table.deploymentId),
+    index("asks_use_case_idx").on(table.useCaseId),
   ],
 );
 
@@ -189,7 +229,7 @@ export const activities = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
-    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+    useCaseId: uuid("use_case_id").references(() => useCases.id, {
       onDelete: "set null",
     }),
     askId: uuid("ask_id").references(() => asks.id, { onDelete: "set null" }),
@@ -208,7 +248,7 @@ export const activities = pgTable(
       table.accountId,
       table.occurredAt,
     ),
-    index("activities_deployment_idx").on(table.deploymentId),
+    index("activities_use_case_idx").on(table.useCaseId),
     index("activities_ask_idx").on(table.askId),
     index("activities_author_idx").on(table.authorId),
   ],
@@ -250,7 +290,7 @@ export const contextChunks = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
-    deploymentId: uuid("deployment_id").references(() => deployments.id, {
+    useCaseId: uuid("use_case_id").references(() => useCases.id, {
       onDelete: "set null",
     }),
     connectionId: uuid("connection_id").references(
@@ -270,7 +310,7 @@ export const contextChunks = pgTable(
   },
   (table) => [
     index("context_chunks_account_idx").on(table.accountId),
-    index("context_chunks_deployment_idx").on(table.deploymentId),
+    index("context_chunks_use_case_idx").on(table.useCaseId),
     index("context_chunks_connection_idx").on(table.connectionId),
     index("context_chunks_search_idx").using("gin", table.searchVector),
   ],
@@ -278,7 +318,7 @@ export const contextChunks = pgTable(
 
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
-  deployments: many(deployments),
+  useCases: many(useCases),
   activities: many(activities),
 }));
 
@@ -287,8 +327,27 @@ export const accountsRelations = relations(accounts, ({ one, many }) => ({
     fields: [accounts.fdeOwnerId],
     references: [users.id],
   }),
+  useCases: many(useCases),
   deployments: many(deployments),
   contacts: many(contacts),
+  asks: many(asks),
+  activities: many(activities),
+  contextChunks: many(contextChunks),
+}));
+
+export const useCasesRelations = relations(useCases, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [useCases.accountId],
+    references: [accounts.id],
+  }),
+  fdeOwner: one(users, {
+    fields: [useCases.fdeOwnerId],
+    references: [users.id],
+  }),
+  deployment: one(deployments, {
+    fields: [useCases.deploymentId],
+    references: [deployments.id],
+  }),
   asks: many(asks),
   activities: many(activities),
   contextChunks: many(contextChunks),
@@ -299,13 +358,7 @@ export const deploymentsRelations = relations(deployments, ({ one, many }) => ({
     fields: [deployments.accountId],
     references: [accounts.id],
   }),
-  fdeOwner: one(users, {
-    fields: [deployments.fdeOwnerId],
-    references: [users.id],
-  }),
-  asks: many(asks),
-  activities: many(activities),
-  contextChunks: many(contextChunks),
+  useCases: many(useCases),
 }));
 
 export const contactsRelations = relations(contacts, ({ one }) => ({
@@ -320,9 +373,9 @@ export const asksRelations = relations(asks, ({ one, many }) => ({
     fields: [asks.accountId],
     references: [accounts.id],
   }),
-  deployment: one(deployments, {
-    fields: [asks.deploymentId],
-    references: [deployments.id],
+  useCase: one(useCases, {
+    fields: [asks.useCaseId],
+    references: [useCases.id],
   }),
   activities: many(activities),
 }));
@@ -332,9 +385,9 @@ export const activitiesRelations = relations(activities, ({ one }) => ({
     fields: [activities.accountId],
     references: [accounts.id],
   }),
-  deployment: one(deployments, {
-    fields: [activities.deploymentId],
-    references: [deployments.id],
+  useCase: one(useCases, {
+    fields: [activities.useCaseId],
+    references: [useCases.id],
   }),
   ask: one(asks, {
     fields: [activities.askId],
@@ -356,9 +409,9 @@ export const contextChunksRelations = relations(contextChunks, ({ one }) => ({
     fields: [contextChunks.accountId],
     references: [accounts.id],
   }),
-  deployment: one(deployments, {
-    fields: [contextChunks.deploymentId],
-    references: [deployments.id],
+  useCase: one(useCases, {
+    fields: [contextChunks.useCaseId],
+    references: [useCases.id],
   }),
   connection: one(integrationConnections, {
     fields: [contextChunks.connectionId],
@@ -370,6 +423,8 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;
+export type UseCase = typeof useCases.$inferSelect;
+export type NewUseCase = typeof useCases.$inferInsert;
 export type Deployment = typeof deployments.$inferSelect;
 export type NewDeployment = typeof deployments.$inferInsert;
 export type Contact = typeof contacts.$inferSelect;

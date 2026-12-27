@@ -160,8 +160,8 @@ export default async function Feedback({
                   item.status !== "Won't Do"
                     ? priorityVariants[item.priority]
                     : undefined;
-                const askPath = item.deployment
-                  ? `/deployments/${item.deployment.id}`
+                const askPath = item.useCase
+                  ? `/use-cases/${item.useCase.id}`
                   : `/accounts/${item.account.id}`;
                 return (
                   <li
@@ -192,12 +192,12 @@ export default async function Feedback({
                           {item.account.name}
                         </Link>
                         <span>{item.account.tier}</span>
-                        {item.deployment && (
+                        {item.useCase && (
                           <Link
                             className={recordLink}
-                            href={`/deployments/${item.deployment.id}`}
+                            href={`/use-cases/${item.useCase.id}`}
                           >
-                            {item.deployment.title}
+                            {item.useCase.title}
                           </Link>
                         )}
                         <span>FDE: {item.ownerName}</span>

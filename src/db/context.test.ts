@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { searchContext } from "@/lib/context-search";
-import { updateDeployment } from "@/lib/deployment-store";
+import { updateUseCase } from "@/lib/use-case-store";
 import {
   getConnectionTokens,
   saveConnection,
@@ -65,8 +65,8 @@ describe.skipIf(!connectionString)("integration context storage", () => {
         })),
       )
       .returning();
-    const [deployment] = await db
-      .insert(schema.deployments)
+    const [useCase] = await db
+      .insert(schema.useCases)
       .values({
         accountId: account.id,
         title: "Rollout",
@@ -74,7 +74,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
         fdeOwnerId: user.id,
       })
       .returning();
-    return { account, other, deployment };
+    return { account, other, useCase };
   }
 
   function chunk(
@@ -140,7 +140,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
   });
 
   it("fuses semantic and keyword ranks within one account", async () => {
-    const { account, other, deployment } = await fixtures();
+    const { account, other, useCase } = await fixtures();
     const [both, semantic, keyword] = await db
       .insert(schema.contextChunks)
       .values([
@@ -149,7 +149,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
           "Firewall rules: the firewall blocks staging",
           embedding(1, 0.1),
           {
-            deploymentId: deployment.id,
+            useCaseId: useCase.id,
           },
         ),
         chunk(account.id, "Network egress is denied", embedding(1, 0)),
@@ -172,7 +172,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     expect(results[0]).not.toHaveProperty("embedding");
     expect(await searchContext({ ...search, limit: 1 })).toHaveLength(1);
     expect(
-      (await searchContext({ ...search, deploymentId: deployment.id })).map(
+      (await searchContext({ ...search, useCaseId: useCase.id })).map(
         ({ id }) => id,
       ),
     ).toEqual([both.id]);
@@ -185,8 +185,8 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     expect(await searchContext(search)).toEqual([]);
   });
 
-  it("follows deployment moves and applies delete policies", async () => {
-    const { account, other, deployment } = await fixtures();
+  it("follows use case moves and applies delete policies", async () => {
+    const { account, other, useCase } = await fixtures();
     const connectionId = await saveConnection({
       provider: "github",
       externalAccountId: "org",
@@ -197,7 +197,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
       .insert(schema.contextChunks)
       .values(
         chunk(account.id, "Runbook", embedding(1, 0), {
-          deploymentId: deployment.id,
+          useCaseId: useCase.id,
           connectionId,
         }),
       )
@@ -207,17 +207,15 @@ describe.skipIf(!connectionString)("integration context storage", () => {
         where: eq(schema.contextChunks.id, row.id),
       });
 
-    await updateDeployment(deployment.id, { accountId: other.id });
+    await updateUseCase(useCase.id, { accountId: other.id });
     expect((await current())?.accountId).toBe(other.id);
 
-    await db
-      .delete(schema.deployments)
-      .where(eq(schema.deployments.id, deployment.id));
+    await db.delete(schema.useCases).where(eq(schema.useCases.id, useCase.id));
     await db
       .delete(schema.integrationConnections)
       .where(eq(schema.integrationConnections.id, connectionId));
     expect(await current()).toMatchObject({
-      deploymentId: null,
+      useCaseId: null,
       connectionId: null,
     });
 

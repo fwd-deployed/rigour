@@ -12,7 +12,7 @@ export function StatusExportActions({
   kind,
   id,
 }: {
-  kind: "account" | "deployment";
+  kind: "account" | "useCase";
   id: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);

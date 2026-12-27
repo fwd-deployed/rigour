@@ -11,11 +11,11 @@ Thanks for helping build Rigour. Bug reports, documentation improvements, and co
 
 Use synthetic examples in issues, tests, and docs. Do not commit credentials, your `.env` file, customer data, or exports containing customer data. If your change affects sign-in or workspace access, verify it with a local account created at `/signup`; seeded users cannot sign in.
 
-For workflow changes, run `npm run db:seed` after migrating and follow the [demo walkthrough](docs/local-setup.md#try-the-workspace-with-demo-data) for the affected screens. For example, after editing an ask or completing a follow-up, check both the detail tab and its Command Center queue. For export changes, check that preview, copy, and download reflect the selected account, deployment, or feedback filters.
+For workflow changes, run `npm run db:seed` after migrating and follow the [demo walkthrough](docs/local-setup.md#try-the-workspace-with-demo-data) for the affected screens. For example, after editing an ask or completing a follow-up, check both the detail tab and its Command Center queue. For export changes, check that preview, copy, and download reflect the selected account, use case, or feedback filters.
 
 For 01 Loop brand changes, check [app assets](public/brand/), [README banners](docs/brand/readme-banners/), and the [app metadata](src/app/layout.tsx) for any corresponding updates. Preview README banner changes in both light and dark modes and keep each theme's SVG and PNG in sync.
 
-For app UI changes, check **Mist Parchment** (Light) and **Night Stone** (Dark) at desktop and mobile widths. Keep shared theme tokens in [`globals.css`](src/app/globals.css) and preserve accessible names and tooltips on icon-only actions. For workspace shell or theme changes, check the footer switch and avatar menu and verify that the theme survives a reload. See the [theme Playwright workflow](e2e/theme.spec.ts) and the [local test command](docs/local-setup.md#checks-and-tests).
+For app UI changes, check **Mist Parchment** (Light) and **Night Stone** (Dark) at desktop and mobile widths. Keep shared theme tokens and tooltip styles in [`globals.css`](src/app/globals.css) and preserve accessible names on icon-only actions. For workspace shell or theme changes, check the account menu's theme switch and verify that the theme survives a reload. See the [theme Playwright workflow](e2e/theme.spec.ts) and the [local test command](docs/local-setup.md#checks-and-tests).
 
 ## Checks before opening a PR
 

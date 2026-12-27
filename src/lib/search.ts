@@ -6,6 +6,6 @@ export type SearchItem = {
 };
 
 export type SearchResults = Record<
-  "accounts" | "deployments" | "contacts" | "asks",
+  "accounts" | "useCases" | "deployments" | "contacts" | "asks",
   SearchItem[]
 >;

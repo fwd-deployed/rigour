@@ -53,33 +53,31 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 type Option = { id: string; title: string };
 type Props = {
   accountId: string;
-  deploymentId?: string;
+  useCaseId?: string;
   toolbar: ReactNode;
   kind?: ActivityDetails["kind"];
   now: number;
   timeline: ActivityDetails[];
   followups: ActivityDetails[];
-  deployments: Option[];
-  asks: (Option & { deploymentId: string | null })[];
+  useCases: Option[];
+  asks: (Option & { useCaseId: string | null })[];
 };
 
 export function ActivityPanel({
   accountId,
-  deploymentId,
+  useCaseId,
   toolbar,
   kind,
   now,
   timeline,
   followups,
-  deployments,
+  useCases,
   asks,
 }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [kindValue, setKindValue] = useState("Note");
-  const [selectedDeployment, setSelectedDeployment] = useState(
-    deploymentId ?? "",
-  );
+  const [selectedUseCase, setSelectedUseCase] = useState(useCaseId ?? "");
   const [logging, setLogging] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState("");
@@ -87,7 +85,7 @@ export function ActivityPanel({
   const [doneIds, setDoneIds] = useState<string[]>([]);
   const openFollowups = followups.filter(({ id }) => !doneIds.includes(id));
   const availableAsks = asks.filter(
-    (ask) => ask.deploymentId === (selectedDeployment || null),
+    (ask) => ask.useCaseId === (selectedUseCase || null),
   );
 
   async function send(method: "POST" | "PATCH", body: object, id?: string) {
@@ -126,7 +124,7 @@ export function ActivityPanel({
       setShowForm(true);
       setFormError("");
       setKindValue("Note");
-      setSelectedDeployment(deploymentId ?? "");
+      setSelectedUseCase(useCaseId ?? "");
     });
     dialog.current?.showModal();
   }
@@ -142,7 +140,7 @@ export function ActivityPanel({
     try {
       await send("POST", {
         accountId,
-        deploymentId: selectedDeployment || null,
+        useCaseId: selectedUseCase || null,
         askId: form.get("askId") || null,
         kind: kindValue,
         summary: form.get("summary"),
@@ -238,8 +236,8 @@ export function ActivityPanel({
               {timeline.map((entry) => {
                 const done =
                   entry.completedAt !== null || doneIds.includes(entry.id);
-                const askPath = entry.deploymentId
-                  ? `/deployments/${entry.deploymentId}`
+                const askPath = entry.useCaseId
+                  ? `/use-cases/${entry.useCaseId}`
                   : `/accounts/${entry.accountId}`;
                 return (
                   <li key={entry.id} className="relative flex gap-3 px-5 py-4">
@@ -257,14 +255,14 @@ export function ActivityPanel({
                           {dateTime.format(entry.occurredAt)} UTC
                         </time>
                       </div>
-                      {(entry.deployment || entry.ask) && (
+                      {(entry.useCase || entry.ask) && (
                         <div className="flex flex-wrap gap-2">
-                          {entry.deployment && (
+                          {entry.useCase && (
                             <Link
                               className={pill}
-                              href={`/deployments/${entry.deployment.id}`}
+                              href={`/use-cases/${entry.useCase.id}`}
                             >
-                              Deployment: {entry.deployment.title}
+                              UseCase: {entry.useCase.title}
                               <ArrowUpRight aria-hidden className="size-3" />
                             </Link>
                           )}
@@ -332,17 +330,15 @@ export function ActivityPanel({
                 rows={4}
               />
             </Field>
-            {!deploymentId && (
-              <Field label="Deployment (optional)">
+            {!useCaseId && (
+              <Field label="Use Case (optional)">
                 <select
                   className={input}
-                  value={selectedDeployment}
-                  onChange={(event) =>
-                    setSelectedDeployment(event.target.value)
-                  }
+                  value={selectedUseCase}
+                  onChange={(event) => setSelectedUseCase(event.target.value)}
                 >
-                  <option value="">No deployment</option>
-                  {deployments.map(({ id, title }) => (
+                  <option value="">No use case</option>
+                  {useCases.map(({ id, title }) => (
                     <option value={id} key={id}>
                       {title}
                     </option>
@@ -352,7 +348,7 @@ export function ActivityPanel({
             )}
             {availableAsks.length > 0 && (
               <Field label="Ask (optional)">
-                <select name="askId" key={selectedDeployment} className={input}>
+                <select name="askId" key={selectedUseCase} className={input}>
                   <option value="">No ask</option>
                   {availableAsks.map(({ id, title }) => (
                     <option value={id} key={id}>

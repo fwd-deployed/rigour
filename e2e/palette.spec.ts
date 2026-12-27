@@ -34,7 +34,7 @@ test("navigate to a search result and create an ask from the command palette", a
     .getByRole("combobox", { name: "Account", exact: true })
     .selectOption({ label: "Northstar Health" });
   await dialog
-    .getByRole("combobox", { name: /Deployment/ })
+    .getByRole("combobox", { name: /Use Case/ })
     .selectOption({ label: "Safety escalation evals" });
   await dialog
     .getByLabel("Title", { exact: true })
@@ -62,7 +62,7 @@ test("navigate to a search result and create an ask from the command palette", a
   await expect(page).toHaveURL("/");
   await expect(viewAsk).toHaveAttribute(
     "href",
-    /^\/deployments\/[^/]+\?tab=asks#ask-/,
+    /^\/use-cases\/[^/]+\?tab=asks#ask-/,
   );
   await viewAsk.click();
   await expect(

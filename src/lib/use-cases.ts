@@ -1,20 +1,20 @@
-import type { Deployment } from "@/db/schema";
+import type { UseCase } from "@/db/schema";
 
-export const deploymentStages = [
+export const useCaseStages = [
   "Scoping",
   "Validation",
   "Building",
   "Live",
   "Handover",
   "Paused",
-] as const satisfies readonly Deployment["stage"][];
-export type DeploymentStage = Deployment["stage"];
-export type DeploymentFields = Omit<
-  Deployment,
-  "id" | "createdAt" | "updatedAt"
->;
-export type DeploymentFilters = {
-  stage?: DeploymentStage;
+] as const satisfies readonly UseCase["stage"][];
+export type UseCaseStage = UseCase["stage"];
+export type UseCaseFields = Omit<
+  UseCase,
+  "id" | "createdAt" | "updatedAt" | "deploymentId"
+> & { deploymentId?: string | null };
+export type UseCaseFilters = {
+  stage?: UseCaseStage;
   accountId?: string;
   owner?: string;
   q?: string;
@@ -40,13 +40,10 @@ export function goLiveHorizon(target: string, now: Date) {
     : { text: `In ${duration}`, overdue: false };
 }
 
-export function deploymentFormFields(
-  form: FormData,
-  initial?: DeploymentFields,
-) {
+export function readUseCaseFormFields(form: FormData, initial?: UseCaseFields) {
   return Object.fromEntries(
     [...form].filter(([key, value]) => {
-      const initialValue = initial?.[key as keyof DeploymentFields] ?? "";
+      const initialValue = initial?.[key as keyof UseCaseFields] ?? "";
       return !initial || value !== initialValue.replace(/\r\n?/g, "\n");
     }),
   );

@@ -7,23 +7,24 @@
 
 # Rigour
 
-Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives delivery teams one internal workspace to track customer accounts, deployments, contacts, asks, and activities alongside the tools they already use.
+Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives delivery teams one internal workspace to track customer accounts, use cases, contacts, asks, and activities alongside the tools they already use.
 
 ## What you can do
 
-- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and go-live targets for deployments in Scoping, Validation, or Building. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
+- **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and go-live targets for use cases in Scoping, Validation, or Building. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
 - **Manage accounts and contacts** (`/accounts`): search and filter accounts, track health and ownership, add customer contacts, and archive accounts without deleting their history.
-- **Manage deployments** (`/deployments`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
-- **Track asks and activity**: use the Asks and Activity tabs on account and deployment detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
-- **Search or add records from anywhere in the signed-in workspace**: select **Search** in the sidebar or press Cmd+K (macOS) or Ctrl+K to find accounts, deployments, contacts, and asks, or to log an activity, create an ask, or add an account.
+- **Manage use cases** (`/use-cases`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
+- **Track infrastructure deployments** (`/deployments`): document cloud and region, network topology, connectors and private links, and which use cases run on each environment.
+- **Track asks and activity**: use the Asks and Activity tabs on account and use case detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
+- **Search or add records from anywhere in the signed-in workspace**: select **Search** in the sidebar or press Cmd+K (macOS) or Ctrl+K to find accounts, use cases, contacts, and asks, or to log an activity, create an ask, or add an account.
 - **Turn field feedback into a product digest** (`/feedback`): filter Product Feedback asks by account, theme, status, priority, or issue-link status, then copy or download a Markdown digest.
-- **Share account or deployment status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
+- **Share account or use case status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
 
 Slack channels, repositories, and tracker issues are links, not synced integrations.
 
 Rigour has backend support for encrypted integration credentials and account-scoped [hybrid context search](docs/architecture.md#integration-context). It does not ingest content or generate embeddings yet, and the command palette searches CRM records, not context chunks.
 
-Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app pairs Rigour’s 01 Loop visual identity with two Old School RuneScape-inspired themes: **Mist Parchment** (Light, the default) and **Night Stone** (Dark). Use the switch beside your avatar or open the account menu in the sidebar footer. Rigour remembers your theme in a browser cookie and applies it on the server before the page renders.
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app pairs Rigour’s 01 Loop visual identity with two Old School RuneScape-inspired themes: **Mist Parchment** (Light, the default) and **Night Stone** (Dark). Switch themes from the account menu in the sidebar footer. Rigour remembers your theme in a browser cookie and applies it on the server before the page renders.
 
 ## Quick start
 
@@ -79,7 +80,7 @@ E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e
 
 On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
 
-The [theme workflow](e2e/theme.spec.ts) checks switching themes from the sidebar footer and account menu, keeping the choice after reload, and opening a follow-up from the Command Center at a mobile viewport.
+The [theme workflow](e2e/theme.spec.ts) checks switching themes from the account menu, keeping the choice after reload, and opening a follow-up from the Command Center at a mobile viewport.
 
 ## License
 

@@ -9,9 +9,10 @@
 ## Core workflows
 
 - [ ] Command Center: view all four queues, switch between All and My Accounts, complete a follow-up and resolve a blocker, and confirm both stay cleared after reload.
-- [ ] Delivery: add an account and contact, create a deployment, then log a blocker ask and a follow-up. Confirm both appear on the linked account and deployment.
+- [ ] Delivery: add an account and contact, create a use case, then log a blocker ask and a follow-up. Confirm both appear on the linked account and use case.
+- [ ] Infrastructure: create and filter deployments, edit networking notes and connectors, and verify a linked use case from the deployment and Account Deployments tab.
 - [ ] Cmd+K / Ctrl+K: search for a record, navigate to it, submit a quick-add form, and confirm the record persists.
-- [ ] Product Feedback and exports: filter feedback, preview and export its Markdown digest, and check both Account and Deployment status Markdown for the right scope and a working download.
+- [ ] Product Feedback and exports: filter feedback, preview and export its Markdown digest, and check both Account and Use Case status Markdown for the right scope and a working download.
 
 ## Build and operations
 

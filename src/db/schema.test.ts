@@ -10,7 +10,7 @@ describe("Rigour schema", () => {
       "Startup",
     ]);
     expect(schema.accountHealth.enumValues).toEqual(["Green", "Yellow", "Red"]);
-    expect(schema.deploymentStage.enumValues).toEqual([
+    expect(schema.stageOfUseCase.enumValues).toEqual([
       "Scoping",
       "Validation",
       "Building",
@@ -56,6 +56,7 @@ describe("Rigour schema", () => {
     const tables = [
       schema.users,
       schema.accounts,
+      schema.useCases,
       schema.deployments,
       schema.contacts,
       schema.asks,
@@ -71,6 +72,7 @@ describe("Rigour schema", () => {
     expect(schema.asks.tags.getSQLType()).toBe("text[]");
 
     for (const table of [
+      schema.useCases,
       schema.deployments,
       schema.contacts,
       schema.asks,
@@ -84,8 +86,9 @@ describe("Rigour schema", () => {
     }
 
     for (const [table, column] of [
-      [schema.asks, schema.asks.deploymentId],
-      [schema.activities, schema.activities.deploymentId],
+      [schema.useCases, schema.useCases.deploymentId],
+      [schema.asks, schema.asks.useCaseId],
+      [schema.activities, schema.activities.useCaseId],
       [schema.activities, schema.activities.askId],
     ] as const) {
       const key = getTableConfig(table).foreignKeys.find((key) =>
@@ -109,7 +112,7 @@ describe("Rigour schema", () => {
     ]);
     expect(keys).toEqual([
       [schema.accounts, "cascade"],
-      [schema.deployments, "set null"],
+      [schema.useCases, "set null"],
       [schema.integrationConnections, "set null"],
     ]);
     expect(schema.contextChunks.accountId.notNull).toBe(true);

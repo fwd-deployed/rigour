@@ -4,6 +4,7 @@ import type {
   NewAsk,
   NewContact,
   NewDeployment,
+  NewUseCase,
   NewUser,
 } from "./schema";
 
@@ -28,6 +29,10 @@ export function demoData(now: Date) {
   const routing = id(204);
   const telemetry = id(205);
   const firewall = id(401);
+  const northstarProduction = id(601);
+  const northstarSandbox = id(602);
+  const meridianStaging = id(603);
+  const kestrelPilot = id(604);
 
   return {
     users: [
@@ -88,7 +93,105 @@ export function demoData(now: Date) {
     ] satisfies Fixture<NewAccount>[],
     deployments: [
       {
+        id: northstarProduction,
+        accountId: northstar,
+        name: "Northstar Production — Dedicated US East",
+        deploymentType: "Dedicated SaaS",
+        environment: "Production",
+        status: "Active",
+        cloudProvider: "AWS",
+        region: "us-east-1",
+        networkingStack:
+          "Private subnets across two availability zones. Inbound traffic uses AWS PrivateLink; outbound traffic passes through an allowlisted egress proxy.",
+        connectors: [
+          {
+            name: "AWS PrivateLink",
+            kind: "Private link",
+            endpointOrTarget: "northstar-ingress.internal.example",
+            status: "Active",
+          },
+          {
+            name: "Snowflake",
+            kind: "Data warehouse",
+            endpointOrTarget: "northstar_analytics",
+            status: "Active",
+          },
+          {
+            name: "Okta",
+            kind: "SSO / SCIM",
+            endpointOrTarget: "northstar.okta.example",
+            status: "Active",
+          },
+        ],
+        securityAndComplianceNotes:
+          "US data residency, dedicated isolation boundary, and customer-managed AWS KMS keys.",
+      },
+      {
+        id: northstarSandbox,
+        accountId: northstar,
+        name: "Northstar Evaluation Sandbox",
+        deploymentType: "SaaS",
+        environment: "Sandbox",
+        status: "Active",
+        cloudProvider: "AWS",
+        region: "us-east-1",
+        networkingStack:
+          "Shared SaaS ingress over TLS, with OAuth access to synthetic fixtures.",
+        connectors: [
+          {
+            name: "Fixture catalog",
+            kind: "OAuth API",
+            endpointOrTarget: "fixtures.northstar.example",
+            status: "Active",
+          },
+        ],
+        securityAndComplianceNotes: "Synthetic fixtures only; no patient data.",
+      },
+      {
+        id: meridianStaging,
+        accountId: meridian,
+        name: "Meridian Dispatch Staging",
+        deploymentType: "Self-Hosted / VPC",
+        environment: "Staging",
+        status: "Provisioning",
+        cloudProvider: "Azure",
+        region: "eastus2",
+        networkingStack:
+          "Customer-managed virtual network with IP allowlisting and mTLS between dispatch services.",
+        connectors: [
+          {
+            name: "Azure Private Link",
+            kind: "Private link",
+            endpointOrTarget: "dispatch-staging.meridian.example",
+            status: "Pending",
+          },
+        ],
+      },
+      {
+        id: kestrelPilot,
+        accountId: kestrel,
+        name: "Kestrel Telemetry Pilot",
+        deploymentType: "On-Prem / Air-Gapped",
+        environment: "Sandbox",
+        status: "Degraded",
+        cloudProvider: "On-Prem",
+        region: "Site 02",
+        networkingStack:
+          "Isolated pilot VLAN. A local firewall denies external egress.",
+        connectors: [
+          {
+            name: "Telemetry historian",
+            kind: "Local data connector",
+            endpointOrTarget: "historians.site02.internal.example",
+            status: "Degraded",
+          },
+        ],
+      },
+    ] satisfies Fixture<NewDeployment>[],
+    useCases: [
+      {
         id: clinical,
+        deploymentId: northstarProduction,
         accountId: northstar,
         fdeOwnerId: maya,
         title: "Clinical intake triage",
@@ -99,6 +202,7 @@ export function demoData(now: Date) {
       },
       {
         id: safety,
+        deploymentId: northstarSandbox,
         accountId: northstar,
         fdeOwnerId: maya,
         title: "Safety escalation evals",
@@ -109,6 +213,7 @@ export function demoData(now: Date) {
       },
       {
         id: dispatch,
+        deploymentId: meridianStaging,
         accountId: meridian,
         fdeOwnerId: alex,
         title: "Warehouse dispatch events",
@@ -119,6 +224,7 @@ export function demoData(now: Date) {
       },
       {
         id: routing,
+        deploymentId: meridianStaging,
         accountId: meridian,
         fdeOwnerId: alex,
         title: "Exception routing",
@@ -127,6 +233,7 @@ export function demoData(now: Date) {
       },
       {
         id: telemetry,
+        deploymentId: kestrelPilot,
         accountId: kestrel,
         fdeOwnerId: maya,
         title: "Site telemetry pilot",
@@ -139,7 +246,7 @@ export function demoData(now: Date) {
         title: "Field diagnostics rollout",
         stage: "Scoping",
       },
-    ] satisfies Fixture<NewDeployment>[],
+    ] satisfies Fixture<NewUseCase>[],
     contacts: [
       {
         id: id(301),
@@ -186,7 +293,7 @@ export function demoData(now: Date) {
       {
         id: firewall,
         accountId: meridian,
-        deploymentId: dispatch,
+        useCaseId: dispatch,
         title: "Approve staging firewall rule",
         description:
           "Customer IT needs to approve the dispatch webhook ingress rule before validation can resume.",
@@ -200,7 +307,7 @@ export function demoData(now: Date) {
       {
         id: id(402),
         accountId: northstar,
-        deploymentId: safety,
+        useCaseId: safety,
         title: "Support audit log export",
         description:
           "Security reviewers need a scheduled export of audit events.",
@@ -228,7 +335,7 @@ export function demoData(now: Date) {
       {
         id: id(404),
         accountId: meridian,
-        deploymentId: dispatch,
+        useCaseId: dispatch,
         title: "Commit an Event Hubs connector",
         kind: "Integration Promise",
         waitingOn: "FDE",
@@ -239,7 +346,7 @@ export function demoData(now: Date) {
       {
         id: id(405),
         accountId: northstar,
-        deploymentId: clinical,
+        useCaseId: clinical,
         title: "Hand off incident runbook",
         kind: "Delivery Task",
         waitingOn: "FDE",
@@ -250,7 +357,7 @@ export function demoData(now: Date) {
       {
         id: id(406),
         accountId: kestrel,
-        deploymentId: telemetry,
+        useCaseId: telemetry,
         title: "Share a representative telemetry sample",
         kind: "Blocker",
         waitingOn: "Customer",
@@ -263,7 +370,7 @@ export function demoData(now: Date) {
       {
         id: id(501),
         accountId: northstar,
-        deploymentId: clinical,
+        useCaseId: clinical,
         kind: "Milestone",
         summary:
           "Triage is live. The customer operations team accepted the runbook.",
@@ -273,7 +380,7 @@ export function demoData(now: Date) {
       {
         id: id(502),
         accountId: meridian,
-        deploymentId: dispatch,
+        useCaseId: dispatch,
         askId: firewall,
         kind: "Follow-up",
         summary: "Check with customer IT on firewall approval.",
@@ -284,7 +391,7 @@ export function demoData(now: Date) {
       {
         id: id(503),
         accountId: northstar,
-        deploymentId: safety,
+        useCaseId: safety,
         kind: "Follow-up",
         summary: "Confirm the escalation holdout set with Priya.",
         authorId: maya,
@@ -294,7 +401,7 @@ export function demoData(now: Date) {
       {
         id: id(504),
         accountId: meridian,
-        deploymentId: routing,
+        useCaseId: routing,
         kind: "Slack Decision",
         summary: "Start exception routing with one warehouse before expanding.",
         authorId: alex,
@@ -303,7 +410,7 @@ export function demoData(now: Date) {
       {
         id: id(505),
         accountId: kestrel,
-        deploymentId: telemetry,
+        useCaseId: telemetry,
         kind: "Call",
         summary: "Paused the pilot pending a telemetry sample from the site.",
         authorId: maya,
@@ -312,9 +419,9 @@ export function demoData(now: Date) {
       {
         id: id(506),
         accountId: northstar,
-        deploymentId: clinical,
+        useCaseId: clinical,
         kind: "Follow-up",
-        summary: "Send the deployment runbook to the operations team.",
+        summary: "Send the use case runbook to the operations team.",
         authorId: maya,
         occurredAt: day(-5),
         dueAt: day(-2),
