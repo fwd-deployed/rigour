@@ -76,6 +76,46 @@ describe.skipIf(!connectionString)("Context agent", () => {
     return response.json();
   }
 
+  async function promptFor(content: string, scope?: object) {
+    let prompt = "";
+    vi.stubEnv("LLM_PROVIDER", "ollama");
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      prompt = JSON.parse(String(init.body)).messages.at(-1).content;
+      return Response.json({ message: { content: "Ok [1]" } });
+    });
+    await send(content, scope);
+    vi.unstubAllGlobals();
+    vi.stubEnv("LLM_PROVIDER", "mock");
+    return prompt;
+  }
+
+  // A deployment hosting one use case of the account, and another use case.
+  async function hosting() {
+    const projects = await db
+      .select()
+      .from(schema.useCases)
+      .where(eq(schema.useCases.accountId, accountId));
+    const hosted = projects.find((item) => item.deploymentId)!;
+    const [other] = await db
+      .insert(schema.useCases)
+      .values({
+        ...hosted,
+        id: randomUUID(),
+        title: `Elsewhere ${randomUUID()}`,
+        deploymentId: null,
+      })
+      .returning();
+    return { hosted, other };
+  }
+
+  const chunk = (content: string, values: object = {}) => ({
+    accountId,
+    source: "markdown",
+    sourceId: randomUUID(),
+    content,
+    ...values,
+  });
+
   const counts = async () => [
     (await db.select().from(schema.asks)).length,
     (await db.select().from(schema.activities)).length,
@@ -241,6 +281,24 @@ describe.skipIf(!connectionString)("Context agent", () => {
     );
     expect(draft.body).toMatchObject({ accountId, useCaseId: useCase.id });
     expect(draft.accountOptions).toBeUndefined();
+  });
+
+  it("leaves out documents of use cases hosted elsewhere", async () => {
+    const { hosted, other } = await hosting();
+    await db
+      .insert(schema.contextChunks)
+      .values([
+        chunk("zebrafish hosted runbook", { useCaseId: hosted.id }),
+        chunk("zebrafish account handbook"),
+        chunk("zebrafish foreign runbook", { useCaseId: other.id }),
+      ]);
+    const prompt = await promptFor("zebrafish", {
+      type: "deployment",
+      id: hosted.deploymentId,
+    });
+    expect(prompt).toContain("zebrafish hosted runbook");
+    expect(prompt).toContain("zebrafish account handbook");
+    expect(prompt).not.toContain("zebrafish foreign runbook");
   });
 
   it("validates requests and scopes", async () => {

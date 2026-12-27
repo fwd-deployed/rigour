@@ -33,6 +33,7 @@ export async function askAgent(
     retrieveContext({
       accountId: scope.accountId,
       useCaseId: scope.useCaseId,
+      deploymentId: scope.deploymentId,
       query,
       anyTerm: true,
       relevantOnly: true,

@@ -41,7 +41,8 @@ export function excerpt(content: string) {
 }
 
 type Scope = Pick<ContextSearch, "accountId" | "useCaseId" | "query">;
-type Retrieval = Scope & Pick<ContextSearch, "anyTerm" | "limit">;
+type Retrieval = Scope &
+  Pick<ContextSearch, "deploymentId" | "anyTerm" | "limit">;
 
 export async function retrieveContext({
   relevantOnly,

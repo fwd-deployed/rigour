@@ -8,20 +8,42 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
-import { unionAll } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, unionAll } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { accounts, contextChunks } from "@/db/schema";
+import { accounts, contextChunks, useCases } from "@/db/schema";
 
 const candidates = 50;
 // Reciprocal rank fusion damping constant.
 const rankConstant = 60;
 
+type Database = NonNullable<ReturnType<typeof getDb>>;
+
+/** Rows with no use case, or one hosted on this deployment. */
+export const onDeployment = (
+  db: Database,
+  useCaseId: AnyPgColumn,
+  deploymentId: string,
+) =>
+  or(
+    isNull(useCaseId),
+    inArray(
+      useCaseId,
+      db
+        .select({ id: useCases.id })
+        .from(useCases)
+        .where(eq(useCases.deploymentId, deploymentId)),
+    ),
+  );
+
 export type ContextSearch = {
   /** Omit to search every account. */
   accountId?: string;
   useCaseId?: string;
+  /** Excludes content of use cases hosted elsewhere. */
+  deploymentId?: string;
   query: string;
   /** Without one, only keyword matches are returned. */
   embedding?: number[] | null;
@@ -37,6 +59,7 @@ export type ContextSearch = {
 export async function searchContext({
   accountId,
   useCaseId,
+  deploymentId,
   query,
   embedding,
   embeddingModel,
@@ -50,6 +73,9 @@ export async function searchContext({
   const scope = and(
     accountId ? eq(contextChunks.accountId, accountId) : undefined,
     useCaseId ? eq(contextChunks.useCaseId, useCaseId) : undefined,
+    deploymentId
+      ? onDeployment(db, contextChunks.useCaseId, deploymentId)
+      : undefined,
     inArray(
       contextChunks.accountId,
       db
