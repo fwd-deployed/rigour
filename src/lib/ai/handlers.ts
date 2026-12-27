@@ -11,7 +11,7 @@ const json = (body: object, status = 200) =>
 const error = (message: string, status = 400) =>
   json({ error: message }, status);
 
-async function authenticated(
+export async function authenticated(
   request: NextRequest,
   failure: string,
   action: (body: Record<string, unknown>) => Promise<Response>,
