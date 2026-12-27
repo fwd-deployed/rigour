@@ -109,8 +109,9 @@ export function createGitHubDocsAdapter(
         );
         if (file) documents.push(...document(repo, file));
       }
-      if (!documents.length)
-        throw new Error("Repository not found, or it has no README or docs.");
+      // An existing repository with nothing to index clears its old copy.
+      if (!documents.length && !(await get(repo)))
+        throw new Error("Repository not found.");
       return documents;
     },
   };

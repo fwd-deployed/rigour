@@ -37,6 +37,17 @@ describe("GitHub docs adapter", () => {
     await expect(adapter.listDocs("acme/private")).rejects.toThrow("not found");
   });
 
+  it("returns nothing for a repository that has no docs left", async () => {
+    const adapter = createGitHubDocsAdapter(() => ({
+      fetch: async (input) =>
+        String(input).endsWith("/repos/acme/app")
+          ? Response.json({ full_name: "acme/app" })
+          : new Response("", { status: 404 }),
+      token: "",
+    }));
+    expect(await adapter.listDocs("acme/app")).toEqual([]);
+  });
+
   it("sends the Contents API headers and surfaces rate limits", async () => {
     const api = vi.fn(async () => new Response("", { status: 403 }));
     const adapter = createGitHubDocsAdapter(() => ({ fetch: api, token: "" }));
