@@ -5,5 +5,11 @@ import typescript from "eslint-config-next/typescript";
 export default defineConfig([
   ...coreWebVitals,
   ...typescript,
-  globalIgnores([".next/**", "out/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "next-env.d.ts",
+    "apps/desktop/dist/**",
+    "apps/desktop/src-tauri/target/**",
+  ]),
 ]);
