@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, activities, asks, deployments } from "@/db/schema";
+import { accounts, activities, asks, useCases } from "@/db/schema";
 import type { AskChanges, AskFields, AskFilters } from "./asks";
 
 function database() {
@@ -27,9 +27,7 @@ export function listAsks(filters: AskFilters) {
       and(
         inArray(asks.accountId, activeAccounts(db)),
         filters.accountId ? eq(asks.accountId, filters.accountId) : undefined,
-        filters.deploymentId
-          ? eq(asks.deploymentId, filters.deploymentId)
-          : undefined,
+        filters.useCaseId ? eq(asks.useCaseId, filters.useCaseId) : undefined,
         filters.kind ? eq(asks.kind, filters.kind) : undefined,
         filters.status ? eq(asks.status, filters.status) : undefined,
         filters.waitingOn ? eq(asks.waitingOn, filters.waitingOn) : undefined,
@@ -38,13 +36,13 @@ export function listAsks(filters: AskFilters) {
     .orderBy(desc(asks.createdAt), desc(asks.id));
 }
 
-export class InvalidAskDeployment extends Error {}
+export class InvalidAskUseCase extends Error {}
 
-async function deploymentAccount(db: ReadSession, id: string) {
+async function useCaseAccount(db: ReadSession, id: string) {
   const [record] = await db
-    .select({ accountId: deployments.accountId })
-    .from(deployments)
-    .where(eq(deployments.id, id))
+    .select({ accountId: useCases.accountId })
+    .from(useCases)
+    .where(eq(useCases.id, id))
     .for("share");
   return record?.accountId;
 }
@@ -60,10 +58,10 @@ export function createAsk(fields: AskFields) {
       .returning({ id: accounts.id });
     if (!account) return undefined;
     if (
-      fields.deploymentId &&
-      (await deploymentAccount(tx, fields.deploymentId)) !== account.id
+      fields.useCaseId &&
+      (await useCaseAccount(tx, fields.useCaseId)) !== account.id
     )
-      throw new InvalidAskDeployment();
+      throw new InvalidAskUseCase();
     const [ask] = await tx.insert(asks).values(fields).returning();
     return ask;
   });
@@ -71,8 +69,8 @@ export function createAsk(fields: AskFields) {
 
 export function updateAsk(id: string, fields: AskChanges) {
   return database().transaction(async (tx) => {
-    if (fields.deploymentId) {
-      const accountId = await deploymentAccount(tx, fields.deploymentId);
+    if (fields.useCaseId) {
+      const accountId = await useCaseAccount(tx, fields.useCaseId);
       const [ask] = await tx
         .select({ accountId: asks.accountId })
         .from(asks)
@@ -82,17 +80,17 @@ export function updateAsk(id: string, fields: AskChanges) {
         .for("update");
       if (!ask) return undefined;
       if (!accountId || ask.accountId !== accountId)
-        throw new InvalidAskDeployment();
+        throw new InvalidAskUseCase();
     }
     const [updated] = await tx
       .update(asks)
       .set({ ...fields, updatedAt: sql`now()` })
       .where(and(eq(asks.id, id), inArray(asks.accountId, activeAccounts(tx))))
       .returning();
-    if (updated && fields.deploymentId !== undefined) {
+    if (updated && fields.useCaseId !== undefined) {
       await tx
         .update(activities)
-        .set({ deploymentId: updated.deploymentId })
+        .set({ useCaseId: updated.useCaseId })
         .where(eq(activities.askId, id));
     }
     return updated;

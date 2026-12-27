@@ -3,7 +3,7 @@ import { isUuid } from "./accounts";
 import {
   createAsk,
   deleteAsk,
-  InvalidAskDeployment,
+  InvalidAskUseCase,
   listAsks,
   updateAsk,
 } from "./ask-store";
@@ -28,8 +28,8 @@ async function authenticated(
       return error("Sign in to continue.", 401);
     return await action();
   } catch (cause) {
-    if (cause instanceof InvalidAskDeployment)
-      return error("Choose a deployment that belongs to this account.");
+    if (cause instanceof InvalidAskUseCase)
+      return error("Choose a use case that belongs to this account.");
     return error("Asks are unavailable. Try again shortly.", 503);
   }
 }
@@ -81,7 +81,7 @@ export function postAsk(request: NextRequest) {
       waitingOn,
       status,
       priority,
-      deploymentId: fields.deploymentId ?? null,
+      useCaseId: fields.useCaseId ?? null,
       description: fields.description ?? null,
       externalUrl: fields.externalUrl ?? null,
       tags: fields.tags ?? [],

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, activities, asks, deployments } from "@/db/schema";
+import { accounts, activities, asks, useCases } from "@/db/schema";
 import type {
   ActivityChanges,
   ActivityCreate,
@@ -30,8 +30,8 @@ export function listActivities(filters: ActivityFilters, limit?: number) {
       filters.accountId
         ? eq(activities.accountId, filters.accountId)
         : undefined,
-      filters.deploymentId
-        ? eq(activities.deploymentId, filters.deploymentId)
+      filters.useCaseId
+        ? eq(activities.useCaseId, filters.useCaseId)
         : undefined,
       filters.kind ? eq(activities.kind, filters.kind) : undefined,
       filters.openFollowups
@@ -40,7 +40,7 @@ export function listActivities(filters: ActivityFilters, limit?: number) {
     ),
     with: {
       author: { columns: { name: true } },
-      deployment: { columns: { id: true, title: true } },
+      useCase: { columns: { id: true, title: true } },
       ask: { columns: { id: true, title: true } },
     },
     orderBy: [
@@ -74,33 +74,29 @@ export function createActivity(fields: ActivityCreate, authorId: string) {
       .returning({ id: accounts.id });
     if (!account) return undefined;
 
-    let deploymentId: string | null = null;
-    if (fields.deploymentId) {
-      const [deployment] = await tx
-        .select({ id: deployments.id, accountId: deployments.accountId })
-        .from(deployments)
-        .where(eq(deployments.id, fields.deploymentId))
+    let useCaseId: string | null = null;
+    if (fields.useCaseId) {
+      const [useCase] = await tx
+        .select({ id: useCases.id, accountId: useCases.accountId })
+        .from(useCases)
+        .where(eq(useCases.id, fields.useCaseId))
         .for("share");
-      if (!deployment || deployment.accountId !== account.id)
+      if (!useCase || useCase.accountId !== account.id)
         throw new InvalidActivity(
-          "Choose a deployment that belongs to this account.",
+          "Choose a use case that belongs to this account.",
         );
-      deploymentId = deployment.id;
+      useCaseId = useCase.id;
     }
 
     if (fields.askId) {
       const [ask] = await tx
-        .select({ accountId: asks.accountId, deploymentId: asks.deploymentId })
+        .select({ accountId: asks.accountId, useCaseId: asks.useCaseId })
         .from(asks)
         .where(eq(asks.id, fields.askId))
         .for("share");
-      if (
-        !ask ||
-        ask.accountId !== account.id ||
-        ask.deploymentId !== deploymentId
-      )
+      if (!ask || ask.accountId !== account.id || ask.useCaseId !== useCaseId)
         throw new InvalidActivity(
-          "Choose an ask that belongs to this account and matches the selected deployment.",
+          "Choose an ask that belongs to this account and matches the selected use case.",
         );
     }
 
@@ -109,7 +105,7 @@ export function createActivity(fields: ActivityCreate, authorId: string) {
       .values({
         ...fields,
         accountId: account.id,
-        deploymentId,
+        useCaseId,
         authorId,
         occurredAt,
       })

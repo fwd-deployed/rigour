@@ -6,8 +6,8 @@ import { accountMarkdownUrl } from "@/lib/accounts";
 import {
   formatGoLive,
   goLiveHorizon,
-  type DeploymentStage,
-} from "@/lib/deployments";
+  type UseCaseStage,
+} from "@/lib/use-cases";
 
 export function GoLiveDate({
   date,
@@ -20,7 +20,7 @@ export function GoLiveDate({
   empty?: string;
   now?: Date;
   showHorizon?: boolean;
-  stage?: DeploymentStage;
+  stage?: UseCaseStage;
 }) {
   if (!date && !stage) return <>{empty}</>;
   const horizon = date ? goLiveHorizon(date, now) : null;
@@ -40,10 +40,10 @@ export function GoLiveDate({
   );
 }
 
-export function DeploymentLink({ id, title }: { id: string; title: string }) {
+export function UseCaseLink({ id, title }: { id: string; title: string }) {
   return (
     <Link
-      href={`/deployments/${id}`}
+      href={`/use-cases/${id}`}
       className="font-semibold break-words text-foreground hover:text-link hover:underline"
     >
       {title}
@@ -51,7 +51,7 @@ export function DeploymentLink({ id, title }: { id: string; title: string }) {
   );
 }
 
-export function DeploymentNotes({
+export function UseCaseNotes({
   title,
   value,
 }: {

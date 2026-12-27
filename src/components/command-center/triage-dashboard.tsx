@@ -18,9 +18,9 @@ import { useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { HealthStatus } from "@/components/accounts/account-display";
 import {
-  DeploymentLink,
+  UseCaseLink,
   GoLiveDate,
-} from "@/components/deployments/deployment-display";
+} from "@/components/use-cases/use-case-display";
 import { newFollowUpEvent } from "@/components/command-palette/quick-add";
 import { CommandCenterPixelIcon, WatchPixelIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,7 @@ import {
   accountMarkdownUrl,
   describeActivity,
 } from "@/lib/accounts";
-import { goLiveHorizon } from "@/lib/deployments";
+import { goLiveHorizon } from "@/lib/use-cases";
 import type { CommandCenterData, TriageScope } from "@/lib/command-center";
 import { tooltip } from "@/lib/tooltip";
 import { cn } from "@/lib/utils";
@@ -63,13 +63,13 @@ const queues = [
     id: "quietAccounts",
     title: "Quiet Accounts",
     icon: MoonStar,
-    empty: "No quiet accounts with active deployments.",
+    empty: "No quiet accounts with active use cases.",
   },
   {
     id: "goLives",
     title: "Upcoming Go-Lives",
     icon: CalendarDays,
-    empty: "No active deployments with a go-live date.",
+    empty: "No active use cases with a go-live date.",
   },
 ] as const;
 
@@ -372,12 +372,12 @@ export function TriageDashboard({
                       </Badge>
                     )}
                     <AccountLink account={item.account} />
-                    {item.deployment && (
+                    {item.useCase && (
                       <Link
                         className={link}
-                        href={`/deployments/${item.deployment.id}`}
+                        href={`/use-cases/${item.useCase.id}`}
                       >
-                        {item.deployment.title}
+                        {item.useCase.title}
                       </Link>
                     )}
                     {accountLinkOut(item.externalUrl) && (
@@ -448,7 +448,7 @@ export function TriageDashboard({
               >
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm">
-                    <DeploymentLink id={item.id} title={item.title} />
+                    <UseCaseLink id={item.id} title={item.title} />
                   </p>
                   <div className={metadata}>
                     <GoLiveDate

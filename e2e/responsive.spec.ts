@@ -69,9 +69,9 @@ for (const viewport of [
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await expectOptionsFit(kind);
 
-    await page.goto("/deployments");
+    await page.goto("/use-cases");
     await expectContainedScroll(
-      page.locator('[aria-label="Deployment stage board"]'),
+      page.locator('[aria-label="Use Case stage board"]'),
       viewport.width,
     );
     const stage = page.getByRole("combobox", {

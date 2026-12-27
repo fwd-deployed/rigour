@@ -1,7 +1,10 @@
 import { BookOpen, ExternalLink } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
-import { DeploymentsIcon } from "@/components/icons";
+import { UseCasesIcon } from "@/components/icons";
+import { DeploymentActions } from "@/components/deployments/deployment-actions";
+import { DeploymentList } from "@/components/deployments/deployment-list";
+import { listDeployments } from "@/lib/deployment-store";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
@@ -13,9 +16,9 @@ import { ScopedAsks } from "@/components/asks/ask-tabs";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import {
-  DeploymentLink,
+  UseCaseLink,
   GoLiveDate,
-} from "@/components/deployments/deployment-display";
+} from "@/components/use-cases/use-case-display";
 import { StatusExportActions } from "@/components/status-export/status-export-actions";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
@@ -26,7 +29,7 @@ import {
   isUuid,
 } from "@/lib/accounts";
 import { withActiveContactAccount } from "@/lib/contact-store";
-import { listDeployments } from "@/lib/deployment-store";
+import { listUseCases } from "@/lib/use-case-store";
 import { currentUser } from "@/lib/session";
 
 export default async function AccountDetail({
@@ -47,15 +50,16 @@ export default async function AccountDetail({
   ]);
   const showingAsks = query.tab === "asks";
   const showingActivity = query.tab === "activity";
+  const showingDeployments = query.tab === "deployments";
   const path = `/accounts/${id}`;
   const overview =
-    showingAsks || showingActivity
+    showingAsks || showingActivity || showingDeployments
       ? null
       : await Promise.all([
           withActiveContactAccount(id, (store) => store.list()),
-          listDeployments({ accountId: id }),
+          listUseCases({ accountId: id }),
         ]);
-  const [contacts, deployments] = overview ?? [null, []];
+  const [contacts, useCases] = overview ?? [null, []];
   if (overview && !contacts) notFound();
   const links = [
     { label: "Slack channel", href: accountLinkOut(account.slackChannelUrl) },
@@ -83,7 +87,7 @@ export default async function AccountDetail({
           <AccountActions account={account} owners={owners} detail />
         </div>
       </header>
-      <DetailTabs path={path} active={query.tab} />
+      <DetailTabs path={path} active={query.tab} includeDeployments />
     </>
   );
   if (showingAsks)
@@ -98,6 +102,27 @@ export default async function AccountDetail({
       <>
         {heading}
         <ScopedActivity accountId={account.id} path={path} query={query} />
+      </>
+    );
+
+  if (showingDeployments)
+    return (
+      <>
+        {heading}
+        <section
+          className="mt-6 space-y-3"
+          aria-labelledby="account-deployments"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="account-deployments" className="font-semibold">
+              Deployments
+            </h2>
+            <DeploymentActions accounts={[{ id, name: account.name }]} />
+          </div>
+          <DeploymentList
+            deployments={await listDeployments({ accountId: id })}
+          />
+        </section>
       </>
     );
 
@@ -188,32 +213,31 @@ export default async function AccountDetail({
         </Card>
       </section>
       {contacts && <ContactsPanel accountId={id} contacts={contacts} />}
-      <section className="mt-6" aria-labelledby="account-deployments-heading">
+      <section className="mt-6" aria-labelledby="account-use-cases-heading">
         <Card className="overflow-hidden">
           <h2
-            id="account-deployments-heading"
+            id="account-use-cases-heading"
             className="flex items-center gap-2 p-5 font-semibold"
           >
-            <DeploymentsIcon aria-hidden className="size-4 text-link" />{" "}
-            Deployments
+            <UseCasesIcon aria-hidden className="size-4 text-link" /> Use Cases
           </h2>
-          {deployments.length ? (
+          {useCases.length ? (
             <ul className="rows divide-y divide-border border-t border-border">
-              {deployments.map((deployment) => (
+              {useCases.map((useCase) => (
                 <li
-                  key={deployment.id}
+                  key={useCase.id}
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
                 >
-                  <DeploymentLink id={deployment.id} title={deployment.title} />
+                  <UseCaseLink id={useCase.id} title={useCase.title} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="text-xs text-muted-foreground">
                       <GoLiveDate
-                        date={deployment.targetGoLiveDate}
+                        date={useCase.targetGoLiveDate}
                         empty="No go-live date"
                       />
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {deployment.stage}
+                      {useCase.stage}
                     </span>
                   </div>
                 </li>
@@ -221,7 +245,7 @@ export default async function AccountDetail({
             </ul>
           ) : (
             <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground">
-              No deployments for this account yet.
+              No use cases for this account yet.
             </p>
           )}
         </Card>

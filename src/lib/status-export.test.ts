@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   generateAccountStatusMarkdown,
-  generateDeploymentStatusMarkdown,
+  generateUseCaseStatusMarkdown,
   statusExportFilename,
 } from "./status-export";
 
@@ -16,7 +16,7 @@ const account = {
   slackChannelUrl: "https://example.com/slack",
   docsUrl: "javascript:alert(1)",
 } as const;
-const deployment = {
+const useCase = {
   title: "Clinical intake triage",
   stage: "Building",
   targetGoLiveDate: "2027-01-15",
@@ -44,14 +44,14 @@ const followUp = {
 const empty = { asks: [], followUps: [], recentActivity: [] };
 
 describe("Markdown status export", () => {
-  it("summarizes active deployments, actionable asks, and open follow-ups for an account", () => {
+  it("summarizes active use cases, actionable asks, and open follow-ups for an account", () => {
     const result = generateAccountStatusMarkdown(
       {
         account,
-        deployments: [
-          deployment,
-          { ...deployment, title: "Parked deployment", stage: "Paused" },
-          { ...deployment, title: "Handed off", stage: "Handover" },
+        useCases: [
+          useCase,
+          { ...useCase, title: "Parked use case", stage: "Paused" },
+          { ...useCase, title: "Handed off", stage: "Handover" },
         ],
         asks: [
           { ...ask, priority: "P2", title: "Normal ask" },
@@ -85,7 +85,7 @@ describe("Markdown status export", () => {
     expect(result).toContain("**Last activity:** 2026-12-25");
     expect(result).toContain("[Slack](<https://example.com/slack>)");
     expect(result).toContain(
-      "## Active Deployments\n\n- **Clinical intake triage** — Building · Go-live: 2027-01-15 · FDE: Alex Rivera",
+      "## Active Use Cases\n\n- **Clinical intake triage** — Building · Go-live: 2027-01-15 · FDE: Alex Rivera",
     );
     expect(result).toContain(
       "**P1** · Audit history — Product Feedback · Open · Waiting on Core Product · [Open issue](<https://linear.app/example/issue/1>)",
@@ -102,16 +102,16 @@ describe("Markdown status export", () => {
     expect(result).toContain("Due 2026-12-30 — Next week");
     expect(result).toContain("No due date — No deadline");
     expect(result).not.toMatch(
-      /Parked deployment|Handed off|Completed ask|Declined ask|Completed follow-up|javascript:/,
+      /Parked useCase|Handed off|Completed ask|Declined ask|Completed follow-up|javascript:/,
     );
   });
 
-  it("includes deployment notes and only the five most recent activities", () => {
-    const result = generateDeploymentStatusMarkdown(
+  it("includes use case notes and only the five most recent activities", () => {
+    const result = generateUseCaseStatusMarkdown(
       {
         ...empty,
         account,
-        deployment,
+        useCase,
         recentActivity: [1, 3, 4, 6, 2, 5].map((index) => ({
           ...followUp,
           kind: "Note",
@@ -121,7 +121,7 @@ describe("Markdown status export", () => {
       },
       generatedAt,
     );
-    expect(result).toContain("# Clinical intake triage — Deployment Status");
+    expect(result).toContain("# Clinical intake triage — Use Case Status");
     expect(result).toContain("**Account:** Élan \\[North\\] (Enterprise)");
     expect(result).toContain("**Target go-live:** 2027-01-15");
     expect(result).toContain("https://linear.app/example/project/intake");
@@ -149,16 +149,16 @@ describe("Markdown status export", () => {
           slackChannelUrl: null,
           lastActivityAt: null,
         },
-        deployments: [],
+        useCases: [],
       },
       generatedAt,
     );
-    const deploymentReport = generateDeploymentStatusMarkdown(
+    const useCaseReport = generateUseCaseStatusMarkdown(
       {
         ...empty,
         account: { ...account, slackChannelUrl: null },
-        deployment: {
-          ...deployment,
+        useCase: {
+          ...useCase,
           targetGoLiveDate: null,
           successCriteria: "   ",
           complianceNotes: null,
@@ -168,25 +168,25 @@ describe("Markdown status export", () => {
       },
       generatedAt,
     );
-    for (const report of [accountReport, deploymentReport]) {
+    for (const report of [accountReport, useCaseReport]) {
       expect(report).toContain("No open asks.");
       expect(report).toContain("No open follow-ups.");
       expect(report).toContain("No activity recorded.");
       expect(report).not.toContain("**Links:**");
     }
-    expect(accountReport).toContain("No active deployments.");
+    expect(accountReport).toContain("No active use cases.");
     expect(accountReport).not.toContain("**Industry:**");
-    expect(deploymentReport).not.toContain("## Success Criteria");
-    expect(deploymentReport).toContain("**Target go-live:** Not set");
+    expect(useCaseReport).not.toContain("## Success Criteria");
+    expect(useCaseReport).toContain("**Target go-live:** Not set");
   });
 
-  it("preserves multiline deployment notes and fenced code without activating unsafe content", () => {
-    const result = generateDeploymentStatusMarkdown(
+  it("preserves multiline use case notes and fenced code without activating unsafe content", () => {
+    const result = generateUseCaseStatusMarkdown(
       {
         ...empty,
         account,
-        deployment: {
-          ...deployment,
+        useCase: {
+          ...useCase,
           successCriteria: [
             "Check the [runbook][docs] before testing.",
             "",

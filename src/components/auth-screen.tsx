@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { AccountsIcon, DeploymentsIcon, ProductFeedbackIcon } from "./icons";
+import { AccountsIcon, UseCasesIcon, ProductFeedbackIcon } from "./icons";
 import { BrandLogo } from "./brand";
 import { AuthForm } from "./auth-form";
 
@@ -11,8 +11,8 @@ const focus = [
     detail: "Know the people, context, and commitments behind the work.",
   },
   {
-    icon: DeploymentsIcon,
-    title: "Deployments",
+    icon: UseCasesIcon,
+    title: "Use Cases",
     detail: "See where implementations stand and what comes next.",
   },
   {
@@ -93,7 +93,7 @@ export function AuthScreen({
             aria-hidden="true"
           />
           <p className="w-full max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
-            Customer context and deployment work in one place.
+            Customer context and use cases in one place.
           </p>
           <ul className="mt-8 w-full max-w-md space-y-3">
             {focus.map(({ icon: Icon, title, detail }) => (

@@ -9,17 +9,15 @@ import { disambiguateOptions } from "@/lib/quick-add-options";
 import { tooltip } from "@/lib/tooltip";
 
 export type QuickAddKind = "activity" | "ask" | "account";
-type ScopedRecord = { accountId: string; deploymentId: string | null };
+type ScopedRecord = { accountId: string; useCaseId: string | null };
 export type QuickAddConfirmation = {
   message: string;
   href: string;
   linkLabel: string;
 };
 
-function recordPath({ accountId, deploymentId }: ScopedRecord) {
-  return deploymentId
-    ? `/deployments/${deploymentId}`
-    : `/accounts/${accountId}`;
+function recordPath({ accountId, useCaseId }: ScopedRecord) {
+  return useCaseId ? `/use-cases/${useCaseId}` : `/accounts/${accountId}`;
 }
 
 export const newFollowUpEvent = "rigour:new-follow-up";
@@ -39,12 +37,12 @@ const label = "block min-w-0 text-sm font-medium";
 
 type Options = {
   accounts: { id: string; name: string }[];
-  deployments: { id: string; accountId: string; title: string }[];
+  useCases: { id: string; accountId: string; title: string }[];
 };
 
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("Could not load accounts and deployments.");
+  if (!response.ok) throw new Error("Could not load accounts and use cases.");
   return response.json() as Promise<T>;
 }
 
@@ -103,9 +101,9 @@ export function QuickAdd({
   const accountOptions = disambiguateOptions(
     (options?.accounts ?? []).map(({ id, name }) => ({ id, label: name })),
   );
-  const deploymentOptions = disambiguateOptions(
-    (options?.deployments ?? [])
-      .filter((deployment) => deployment.accountId === accountId)
+  const useCaseOptions = disambiguateOptions(
+    (options?.useCases ?? [])
+      .filter((useCase) => useCase.accountId === accountId)
       .map(({ id, title }) => ({ id, label: title })),
   );
 
@@ -118,18 +116,15 @@ export function QuickAdd({
     const controller = new AbortController();
     Promise.all([
       getJson<Pick<Options, "accounts">>("/api/accounts", controller.signal),
-      getJson<Pick<Options, "deployments">>(
-        "/api/deployments",
-        controller.signal,
-      ),
+      getJson<Pick<Options, "useCases">>("/api/use-cases", controller.signal),
     ])
-      .then(([accounts, deployments]) => {
+      .then(([accounts, useCases]) => {
         if (!controller.signal.aborted)
-          setOptions({ ...accounts, ...deployments });
+          setOptions({ ...accounts, ...useCases });
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setOptionError("Could not load accounts and deployments.");
+          setOptionError("Could not load accounts and use cases.");
       });
     return () => controller.abort();
   }, [attempt, scoped]);
@@ -139,7 +134,7 @@ export function QuickAdd({
     if (busy) return;
     const fields: Record<string, FormDataEntryValue | null> =
       Object.fromEntries(new FormData(event.currentTarget));
-    if (scoped && !fields.deploymentId) fields.deploymentId = null;
+    if (scoped && !fields.useCaseId) fields.useCaseId = null;
     if (kind === "ask") fields.status = "Open";
     if (kind === "activity" && !fields.dueAt) delete fields.dueAt;
     setBusy(true);
@@ -228,7 +223,7 @@ export function QuickAdd({
           </p>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading accounts and deployments…
+            Loading accounts and use cases…
           </p>
         ))}
       {scoped && options && !options.accounts.length && (
@@ -258,15 +253,15 @@ export function QuickAdd({
             </select>
           </label>
           <label className={label}>
-            Deployment
+            Use Case
             <select
               key={accountId}
-              name="deploymentId"
+              name="useCaseId"
               className={field}
               disabled={!accountId}
             >
               <option value="">None</option>
-              {deploymentOptions.map(({ id, label }) => (
+              {useCaseOptions.map(({ id, label }) => (
                 <option key={id} value={id}>
                   {label}
                 </option>

@@ -32,10 +32,12 @@ const actions: Command[] = [
   { key: "account", kind: "account", label: quickAddLabels.account },
   { key: "home", href: "/", label: "Command Center" },
   { key: "accounts", href: "/accounts", label: "Accounts" },
+  { key: "useCases", href: "/use-cases", label: "Use Cases" },
   { key: "deployments", href: "/deployments", label: "Deployments" },
 ];
 const groups = [
   ["accounts", "Accounts"],
+  ["useCases", "Use Cases"],
   ["deployments", "Deployments"],
   ["contacts", "Contacts"],
   ["asks", "Asks"],
@@ -295,7 +297,7 @@ export function CommandPalette() {
                     setActiveKey(null);
                   }}
                   onKeyDown={navigate}
-                  placeholder="Search accounts, deployments, contacts, asks…"
+                  placeholder="Search accounts, use cases, deployments, contacts, asks…"
                   className="min-w-0 flex-1 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
                 />
                 <button

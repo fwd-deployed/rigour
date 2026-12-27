@@ -9,7 +9,7 @@ describe("Rigour demo data", () => {
     const later = demoData(new Date("2026-07-19T20:00:00Z"));
     expect(data.users).toHaveLength(2);
     expect(data.accounts).toHaveLength(3);
-    expect(data.deployments).toHaveLength(6);
+    expect(data.useCases).toHaveLength(6);
     const fixtures = Object.values(data).flat();
     expect(new Set(fixtures.map(({ id }) => id)).size).toBe(fixtures.length);
     expect(
@@ -25,23 +25,23 @@ describe("Rigour demo data", () => {
   it("uses existing owners and only links records in the same account", () => {
     const users = new Set(data.users.map(({ id }) => id));
     const accounts = new Set(data.accounts.map(({ id }) => id));
-    const deployments = new Map(
-      data.deployments.map((row) => [row.id, row.accountId]),
+    const useCases = new Map(
+      data.useCases.map((row) => [row.id, row.accountId]),
     );
     const asks = new Map(data.asks.map((row) => [row.id, row.accountId]));
 
-    for (const row of [...data.accounts, ...data.deployments]) {
+    for (const row of [...data.accounts, ...data.useCases]) {
       expect(users.has(row.fdeOwnerId)).toBe(true);
     }
     for (const row of [
-      ...data.deployments,
+      ...data.useCases,
       ...data.contacts,
       ...data.asks,
       ...data.activities,
     ]) {
       expect(accounts.has(row.accountId)).toBe(true);
-      if ("deploymentId" in row && row.deploymentId) {
-        expect(deployments.get(row.deploymentId)).toBe(row.accountId);
+      if ("useCaseId" in row && row.useCaseId) {
+        expect(useCases.get(row.useCaseId)).toBe(row.accountId);
       }
     }
     for (const row of data.activities) {
@@ -69,7 +69,7 @@ describe("Rigour demo data", () => {
       data.accounts.filter(
         ({ id, lastActivityAt }) =>
           lastActivityAt.getTime() < quietCutoff &&
-          data.deployments.some(
+          data.useCases.some(
             ({ accountId, stage }) =>
               accountId === id && !["Paused", "Handover"].includes(stage),
           ),

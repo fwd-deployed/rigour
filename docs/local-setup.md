@@ -47,7 +47,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-Migrations apply the checked-in SQL, including [migration 0003](../drizzle/0003_pgvector_context_chunks.sql), which enables `vector` and creates the integration and context tables. The optional seed loads sample accounts, contacts, deployments, asks, and activities into your **local development database**, but does not seed connections or chunks. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup.
+Migrations apply the checked-in SQL, including [migration 0003](../drizzle/0003_pgvector_context_chunks.sql), which enables `vector` and creates the integration and context tables. The optional seed loads sample accounts, contacts, use cases, asks, and activities into your **local development database**, but does not seed connections or chunks. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup.
 
 ## 4. Start and verify the app
 
@@ -80,10 +80,11 @@ Leave `APP_URL` blank for local development. When deploying, set it to your publ
 After seeding and signing in:
 
 1. Open the [Command Center](http://localhost:3000/) with **All** selected to see triage queues across the workspace. **My Accounts** filters by record ownership; your new sign-in user does not own the seeded records.
-2. In [Accounts](http://localhost:3000/accounts), open **Northstar Health** to see its contacts and deployments. Open **Asks** or **Activity** to review requests and log an interaction or complete a follow-up.
-3. In [Deployments](http://localhost:3000/deployments), switch between the stage board and list, then open a deployment to review its go-live target and scoped asks and activity. Select **Export Status** from an account or deployment overview to preview, copy, or download its Markdown report.
-4. Open **Search / Quick add** in the workspace sidebar or press **Cmd+K** (macOS) or **Ctrl+K** to find records or select **Log Activity**, **New Ask**, or **New Account**. A confirmation appears after a successful quick-add.
-5. Open [Product Feedback](http://localhost:3000/feedback) and use **Apply filters** to narrow the results. Remove individual filters using their chips, then preview, copy, or download the Markdown digest for the current results.
+2. In [Accounts](http://localhost:3000/accounts), open **Northstar Health** to see its contacts and use cases. Open **Asks** or **Activity** to review requests and log an interaction or complete a follow-up.
+3. In [Use Cases](http://localhost:3000/use-cases), switch between the stage board and list, then open a use case to review its go-live target and scoped asks and activity. Select **Export Status** from an account or use case overview to preview, copy, or download its Markdown report.
+4. In [Deployments](http://localhost:3000/deployments), filter by deployment type, cloud provider, environment, or status. Open the Northstar production deployment to see its networking stack, private links, and linked use cases.
+5. Open **Search / Quick add** in the workspace sidebar or press **Cmd+K** (macOS) or **Ctrl+K** to find records or select **Log Activity**, **New Ask**, or **New Account**. A confirmation appears after a successful quick-add.
+6. Open [Product Feedback](http://localhost:3000/feedback) and use **Apply filters** to narrow the results. Remove individual filters using their chips, then preview, copy, or download the Markdown digest for the current results.
 
 ## Checks and tests
 

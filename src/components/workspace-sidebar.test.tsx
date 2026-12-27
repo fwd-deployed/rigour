@@ -63,7 +63,7 @@ it.each([
   expect(markup).toContain(`Switch to ${next}</button>`);
 });
 
-it.each(["/accounts", "/deployments"])(
+it.each(["/accounts", "/use-cases"])(
   "marks %s as the current section on a detail route",
   (href) => {
     usePathname.mockReturnValue(`${href}/record`);

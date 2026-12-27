@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, asks, deployments, users } from "@/db/schema";
+import { accounts, asks, useCases, users } from "@/db/schema";
 import { accountLinkOut, isUuid } from "./accounts";
 import { askPriorities, askStatuses } from "./asks";
 import {
@@ -54,16 +54,16 @@ export function listFeedback(filters: FeedbackFilters) {
       createdAt: asks.createdAt,
       updatedAt: asks.updatedAt,
       account: { id: accounts.id, name: accounts.name, tier: accounts.tier },
-      deployment: { id: deployments.id, title: deployments.title },
+      useCase: { id: useCases.id, title: useCases.title },
       ownerName: users.name,
     })
     .from(asks)
     .innerJoin(accounts, eq(asks.accountId, accounts.id))
-    .leftJoin(deployments, eq(asks.deploymentId, deployments.id))
+    .leftJoin(useCases, eq(asks.useCaseId, useCases.id))
     .innerJoin(
       users,
       eq(
-        sql`coalesce(${deployments.fdeOwnerId}, ${accounts.fdeOwnerId})`,
+        sql`coalesce(${useCases.fdeOwnerId}, ${accounts.fdeOwnerId})`,
         users.id,
       ),
     )
@@ -131,8 +131,8 @@ export function generateFeedbackDigestMarkdown(
       `- **${item.priority} · ${markdownText(item.title)}** — ${markdownText(item.account.name)} (${item.account.tier})`,
       `  - Status: ${item.status} · Waiting on: ${item.waitingOn} · FDE owner: ${markdownText(item.ownerName)}`,
     );
-    if (item.deployment)
-      lines.push(`  - Deployment: ${markdownText(item.deployment.title)}`);
+    if (item.useCase)
+      lines.push(`  - Use Case: ${markdownText(item.useCase.title)}`);
     if (item.tags.length)
       lines.push(`  - Themes: ${item.tags.map(markdownText).join(", ")}`);
     if (item.description?.trim())

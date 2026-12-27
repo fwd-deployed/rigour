@@ -8,10 +8,10 @@ function render(searchParams: Parameters<typeof toSearchParams>[0]) {
   const query = toSearchParams(searchParams);
   return renderToStaticMarkup(
     <FilterToolbar
-      path="/deployments"
+      path="/use-cases"
       query={query}
       search={{
-        label: "Search deployments",
+        label: "Search use cases",
         placeholder: "Title or account",
         value: query.get("q") || undefined,
       }}
@@ -43,13 +43,13 @@ describe("FilterToolbar", () => {
     expect(markup).toContain('name="stage" value="Live"');
     expect(markup).toContain("Edit filter: Stage: Live");
     expect(markup).toContain(
-      'href="/deployments?view=list&amp;source=weekly&amp;source=field&amp;stage=Live"',
+      'href="/use-cases?view=list&amp;source=weekly&amp;source=field&amp;stage=Live"',
     );
     expect(markup).toContain(
-      'href="/deployments?view=list&amp;source=weekly&amp;source=field&amp;q=Field+%26+Ops"',
+      'href="/use-cases?view=list&amp;source=weekly&amp;source=field&amp;q=Field+%26+Ops"',
     );
     expect(markup).toContain(
-      'href="/deployments?view=list&amp;source=weekly&amp;source=field"',
+      'href="/use-cases?view=list&amp;source=weekly&amp;source=field"',
     );
     expect(markup).toContain("Remove filter: Stage: Live");
     expect(markup).toContain("Clear all");
@@ -68,7 +68,7 @@ describe("FilterToolbar", () => {
     const markup = render({ stage: "Retired" });
     expect(markup).toContain('name="stage" value="Retired"');
     expect(markup).toContain('aria-label="Remove filter: Stage: Unavailable"');
-    expect(markup).toContain('href="/deployments"');
+    expect(markup).toContain('href="/use-cases"');
   });
 
   it("supports a facet-only toolbar and preserves the tab and unrelated parameters", () => {
