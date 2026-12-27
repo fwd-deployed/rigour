@@ -86,7 +86,7 @@ Slack must reach `/api/slack/events` from the internet. Allow that one path thro
 
 React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
 
-`EMBEDDINGS_API_KEY` is optional. Setting it sends ingested message text, which includes customer messages, to OpenAI or the compatible API in `EMBEDDINGS_BASE_URL`. `EMBEDDINGS_MODEL` defaults to `text-embedding-3-small` and must return 1536 dimensions.
+See [AI providers](#ai-providers) for how ingested message text is embedded.
 
 ## Linear and GitHub
 
@@ -122,6 +122,25 @@ An account's **Context** tab indexes, for hybrid search:
 - Markdown URLs added as sources (up to 1 MB each).
 - Its deployment topology records, including connector endpoints and compliance notes.
 
-**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without an embeddings key, search is keyword-only.
+**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without working embeddings, search is keyword-only.
 
-The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and serves only built-in fixtures. In either mode, if `EMBEDDINGS_API_KEY` is set, indexed text (including deployment topology and compliance notes) and search queries are sent to the embeddings provider. Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
+The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and serves only built-in fixtures. In either mode, indexed text (including deployment topology and compliance notes) and search queries are sent to the [embeddings provider](#ai-providers). Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
+
+## AI providers
+
+Chat and embeddings default to a local [Ollama](https://ollama.com), so no API key is needed and no customer content leaves your server. The production Compose stack runs an `ollama` service that downloads `llama3.2` and `nomic-embed-text` (about 2.3 GB) in the background on first start; the image itself is several gigabytes. Until the download finishes, answers fail and new content is searchable by keyword only. Run **Index all accounts** afterwards to embed it. Follow progress with `docker compose --env-file .env.production -f compose.production.yml logs -f ollama`. Allow at least 8 GB of memory; CPU-only answers can take tens of seconds.
+
+To use other Ollama models, set `LLM_MODEL` or `EMBEDDINGS_MODEL` and list them in `OLLAMA_PULL_MODELS`. To use an Ollama elsewhere, set `OLLAMA_BASE_URL`.
+
+| Setting                               | Values                                  | Default                                              |
+| ------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
+| `LLM_PROVIDER`                        | `ollama`, `anthropic`, `openai`, `mock` | `ollama`                                             |
+| `EMBEDDINGS_PROVIDER`                 | `ollama`, `openai`, `mock`, `none`      | `ollama`, or `openai` if `EMBEDDINGS_API_KEY` is set |
+| `LLM_MODEL`, `EMBEDDINGS_MODEL`       | model names for the providers above     | per provider                                         |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | BYOK keys                               | unset                                                |
+
+Anthropic has no embeddings API, so embeddings stay on their own setting. `OPENAI_BASE_URL` points OpenAI chat and embeddings at a compatible API. `EMBEDDINGS_BASE_URL` overrides it for embeddings and is sent only `EMBEDDINGS_API_KEY`.
+
+The **AI provider** card on the Integrations page overrides providers, models, and keys without a restart. Keys saved there are encrypted with `INTEGRATION_ENCRYPTION_KEY` and never shown again. Every workspace user can change these settings, including choosing a hosted provider, which sends questions and retrieved customer content to it.
+
+Embeddings of up to 1536 dimensions are supported. Vectors from different models are never compared; after changing the provider, model, or OpenAI-compatible base URL, run **Index all accounts** to re-embed. This includes upgrading an install that already uses `EMBEDDINGS_BASE_URL`. Archived accounts are not re-embedded.

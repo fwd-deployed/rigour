@@ -16,6 +16,28 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  ollama:
+    image: ollama/ollama:0.40.26
+    restart: unless-stopped
+    init: true
+    environment:
+      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-llama3.2 nomic-embed-text}
+    entrypoint: ["/bin/sh", "-c"]
+    # Serves immediately and downloads any missing models in the background.
+    command:
+      - |
+        ollama serve &
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        for model in $$OLLAMA_PULL_MODELS; do ollama pull "$$model"; done
+        wait
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - ollama_models:/root/.ollama
+
   app:
     build:
       context: .
@@ -41,12 +63,21 @@ services:
       SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
       SLACK_ASK_EMOJI: ${SLACK_ASK_EMOJI:-}
       SLACK_FOLLOWUP_EMOJI: ${SLACK_FOLLOWUP_EMOJI:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-}
       EMBEDDINGS_API_KEY: ${EMBEDDINGS_API_KEY:-}
       EMBEDDINGS_BASE_URL: ${EMBEDDINGS_BASE_URL:-}
       EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-}
     depends_on:
       postgres:
         condition: service_healthy
+      ollama:
+        condition: service_started
     ports:
       - "127.0.0.1:${RIGOUR_PORT:-3000}:3000"
     healthcheck:
@@ -74,4 +105,5 @@ services:
     command: ["npm", "run", "db:migrate"]
 
 volumes:
+  ollama_models:
   postgres_data:

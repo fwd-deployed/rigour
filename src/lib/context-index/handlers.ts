@@ -1,8 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "../accounts";
 import { SESSION_COOKIE } from "../auth";
-import { searchContext } from "../context-search";
-import { embedTexts } from "../embeddings";
+import { retrieveContext } from "../ai/rag";
 import { resolveSession } from "../session";
 import { repoKey } from "./adapters";
 import {
@@ -74,8 +73,7 @@ export function getAccountContext(request: NextRequest, { params }: Context) {
     const query = request.nextUrl.searchParams.get("q")?.trim();
     if (!query || query.length > 500)
       return error("Enter a question of up to 500 characters.");
-    const [embedding] = await embedTexts([query]);
-    const results = await searchContext({ accountId: id, query, embedding });
+    const results = await retrieveContext({ accountId: id, query });
     return json({ results });
   });
 }

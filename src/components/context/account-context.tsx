@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Card } from "@/components/ui/card";
+import type { Citation } from "@/lib/ai/rag";
 import { contextButton, IndexButton } from "./index-button";
 
 const input =
@@ -33,6 +34,11 @@ export function AccountContext({
   const router = useRouter();
   const api = `/api/accounts/${accountId}/context`;
   const [error, setError] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [answer, setAnswer] = useState<{
+    answer: string;
+    citations: Citation[];
+  } | null>(null);
   const [results, setResults] = useState<Result[] | null>(null);
 
   async function request(url: string, method = "GET", body?: object) {
@@ -61,6 +67,18 @@ export function AccountContext({
       form.reset();
       router.refresh();
     }
+  }
+
+  async function ask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const question = new FormData(event.currentTarget).get("question");
+    setAnswer(null);
+    setAsking(true);
+    setAnswer(
+      (await request("/api/ai/answer", "POST", { accountId, question })) ??
+        null,
+    );
+    setAsking(false);
   }
 
   async function search(event: FormEvent<HTMLFormElement>) {
@@ -122,6 +140,46 @@ export function AccountContext({
                 .join(", ")}.`
             : "Nothing indexed yet."}
         </p>
+      </Card>
+      <Card className="p-5">
+        <h2 className="font-semibold">Ask about this account</h2>
+        <form onSubmit={ask} className="mt-3 flex flex-wrap gap-2">
+          <input
+            name="question"
+            required
+            maxLength={500}
+            aria-label="Question"
+            placeholder="How does this customer connect to us?"
+            className={input}
+          />
+          <button type="submit" disabled={asking} className={contextButton}>
+            {asking ? "Answering…" : "Ask"}
+          </button>
+        </form>
+        {answer && (
+          <div aria-label="Answer" role="region" className="mt-4 text-sm">
+            <p className="whitespace-pre-wrap wrap-anywhere">{answer.answer}</p>
+            <ol aria-label="Citations" className="mt-3 space-y-3">
+              {answer.citations.map((citation, index) => (
+                <li key={index}>
+                  <p className="text-xs text-muted-foreground wrap-anywhere">
+                    [{index + 1}]{" "}
+                    {labels[citation.source_type] ?? citation.source_type} ·{" "}
+                    <a
+                      className="text-link hover:underline"
+                      href={citation.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {citation.url}
+                    </a>
+                  </p>
+                  <p className="mt-1 wrap-anywhere">{citation.excerpt}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </Card>
       <Card className="p-5">
         <h2 className="font-semibold">Search context</h2>
