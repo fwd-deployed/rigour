@@ -1,4 +1,4 @@
-import { eq, isNull, sql } from "drizzle-orm";
+import { eq, isNull, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   accounts,
@@ -71,8 +71,21 @@ export async function syncCalendar(now = new Date()) {
           }
         : [];
     });
-    await tx.delete(calendarEvents);
-    if (matched.length) await tx.insert(calendarEvents).values(matched);
+    // Rows of events that remain keep their IDs, which brief links use.
+    await tx.delete(calendarEvents).where(
+      notInArray(
+        calendarEvents.externalId,
+        matched.map(({ externalId }) => externalId),
+      ),
+    );
+    for (const event of matched)
+      await tx
+        .insert(calendarEvents)
+        .values(event)
+        .onConflictDoUpdate({
+          target: calendarEvents.externalId,
+          set: { ...event, useCaseId: event.useCaseId ?? null },
+        });
     return { events: events.length, matched: matched.length };
   });
 }

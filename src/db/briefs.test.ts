@@ -221,6 +221,18 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     expect(thread).toEqual([expect.stringContaining("account is archived")]);
   });
 
+  it("keeps brief links valid across calendar syncs", async () => {
+    const ids = async () =>
+      (await db.select().from(schema.calendarEvents))
+        .map((event) => event.id)
+        .sort();
+    await syncCalendar();
+    const first = await ids();
+    await syncCalendar();
+    expect(first.length).toBeGreaterThan(0);
+    expect(await ids()).toEqual(first);
+  });
+
   it("renders a pre-call brief and sends it once", async () => {
     const now = new Date();
     await syncCalendar(now);
