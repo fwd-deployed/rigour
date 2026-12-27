@@ -43,6 +43,13 @@
       "when": 1798337112810,
       "tag": "0005_infrastructure_deployments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798338529599,
+      "tag": "0006_slack_ingestion",
+      "breakpoints": true
     }
   ]
 }

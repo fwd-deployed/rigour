@@ -1,6 +1,6 @@
 # Self-host Rigour
 
-Rigour is an internal, single-workspace CRM. Run it behind HTTPS and a team-only access layer (for example, a VPN or identity-aware proxy). Slack, Linear, and GitHub links do not require integration credentials.
+Rigour is an internal, single-workspace CRM. Run it behind HTTPS and a team-only access layer (for example, a VPN or identity-aware proxy). Slack, Linear, and GitHub links do not require integration credentials; [Slack ingestion](#slack) is optional.
 
 ## Production Docker Compose
 
@@ -71,3 +71,19 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
 Then run the migration and app startup commands above. If you manage PostgreSQL yourself, install pgvector on the server first. The migration role must be allowed to enable `vector` in the Rigour database unless it is already enabled.
 
 For upgrades, stop writes, take a backup, check out the new release, and rerun the migration and app startup commands above. Confirm health, login, and a representative workflow before reopening access. Rollback after an incompatible migration requires restoring the matching database backup, not just restarting the old image. Do not use `down -v` unless you intend to delete the database volume.
+
+## Slack
+
+Set `INTEGRATION_ENCRYPTION_KEY`, then:
+
+1. Create an app at <https://api.slack.com/apps>. Under **OAuth & Permissions**, add the bot scopes `channels:history`, `channels:read`, `groups:history`, `groups:read`, `reactions:read`, `users:read`, and `users:read.email`. Keep token rotation off.
+2. Set `SLACK_SIGNING_SECRET` from **Basic Information**.
+3. Under **Event Subscriptions**, set the request URL to `https://<your-host>/api/slack/events` and subscribe to the bot events `message.channels`, `message.groups`, `reaction_added`, and `channel_id_changed`.
+4. Connect in one of two ways on the **Integrations** page. For **Add to Slack**, set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` and register `<APP_URL>/api/slack/oauth/callback` as a redirect URL. Otherwise install the app from Slack and paste its bot token.
+5. Invite the app to each channel, including Slack Connect channels, and map the channel to an account.
+
+Slack must reach `/api/slack/events` from the internet. Allow that one path through your access layer; it rejects requests without a valid Slack signature. Everything else can stay private.
+
+React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
+
+`EMBEDDINGS_API_KEY` is optional. Setting it sends ingested message text, which includes customer messages, to OpenAI or the compatible API in `EMBEDDINGS_BASE_URL`. `EMBEDDINGS_MODEL` defaults to `text-embedding-3-small` and must return 1536 dimensions.

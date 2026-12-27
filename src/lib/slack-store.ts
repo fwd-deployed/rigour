@@ -1,0 +1,235 @@
+import { and, asc, eq, isNull, like, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  accounts,
+  contextChunks,
+  integrationConnections,
+  slackCaptures,
+  slackChannels,
+} from "@/db/schema";
+import { getConnectionTokens, setSyncCursor } from "./integration-store";
+
+export function slackDatabase() {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable");
+  return db;
+}
+
+export function listSlackConnections() {
+  return slackDatabase()
+    .select({
+      id: integrationConnections.id,
+      teamId: integrationConnections.externalAccountId,
+      syncCursors: integrationConnections.syncCursors,
+    })
+    .from(integrationConnections)
+    .where(eq(integrationConnections.provider, "slack"))
+    .orderBy(asc(integrationConnections.createdAt));
+}
+
+export async function getSlackConnection(
+  by: { id: string } | { teamId: string },
+) {
+  const [connection] = await slackDatabase()
+    .select({
+      id: integrationConnections.id,
+      teamId: integrationConnections.externalAccountId,
+      syncCursors: integrationConnections.syncCursors,
+    })
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.provider, "slack"),
+        "id" in by
+          ? eq(integrationConnections.id, by.id)
+          : eq(integrationConnections.externalAccountId, by.teamId),
+      ),
+    );
+  if (!connection) return undefined;
+  const tokens = await getConnectionTokens(connection.id);
+  return tokens && { ...connection, token: tokens.accessToken };
+}
+
+export async function deleteSlackConnection(id: string) {
+  const [record] = await slackDatabase()
+    .delete(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.id, id),
+        eq(integrationConnections.provider, "slack"),
+      ),
+    )
+    .returning({ id: integrationConnections.id });
+  return Boolean(record);
+}
+
+const channelSelection = {
+  id: slackChannels.id,
+  connectionId: slackChannels.connectionId,
+  channelId: slackChannels.channelId,
+  name: slackChannels.name,
+  accountId: slackChannels.accountId,
+  accountName: accounts.name,
+  accountArchivedAt: accounts.archivedAt,
+};
+
+// Includes archived accounts so their mappings can still be removed.
+export function listChannelMappings() {
+  return slackDatabase()
+    .select(channelSelection)
+    .from(slackChannels)
+    .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
+    .orderBy(asc(slackChannels.name), asc(slackChannels.id));
+}
+
+// Mappings to archived accounts are inactive: nothing is ingested or captured.
+export async function findChannelMapping(
+  by: { id: string } | { connectionId: string; channelId: string },
+) {
+  const [mapping] = await slackDatabase()
+    .select(channelSelection)
+    .from(slackChannels)
+    .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
+    .where(
+      and(
+        isNull(accounts.archivedAt),
+        "id" in by
+          ? eq(slackChannels.id, by.id)
+          : and(
+              eq(slackChannels.connectionId, by.connectionId),
+              eq(slackChannels.channelId, by.channelId),
+            ),
+      ),
+    );
+  return mapping;
+}
+
+export type ChannelMapping = NonNullable<
+  Awaited<ReturnType<typeof findChannelMapping>>
+>;
+
+// Slack can give a private channel a new ID when it is shared externally.
+export function renameChannel(connectionId: string, from: string, to: string) {
+  return slackDatabase().transaction(async (tx) => {
+    const [mapping] = await tx
+      .update(slackChannels)
+      .set({ channelId: to, updatedAt: new Date() })
+      .where(
+        and(
+          eq(slackChannels.connectionId, connectionId),
+          eq(slackChannels.channelId, from),
+        ),
+      )
+      .returning({ id: slackChannels.id });
+    if (!mapping) return;
+    await tx
+      .update(contextChunks)
+      .set({
+        sourceId: sql`${to}::text || substr(${contextChunks.sourceId}, ${from.length + 1}::int)`,
+      })
+      .where(
+        and(
+          eq(contextChunks.connectionId, connectionId),
+          eq(contextChunks.source, "slack"),
+          like(contextChunks.sourceId, `${from}:%`),
+        ),
+      );
+    await tx
+      .update(slackCaptures)
+      .set({ channelId: to })
+      .where(
+        and(
+          eq(slackCaptures.connectionId, connectionId),
+          eq(slackCaptures.channelId, from),
+        ),
+      );
+    const cursors = integrationConnections.syncCursors;
+    await tx
+      .update(integrationConnections)
+      .set({
+        syncCursors: sql`(${cursors} - ${from}::text) || jsonb_build_object(${to}::text, ${cursors} -> ${from}::text)`,
+      })
+      .where(
+        and(
+          eq(integrationConnections.id, connectionId),
+          sql`jsonb_exists(${cursors}, ${from})`,
+        ),
+      );
+  });
+}
+
+// The share lock makes a concurrent removal wait, then clear this cursor. A
+// channel ID changed during the sync gets no cursor, so the next sync reruns.
+export function saveChannelCursor(
+  mappingId: string,
+  channelId: string,
+  cursor: string,
+) {
+  return slackDatabase().transaction(async (tx) => {
+    const [mapping] = await tx
+      .select()
+      .from(slackChannels)
+      .where(
+        and(
+          eq(slackChannels.id, mappingId),
+          eq(slackChannels.channelId, channelId),
+        ),
+      )
+      .for("share");
+    if (mapping)
+      await setSyncCursor(mapping.connectionId, mapping.channelId, cursor, tx);
+  });
+}
+
+export function createChannelMapping(values: {
+  connectionId: string;
+  channelId: string;
+  name: string;
+  accountId: string;
+}) {
+  type Result = { id: string } | "account_not_found" | "already_mapped";
+  return slackDatabase().transaction(async (tx): Promise<Result> => {
+    const [account] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(eq(accounts.id, values.accountId), isNull(accounts.archivedAt)),
+      )
+      .for("share");
+    if (!account) return "account_not_found";
+    const [mapping] = await tx
+      .insert(slackChannels)
+      .values(values)
+      .onConflictDoNothing()
+      .returning({ id: slackChannels.id });
+    return mapping ?? "already_mapped";
+  });
+}
+
+// Removing a mapping also removes what was ingested through it, so a channel
+// mapped to the wrong customer leaves no content behind on that account.
+export function deleteChannelMapping(id: string) {
+  return slackDatabase().transaction(async (tx) => {
+    const [mapping] = await tx
+      .delete(slackChannels)
+      .where(eq(slackChannels.id, id))
+      .returning();
+    if (!mapping) return false;
+    await tx
+      .delete(contextChunks)
+      .where(
+        and(
+          eq(contextChunks.connectionId, mapping.connectionId),
+          eq(contextChunks.source, "slack"),
+          like(contextChunks.sourceId, `${mapping.channelId}:%`),
+        ),
+      );
+    await tx
+      .update(integrationConnections)
+      .set({
+        syncCursors: sql`${integrationConnections.syncCursors} - ${mapping.channelId}::text`,
+      })
+      .where(eq(integrationConnections.id, mapping.connectionId));
+    return true;
+  });
+}

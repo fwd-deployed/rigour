@@ -20,9 +20,9 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 - **Turn field feedback into a product digest** (`/feedback`): filter Product Feedback asks by account, theme, status, priority, or issue-link status, then copy or download a Markdown digest.
 - **Share account or use case status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
 
-Slack channels, repositories, and tracker issues are links, not synced integrations.
+Slack channels can optionally be [ingested into accounts](docs/self-hosting.md#slack), with emoji reactions that create asks and follow-ups. Repositories and tracker issues are links, not synced integrations.
 
-Rigour has backend support for encrypted integration credentials and account-scoped [hybrid context search](docs/architecture.md#integration-context). It does not ingest content or generate embeddings yet, and the command palette searches CRM records, not context chunks.
+Rigour has backend support for encrypted integration credentials and account-scoped [hybrid context search](docs/architecture.md#integration-context). Ingested Slack content is stored there, and the command palette searches CRM records, not context chunks.
 
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
 
