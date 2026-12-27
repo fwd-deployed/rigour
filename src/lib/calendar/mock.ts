@@ -29,6 +29,18 @@ export function mockFeed(now = new Date()) {
     kind: "calendar#events",
     summary: "Mock calendar",
     items: [
+      // Opt-in, so that there is a call in progress to bind to.
+      ...(process.env.CALENDAR_MOCK_LIVE_CALL === "true"
+        ? [
+            event(
+              "mocklive",
+              "Northstar architecture call",
+              -0.1,
+              ["maya@rigour.example", "priya@northstar.example"],
+              { hangoutLink: "https://meet.google.com/liv-ecal-lnw" },
+            ),
+          ]
+        : []),
       event(
         "mocknorthstar",
         "Northstar eval review",

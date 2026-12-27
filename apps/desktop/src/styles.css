@@ -39,3 +39,28 @@ meter {
 [role="alert"] {
   color: #dc2626;
 }
+
+select {
+  font: inherit;
+  padding: 6px 8px;
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ol {
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.interim {
+  opacity: 0.6;
+}

@@ -3,6 +3,8 @@ use std::time::Duration;
 use reqwest::{header, redirect, Client, Response, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 
+use crate::calls::Call;
+
 const COOKIE: &str = "rigour_session=";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -27,17 +29,22 @@ struct Body {
     error: Option<String>,
 }
 
-/// The workspace origin. Plain HTTP is only accepted for this machine.
-fn origin(server: &str) -> Result<String, String> {
-    let url = Url::parse(server.trim()).map_err(|_| "Enter a valid workspace URL.")?;
+/// Parses an address. Plain HTTP is only accepted for this machine.
+pub fn secure_url(address: &str, what: &str) -> Result<Url, String> {
+    let url = Url::parse(address.trim()).map_err(|_| format!("Enter a valid {what}."))?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     if url.scheme() != "https" && !(url.scheme() == "http" && local) {
-        return Err("The workspace URL must use https.".into());
+        return Err(format!("The {what} must use https."));
     }
+    Ok(url)
+}
+
+fn origin(server: &str) -> Result<String, String> {
+    let url = secure_url(server, "workspace URL")?;
     Ok(url.origin().ascii_serialization())
 }
 
-fn client() -> Result<Client, String> {
+pub fn client() -> Result<Client, String> {
     Client::builder()
         // A redirect could carry the password or session elsewhere.
         .redirect(redirect::Policy::none())
@@ -110,6 +117,29 @@ pub async fn check(session: &Session) -> Result<bool, String> {
     }
 }
 
+/// The workspace's current calls, or `None` once the session is rejected.
+pub async fn active_calls(session: &Session) -> Result<Option<Vec<Call>>, String> {
+    #[derive(Deserialize)]
+    struct Calls {
+        calls: Vec<Call>,
+    }
+    let failed = || "The workspace could not look up the current call.".to_owned();
+    let response = client()?
+        .get(format!("{}/api/calendar/active", session.server))
+        .header(header::COOKIE, format!("{COOKIE}{}", session.token))
+        .send()
+        .await
+        .map_err(unreachable)?;
+    if response.status() == StatusCode::UNAUTHORIZED {
+        return Ok(None);
+    }
+    if !response.status().is_success() {
+        return Err(failed());
+    }
+    let body: Calls = response.json().await.map_err(|_| failed())?;
+    Ok(Some(body.calls))
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{Read, Write};
@@ -161,6 +191,19 @@ mod tests {
         let error = login(&url, "a@b.test", "wrong").await.err().unwrap();
         assert_eq!(error, "Nope.");
         requests.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn reads_the_current_calls() {
+        const CALLS: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"calls\":[{\"id\":\"e\",\"title\":\"Review\",\"startsAt\":\"2026-01-01T10:00:00.000Z\",\"endsAt\":\"2026-01-01T11:00:00.000Z\",\"attending\":true,\"account\":{\"id\":\"a\",\"name\":\"Northstar\"},\"useCase\":null}]}";
+        let (url, requests) = serve(vec![OK, CALLS, DENIED]);
+        let session = login(&url, "a@b.test", "secret").await.unwrap();
+        let calls = active_calls(&session).await.unwrap().unwrap();
+        assert_eq!(calls[0].account.name, "Northstar");
+        assert!(active_calls(&session).await.unwrap().is_none());
+        let requests = requests.join().unwrap();
+        assert!(requests[1].starts_with("GET /api/calendar/active "));
+        assert!(requests[1].contains("cookie: rigour_session=abc.def"));
     }
 
     #[test]

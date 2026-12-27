@@ -16,4 +16,8 @@ test("sync the mock calendar into Upcoming Calls", async ({ page }) => {
   await expect(
     calls.getByRole("link", { name: "Northstar Health" }),
   ).toBeVisible();
+
+  // The desktop app's lookup: nothing in the mock feed is in progress.
+  const active = await page.request.get("/api/calendar/active");
+  expect(await active.json()).toEqual({ calls: [] });
 });

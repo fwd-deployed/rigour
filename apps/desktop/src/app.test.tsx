@@ -1,6 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { App, CapturePanel, LoginForm } from "./app";
+import {
+  App,
+  CallPanel,
+  CapturePanel,
+  LoginForm,
+  SttForm,
+  TranscriptPanel,
+} from "./app";
 import { bridge, errorText, type Invoke } from "./bridge";
 
 describe("desktop overlay UI", () => {
@@ -36,11 +43,70 @@ describe("desktop overlay UI", () => {
     expect(markup).toContain("Stop listening");
   });
 
+  it("shows the bound call and offers the others", () => {
+    const call = (id: string, useCase: boolean) => ({
+      id,
+      title: `${id} sync`,
+      attending: true,
+      account: { id: "a", name: `${id} account` },
+      useCase: useCase ? { id: "u", title: "Evals", stage: "Building" } : null,
+    });
+    const calls = [call("first", true), call("second", false)];
+    const markup = renderToStaticMarkup(
+      <CallPanel state={{ calls, current: calls[0] }} onPick={() => {}} />,
+    );
+    expect(markup).toContain("first account</strong> · Evals (Building)");
+    expect(markup).toContain("second account: second sync");
+    expect(markup).not.toContain("first account: first sync");
+    expect(
+      renderToStaticMarkup(
+        <CallPanel state={{ calls: [], current: null }} onPick={() => {}} />,
+      ),
+    ).toContain("No current call");
+  });
+
+  it("offers local Whisper or Deepgram, and marks interim words", () => {
+    const form = (provider: "whisper" | "deepgram" | "mock") =>
+      renderToStaticMarkup(
+        <SttForm
+          defaults={{
+            provider,
+            whisperUrl: "http://127.0.0.1:8080/inference",
+            hasDeepgramKey: true,
+          }}
+          settings={{}}
+          disabled={false}
+          onChange={() => {}}
+        />,
+      );
+    expect(form("whisper")).toContain(
+      'value="http://127.0.0.1:8080/inference"',
+    );
+    expect(form("deepgram")).toContain("Using DEEPGRAM_API_KEY");
+    expect(form("mock")).toContain("Test transcription");
+
+    const markup = renderToStaticMarkup(
+      <TranscriptPanel
+        transcript={{
+          errors: ["Lost the connection"],
+          entries: [
+            { id: 1, source: "system", text: "Is it private?", isFinal: true },
+            { id: 2, source: "microphone", text: "Yes", isFinal: false },
+          ],
+        }}
+      />,
+    );
+    expect(markup).toContain("Them:</strong> Is it private?");
+    expect(markup).toContain('class="interim"><strong>You:');
+    expect(markup).toContain("Lost the connection");
+  });
+
   it("maps calls to Tauri commands", async () => {
     const invoke = vi.fn().mockResolvedValue(null);
     const api = bridge(invoke as Invoke);
     await api.login("https://rigour.test", "a@b.test", "secret");
-    await api.startCapture();
+    await api.startCapture({ provider: "deepgram" });
+    await api.activeCall("event");
     expect(invoke.mock.calls).toEqual([
       [
         "login",
@@ -50,7 +116,8 @@ describe("desktop overlay UI", () => {
           password: "secret",
         },
       ],
-      ["start_capture"],
+      ["start_capture", { settings: { provider: "deepgram" } }],
+      ["active_call", { pick: "event" }],
     ]);
     expect(errorText("Nope")).toBe("Nope");
     expect(errorText(new Error("x"))).toBe("Something went wrong.");
