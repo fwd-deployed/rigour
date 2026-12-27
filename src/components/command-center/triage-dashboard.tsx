@@ -10,6 +10,7 @@ import {
   MoonStar,
   Plus,
   User,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -154,6 +155,7 @@ export function TriageDashboard({
   scope: TriageScope;
 }) {
   const router = useRouter();
+  const ScopeIcon = scope === "mine" ? User : Users;
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [errors, setErrors] = useState<
     Partial<Record<"followups" | "blockers", string>>
@@ -258,7 +260,7 @@ export function TriageDashboard({
                   : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
-              <User aria-hidden className="size-4" />
+              <ScopeIcon aria-hidden className="size-4" />
             </Link>
           </nav>
           <button

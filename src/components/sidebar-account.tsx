@@ -89,14 +89,14 @@ export function SidebarAccount({
         className="fixed inset-auto mb-2 w-60 rounded-lg border border-input bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block] not-supports-[position-area:top_span-right]:start-4 not-supports-[position-area:top_span-right]:bottom-16"
       >
         <div className="px-2.5 py-1.5">
-          <p className="truncate text-sm font-semibold" title={user.name}>
-            {user.name}
+          <p className="text-sm font-semibold" data-tooltip={user.name}>
+            <span className="block truncate">{user.name}</span>
           </p>
           <p
-            className="truncate text-xs text-muted-foreground"
-            title={user.email}
+            className="text-xs text-muted-foreground"
+            data-tooltip={user.email}
           >
-            {user.email}
+            <span className="block truncate">{user.email}</span>
           </p>
         </div>
         <button

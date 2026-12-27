@@ -37,7 +37,7 @@ export function AccountActivity({
         <Badge variant="warning">Quiet</Badge>
       )}
       {activity.date && value ? (
-        <time title={activity.date} dateTime={value.toISOString()}>
+        <time data-tooltip={activity.date} dateTime={value.toISOString()}>
           {activity.label}
         </time>
       ) : (
