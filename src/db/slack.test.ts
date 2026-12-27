@@ -88,7 +88,7 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
       "users.info": () => ({ user: slackUsers[params.user] }),
       "conversations.replies": () => ({ messages: thread }),
       "conversations.history": () => ({
-        messages: [{ ...thread[0], reply_count: 1, latest_reply: reply }],
+        messages: [{ ...thread[0], latest_reply: reply }],
       }),
       "chat.getPermalink": () => ({
         permalink: `https://slack.example/${params.message_ts}`,

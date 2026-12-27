@@ -84,18 +84,15 @@ type Target = {
   lookup: ReturnType<typeof userLookup>;
 };
 
-export function ingestThread(
-  target: Target,
-  threadTs: string,
-  known?: SlackMessage[],
-) {
+export function ingestThread(target: Target, threadTs: string) {
   const { connectionId, channelId, token, lookup } = target;
   const sourceId = `${channelId}:${threadTs}`;
   return inOrder(`${connectionId}:${sourceId}`, async () => {
     if (!(await findChannelMapping({ connectionId, channelId }))) return;
-    const messages = (
-      known ?? (await fetchThread(token, channelId, threadTs))
-    ).filter(({ subtype }) => ingestedSubtypes.has(subtype));
+    // Fetched inside the queue: an earlier snapshot could drop newer replies.
+    const messages = (await fetchThread(token, channelId, threadTs)).filter(
+      ({ subtype }) => ingestedSubtypes.has(subtype),
+    );
     const lines: string[] = [];
     let latest = 0;
     for (const message of messages) {
@@ -203,11 +200,7 @@ export async function syncChannel(mappingId: string) {
   for (const message of history.reverse()) {
     const activeAt = message.latest_reply ?? message.ts;
     if (since && Number(activeAt) <= Number(since)) continue;
-    await ingestThread(
-      target,
-      message.thread_ts ?? message.ts,
-      message.reply_count || message.thread_ts ? undefined : [message],
-    );
+    await ingestThread(target, message.thread_ts ?? message.ts);
     if (Number(activeAt) > Number(cursor)) cursor = activeAt;
   }
   // Unmapping during the sync must not leave a cursor behind.
