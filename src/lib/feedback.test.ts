@@ -20,7 +20,7 @@ const item = {
   createdAt: now,
   updatedAt: now,
   account: { id: "account", name: "Northstar", tier: "Enterprise" },
-  deployment: { id: "deployment", title: "Clinical intake" },
+  useCase: { id: "useCase", title: "Clinical intake" },
   ownerName: "Maya Chen",
 } satisfies FeedbackItem;
 
@@ -38,7 +38,7 @@ describe("Product feedback digest", () => {
         "Filters: Status: Open · Issue link: Linked to issue\n\n" +
         "- **P1 · Export \\[audit\\] logs** — Northstar (Enterprise)\n" +
         "  - Status: Open · Waiting on: Core Product · FDE owner: Maya Chen\n" +
-        "  - Deployment: Clinical intake\n" +
+        "  - Use Case: Clinical intake\n" +
         "  - Themes: audit-export\n" +
         "  - Context: Customers need &lt;audit&gt; files. Across workspaces.\n" +
         "  - [Open issue](<https://github.com/example/rigour/issues/10>)\n",
@@ -54,7 +54,7 @@ describe("Product feedback digest", () => {
         {
           ...item,
           externalUrl: "javascript:alert(1)",
-          deployment: null,
+          useCase: null,
           tags: [],
           description: null,
         },
@@ -63,7 +63,7 @@ describe("Product feedback digest", () => {
       now,
     );
     expect(digest).not.toMatch(
-      /javascript:|Open issue|Deployment:|Themes:|Context:/,
+      /javascript:|Open issue|UseCase:|Themes:|Context:/,
     );
   });
 

@@ -14,15 +14,23 @@ import {
 import {
   createAsk,
   deleteAsk,
-  InvalidAskDeployment,
+  InvalidAskUseCase,
   listAsks,
   updateAsk,
 } from "@/lib/ask-store";
 import { getCommandCenter, triageDayMs } from "@/lib/command-center";
 import {
-  InvalidDeploymentAccount,
+  createDeployment,
+  deleteDeployment,
+  getDeployment,
+  listDeployments,
   updateDeployment,
 } from "@/lib/deployment-store";
+import {
+  InvalidUseCaseAccount,
+  InvalidUseCaseDeployment,
+  updateUseCase,
+} from "@/lib/use-case-store";
 import { searchWorkspace } from "@/lib/search-store";
 import { listFeedback } from "@/lib/feedback";
 import * as session from "@/lib/session";
@@ -89,7 +97,7 @@ it.skipIf(!connectionString)(
         Promise.all([
           db.select().from(schema.users).orderBy(schema.users.id),
           db.select().from(schema.accounts).orderBy(schema.accounts.id),
-          db.select().from(schema.deployments).orderBy(schema.deployments.id),
+          db.select().from(schema.useCases).orderBy(schema.useCases.id),
           db.select().from(schema.contacts).orderBy(schema.contacts.id),
           db.select().from(schema.asks).orderBy(schema.asks.id),
           db.select().from(schema.activities).orderBy(schema.activities.id),
@@ -99,6 +107,7 @@ it.skipIf(!connectionString)(
       expect(first.map((rows) => rows.length)).toEqual([2, 3, 6, 5, 6, 6]);
       await seedDatabase(db);
       expect(await snapshot()).toEqual(first);
+      expect(await db.$count(schema.deployments)).toBe(4);
 
       const searchDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
       try {
@@ -106,9 +115,67 @@ it.skipIf(!connectionString)(
         const safety = first[2].find(
           ({ title }) => title === "Safety escalation evals",
         )!;
+        const topology = await createDeployment({
+          name: "New topology",
+          accountId: safety.accountId,
+          deploymentType: "Dedicated SaaS",
+          cloudProvider: "AWS",
+          environment: "Staging",
+          status: "Provisioning",
+        });
+        expect(
+          await listDeployments({
+            accountId: safety.accountId,
+            environment: "Staging",
+          }),
+        ).toEqual([topology]);
+        expect(await listDeployments({ q: "No matching topology" })).toEqual(
+          [],
+        );
+        await expect(
+          updateDeployment(topology!.id, {
+            status: "Active",
+            connectors: [
+              {
+                name: "AWS PrivateLink",
+                kind: "Private link",
+                endpointOrTarget: "staging.internal.example",
+                status: "Active",
+              },
+            ],
+          }),
+        ).resolves.toMatchObject({
+          status: "Active",
+          connectors: [{ name: "AWS PrivateLink" }],
+        });
+        await expect(
+          updateUseCase(safety.id, { deploymentId: topology!.id }),
+        ).resolves.toMatchObject({ deployment: { name: "New topology" } });
+        const otherUseCase = first[2].find(
+          ({ accountId }) => accountId !== safety.accountId,
+        )!;
+        await expect(
+          updateUseCase(otherUseCase.id, { deploymentId: topology!.id }),
+        ).rejects.toBeInstanceOf(InvalidUseCaseDeployment);
+        await expect(deleteDeployment(topology!.id)).resolves.toBe(true);
+        await expect(getDeployment(topology!.id)).resolves.toBeUndefined();
+        expect(
+          (
+            await db.query.useCases.findFirst({
+              where: eq(schema.useCases.id, safety.id),
+            })
+          )?.deploymentId,
+        ).toBeNull();
+        await db
+          .update(schema.useCases)
+          .set({
+            deploymentId: safety.deploymentId,
+            updatedAt: safety.updatedAt,
+          })
+          .where(eq(schema.useCases.id, safety.id));
         const user = vi.spyOn(session, "currentUser").mockResolvedValue(null);
         try {
-          expect(await loadStatusExport("deployment", safety.id)).toBeNull();
+          expect(await loadStatusExport("useCase", safety.id)).toBeNull();
           user.mockResolvedValue(maya);
           expect(await loadStatusExport("account", "invalid")).toBeNull();
           const accountExport = await loadStatusExport(
@@ -120,18 +187,13 @@ it.skipIf(!connectionString)(
           expect(accountExport?.markdown).not.toContain(
             "Export dispatch audit history",
           );
-          const deploymentExport = await loadStatusExport(
-            "deployment",
-            safety.id,
-          );
-          expect(deploymentExport?.markdown).toContain(
-            "Support audit log export",
-          );
-          expect(deploymentExport?.markdown).toContain(
+          const useCaseExport = await loadStatusExport("useCase", safety.id);
+          expect(useCaseExport?.markdown).toContain("Support audit log export");
+          expect(useCaseExport?.markdown).toContain(
             "Confirm the escalation holdout set with Priya.",
           );
-          expect(deploymentExport?.markdown).not.toContain("Triage is live");
-          expect(deploymentExport?.filename).toMatch(
+          expect(useCaseExport?.markdown).not.toContain("Triage is live");
+          expect(useCaseExport?.filename).toMatch(
             /^rigour-safety-escalation-evals-status-\d{4}-\d{2}-\d{2}\.md$/,
           );
         } finally {
@@ -151,7 +213,7 @@ it.skipIf(!connectionString)(
         expect(linked).toMatchObject({
           account: { tier: "Enterprise" },
           ownerName: "Maya Chen",
-          deployment: { title: "Safety escalation evals" },
+          useCase: { title: "Safety escalation evals" },
         });
         await db
           .update(schema.asks)
@@ -213,8 +275,8 @@ it.skipIf(!connectionString)(
         }
         const recent = await searchWorkspace("");
         expect(recent.accounts).toHaveLength(3);
-        expect(recent.deployments).toHaveLength(5);
-        expect(recent.deployments.map(({ label }) => label)).not.toContain(
+        expect(recent.useCases).toHaveLength(5);
+        expect(recent.useCases.map(({ label }) => label)).not.toContain(
           "Site telemetry pilot",
         );
         expect(recent.contacts).toEqual([]);
@@ -225,7 +287,7 @@ it.skipIf(!connectionString)(
             subtitle: "Healthcare",
           },
         );
-        expect((await searchWorkspace("95%")).deployments[0]?.label).toBe(
+        expect((await searchWorkspace("95%")).useCases[0]?.label).toBe(
           "Clinical intake triage",
         );
         const contact = first[3].find(({ email }) => email)!;
@@ -239,7 +301,7 @@ it.skipIf(!connectionString)(
         )!;
         expect((await searchWorkspace("FIREWALL")).asks[0]).toMatchObject({
           label: seededAsk.title,
-          href: `/deployments/${seededAsk.deploymentId}?tab=asks#ask-${seededAsk.id}`,
+          href: `/use-cases/${seededAsk.useCaseId}?tab=asks#ask-${seededAsk.id}`,
         });
         const [archived] = await db
           .insert(schema.accounts)
@@ -249,8 +311,8 @@ it.skipIf(!connectionString)(
             fdeOwnerId: first[0][0].id,
           })
           .returning();
-        const [deployment] = await db
-          .insert(schema.deployments)
+        const [useCase] = await db
+          .insert(schema.useCases)
           .values({
             accountId: archived.id,
             title: archived.name,
@@ -263,9 +325,17 @@ it.skipIf(!connectionString)(
           name: archived.name,
           persona: "Operator",
         });
+        await db.insert(schema.deployments).values({
+          accountId: archived.id,
+          name: archived.name,
+          deploymentType: "SaaS",
+          cloudProvider: "AWS",
+          environment: "Staging",
+          status: "Active",
+        });
         await db.insert(schema.asks).values({
           accountId: archived.id,
-          deploymentId: deployment.id,
+          useCaseId: useCase.id,
           title: archived.name,
           kind: "Blocker",
           waitingOn: "FDE",
@@ -274,7 +344,7 @@ it.skipIf(!connectionString)(
         });
         const matchLiteral = await searchWorkspace(String.raw`%_C:\ops`);
         expect(Object.values(matchLiteral).map((rows) => rows.length)).toEqual([
-          1, 1, 1, 1,
+          1, 1, 1, 1, 1,
         ]);
         await db
           .update(schema.accounts)
@@ -282,6 +352,7 @@ it.skipIf(!connectionString)(
           .where(eq(schema.accounts.id, archived.id));
         expect(await searchWorkspace(archived.name)).toEqual({
           accounts: [],
+          useCases: [],
           deployments: [],
           contacts: [],
           asks: [],
@@ -295,12 +366,12 @@ it.skipIf(!connectionString)(
 
       const firewall = await db.query.asks.findFirst({
         where: eq(schema.asks.title, "Approve staging firewall rule"),
-        with: { activities: true, account: true, deployment: true },
+        with: { activities: true, account: true, useCase: true },
       });
       expect(firewall?.account.name).toBe("Meridian Logistics");
       expect(firewall?.activities).toHaveLength(1);
-      expect(firewall?.deployment?.title).toBe("Warehouse dispatch events");
-      const deploymentId = firewall!.deployment!.id;
+      expect(firewall?.useCase?.title).toBe("Warehouse dispatch events");
+      const useCaseId = firewall!.useCase!.id;
       const originalAccount = firewall!.accountId;
       const northstar = first[1].find(
         ({ name }) => name === "Northstar Health",
@@ -308,11 +379,11 @@ it.skipIf(!connectionString)(
       const getDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
       try {
         await expect(
-          updateDeployment(deploymentId, { accountId: randomUUID() }),
-        ).rejects.toBeInstanceOf(InvalidDeploymentAccount);
+          updateUseCase(useCaseId, { accountId: randomUUID() }),
+        ).rejects.toBeInstanceOf(InvalidUseCaseAccount);
         expect(await snapshot()).toEqual(first);
 
-        const moved = await updateDeployment(deploymentId, {
+        const moved = await updateUseCase(useCaseId, {
           accountId: northstar.id,
         });
         expect(moved?.accountId).toBe(northstar.id);
@@ -323,37 +394,37 @@ it.skipIf(!connectionString)(
         ] as const) {
           expect(actual).toEqual(
             before.map((row) =>
-              row.deploymentId === deploymentId
+              row.useCaseId === useCaseId
                 ? { ...row, accountId: northstar.id }
                 : row,
             ),
           );
         }
 
-        const [unlinkedDeployment] = await db
-          .insert(schema.deployments)
+        const [unlinkedUseCase] = await db
+          .insert(schema.useCases)
           .values({
             accountId: originalAccount,
-            title: "Unlinked deployment",
+            title: "Unlinked use case",
             stage: "Scoping",
-            fdeOwnerId: firewall!.deployment!.fdeOwnerId,
+            fdeOwnerId: firewall!.useCase!.fdeOwnerId,
           })
-          .returning({ id: schema.deployments.id });
-        const movedUnlinked = await updateDeployment(unlinkedDeployment.id, {
+          .returning({ id: schema.useCases.id });
+        const movedUnlinked = await updateUseCase(unlinkedUseCase.id, {
           accountId: northstar.id,
         });
         expect(movedUnlinked?.accountId).toBe(northstar.id);
         const [, , , , unlinkedAsks, unlinkedActivities] = await snapshot();
         expect(unlinkedAsks).toEqual(movedAsks);
         expect(unlinkedActivities).toEqual(movedActivities);
-        await updateDeployment(deploymentId, { accountId: originalAccount });
+        await updateUseCase(useCaseId, { accountId: originalAccount });
 
         const initialActivity = await db.query.accounts.findFirst({
           where: eq(schema.accounts.id, originalAccount),
         });
         const askFields = {
           accountId: originalAccount,
-          deploymentId,
+          useCaseId,
           title: "Verify ask CRUD",
           kind: "Blocker",
           status: "Blocked",
@@ -367,9 +438,9 @@ it.skipIf(!connectionString)(
           createAsk({
             ...askFields,
             tags: [],
-            deploymentId: unlinkedDeployment.id,
+            useCaseId: unlinkedUseCase.id,
           }),
-        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+        ).rejects.toBeInstanceOf(InvalidAskUseCase);
         expect(
           await db.query.accounts.findFirst({
             where: eq(schema.accounts.id, originalAccount),
@@ -391,7 +462,7 @@ it.skipIf(!connectionString)(
         );
         const askFilters = {
           accountId: originalAccount,
-          deploymentId,
+          useCaseId,
           kind: "Blocker",
           status: "Blocked",
           waitingOn: "Customer",
@@ -401,36 +472,36 @@ it.skipIf(!connectionString)(
           firewall!.id,
         ]);
         await expect(
-          updateAsk(createdAsk!.id, { deploymentId: unlinkedDeployment.id }),
-        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+          updateAsk(createdAsk!.id, { useCaseId: unlinkedUseCase.id }),
+        ).rejects.toBeInstanceOf(InvalidAskUseCase);
         const resolved = await updateAsk(createdAsk!.id, { status: "Done" });
-        expect(resolved).toMatchObject({ status: "Done", deploymentId });
+        expect(resolved).toMatchObject({ status: "Done", useCaseId });
         expect((await listAsks(askFilters)).map(({ id }) => id)).toEqual([
           firewall!.id,
         ]);
         expect(await deleteAsk(createdAsk!.id)).toBe(true);
 
-        const otherDeployment = first[2].find(
-          (row) => row.accountId === originalAccount && row.id !== deploymentId,
+        const otherUseCase = first[2].find(
+          (row) => row.accountId === originalAccount && row.id !== useCaseId,
         )!;
         const [linkedActivity] = firewall!.activities;
         const activitiesSnapshot = async () => (await snapshot())[5];
         const activitiesBefore = await activitiesSnapshot();
         await expect(
-          updateAsk(firewall!.id, { deploymentId: unlinkedDeployment.id }),
-        ).rejects.toBeInstanceOf(InvalidAskDeployment);
+          updateAsk(firewall!.id, { useCaseId: unlinkedUseCase.id }),
+        ).rejects.toBeInstanceOf(InvalidAskUseCase);
         expect(await activitiesSnapshot()).toEqual(activitiesBefore);
 
-        for (const nextId of [otherDeployment.id, null, deploymentId]) {
+        for (const nextId of [otherUseCase.id, null, useCaseId]) {
           expect(
-            await updateAsk(firewall!.id, { deploymentId: nextId }),
+            await updateAsk(firewall!.id, { useCaseId: nextId }),
           ).toMatchObject({
-            deploymentId: nextId,
+            useCaseId: nextId,
           });
           expect(await activitiesSnapshot()).toEqual(
             activitiesBefore.map((row) =>
               row.id === linkedActivity.id
-                ? { ...row, deploymentId: nextId }
+                ? { ...row, useCaseId: nextId }
                 : row,
             ),
           );
@@ -441,16 +512,16 @@ it.skipIf(!connectionString)(
         });
         const activityFields = {
           accountId: originalAccount.toUpperCase(),
-          deploymentId: deploymentId.toUpperCase(),
+          useCaseId: useCaseId.toUpperCase(),
           askId: firewall!.id.toUpperCase(),
           kind: "Follow-up",
           summary: "Verify follow-up completion",
           dueAt: new Date("2027-04-25T12:00:00Z"),
         } as const;
         for (const invalid of [
-          { deploymentId: unlinkedDeployment.id },
-          { deploymentId: otherDeployment.id },
-          { deploymentId: null },
+          { useCaseId: unlinkedUseCase.id },
+          { useCaseId: otherUseCase.id },
+          { useCaseId: null },
         ]) {
           await expect(
             createActivity(
@@ -474,7 +545,7 @@ it.skipIf(!connectionString)(
         );
         expect(logged).toMatchObject({
           accountId: originalAccount,
-          deploymentId,
+          useCaseId,
           askId: firewall!.id,
         });
         const touched = await db.query.accounts.findFirst({
@@ -482,12 +553,12 @@ it.skipIf(!connectionString)(
         });
         expect(touched?.lastActivityAt).toEqual(logged?.occurredAt);
 
-        const scope = { accountId: originalAccount, deploymentId };
+        const scope = { accountId: originalAccount, useCaseId };
         const open = () => listActivities({ ...scope, openFollowups: true });
         expect((await open())[0]).toMatchObject({
           id: logged!.id,
           author: { name: "Alex Rivera" },
-          deployment: { title: "Warehouse dispatch events" },
+          useCase: { title: "Warehouse dispatch events" },
           ask: { title: firewall!.title },
         });
         expect(
@@ -545,11 +616,11 @@ it.skipIf(!connectionString)(
           .update(schema.accounts)
           .set({ lastActivityAt: cutoff })
           .where(eq(schema.accounts.id, originalAccount));
-        const setKestrelStage = (stage: schema.Deployment["stage"]) =>
+        const setKestrelStage = (stage: schema.UseCase["stage"]) =>
           db
-            .update(schema.deployments)
+            .update(schema.useCases)
             .set({ stage, targetGoLiveDate: "2027-05-01" })
-            .where(eq(schema.deployments.id, diag.id));
+            .where(eq(schema.useCases.id, diag.id));
         for (const stage of ["Paused", "Handover"] as const) {
           await setKestrelStage(stage);
           const gated = await getCommandCenter("all", alex, asOf);
@@ -577,7 +648,7 @@ it.skipIf(!connectionString)(
             },
             {
               accountId: originalAccount,
-              deploymentId,
+              useCaseId,
               kind: "Follow-up",
               summary: "Recent follow-up",
               authorId: alex,
@@ -620,9 +691,9 @@ it.skipIf(!connectionString)(
           .set({ updatedAt: new Date(+asOf - triageDayMs) })
           .where(eq(schema.asks.id, firewall!.id));
         await db
-          .update(schema.deployments)
+          .update(schema.useCases)
           .set({ fdeOwnerId: maya })
-          .where(eq(schema.deployments.id, deploymentId));
+          .where(eq(schema.useCases.id, useCaseId));
 
         const all = await getCommandCenter("all", alex, asOf);
         const seededUpcoming = first[5].find(({ summary }) =>
@@ -680,14 +751,14 @@ it.skipIf(!connectionString)(
         getDb.mockRestore();
       }
       await db
-        .delete(schema.deployments)
-        .where(eq(schema.deployments.id, firewall!.deployment!.id));
+        .delete(schema.useCases)
+        .where(eq(schema.useCases.id, firewall!.useCase!.id));
       const unlinked = await db.query.asks.findFirst({
         where: eq(schema.asks.id, firewall!.id),
         with: { activities: true },
       });
-      expect(unlinked?.deploymentId).toBeNull();
-      expect(unlinked?.activities[0].deploymentId).toBeNull();
+      expect(unlinked?.useCaseId).toBeNull();
+      expect(unlinked?.activities[0].useCaseId).toBeNull();
       await db.delete(schema.asks).where(eq(schema.asks.id, firewall!.id));
       const activity = await db.query.activities.findFirst({
         where: eq(schema.activities.id, firewall!.activities[0].id),
@@ -699,7 +770,7 @@ it.skipIf(!connectionString)(
         .where(eq(schema.accounts.id, firewall!.accountId));
       for (const table of [
         schema.contacts,
-        schema.deployments,
+        schema.useCases,
         schema.asks,
         schema.activities,
       ]) {

@@ -2,7 +2,7 @@ import type { Activity, Ask } from "@/db/schema";
 import type { getAccount } from "./account-store";
 import { accountLinkOut } from "./accounts";
 import { askPriorities } from "./asks";
-import type { DeploymentDetails } from "./deployment-store";
+import type { UseCaseDetails } from "./use-case-store";
 import {
   markdownDescription,
   markdownLink,
@@ -23,11 +23,12 @@ type AccountHeader = Pick<
 > & {
   fdeOwner: { name: string };
 };
-type DeploymentHeader = Pick<
-  DeploymentDetails,
+type UseCaseHeader = Pick<
+  UseCaseDetails,
   "title" | "stage" | "targetGoLiveDate"
 > & {
   fdeOwner: { name: string };
+  deployment?: { name: string } | null;
 };
 type StatusAsk = Pick<
   Ask,
@@ -44,13 +45,13 @@ type StatusHistory = {
 };
 type AccountStatusData = StatusHistory & {
   account: AccountHeader;
-  deployments: readonly DeploymentHeader[];
+  useCases: readonly UseCaseHeader[];
 };
-type DeploymentStatusData = StatusHistory & {
+type UseCaseStatusData = StatusHistory & {
   account: Pick<AccountHeader, "name" | "tier" | "slackChannelUrl" | "docsUrl">;
-  deployment: DeploymentHeader &
+  useCase: UseCaseHeader &
     Pick<
-      DeploymentDetails,
+      UseCaseDetails,
       "successCriteria" | "complianceNotes" | "repoUrl" | "trackerUrl"
     >;
 };
@@ -154,8 +155,8 @@ export function generateAccountStatusMarkdown(
   data: AccountStatusData,
   generatedAt: Date,
 ) {
-  const { account, deployments } = data;
-  const active = deployments.filter(
+  const { account, useCases } = data;
+  const active = useCases.filter(
     ({ stage }) => stage !== "Paused" && stage !== "Handover",
   );
   return [
@@ -173,41 +174,44 @@ export function generateAccountStatusMarkdown(
       externalLink("Docs", account.docsUrl),
     ]),
     ...reportSection(
-      "Active Deployments",
+      "Active Use Cases",
       active.map(
-        (deployment) =>
-          `- **${markdownText(deployment.title)}** — ${deployment.stage} · Go-live: ${deployment.targetGoLiveDate ?? "Not set"} · FDE: ${markdownText(deployment.fdeOwner.name)}`,
+        (useCase) =>
+          `- **${markdownText(useCase.title)}** — ${useCase.stage} · Go-live: ${useCase.targetGoLiveDate ?? "Not set"} · FDE: ${markdownText(useCase.fdeOwner.name)}${useCase.deployment ? ` · Deployment: ${markdownText(useCase.deployment.name)}` : ""}`,
       ),
-      "No active deployments.",
+      "No active use cases.",
     ),
     ...historySections(data, "Open Blockers & High-Priority Asks", generatedAt),
     "",
   ].join("\n");
 }
 
-export function generateDeploymentStatusMarkdown(
-  data: DeploymentStatusData,
+export function generateUseCaseStatusMarkdown(
+  data: UseCaseStatusData,
   generatedAt: Date,
 ) {
-  const { account, deployment } = data;
+  const { account, useCase } = data;
   const notes = [
-    ["Success criteria", deployment.successCriteria],
-    ["Compliance notes", deployment.complianceNotes],
+    ["Success criteria", useCase.successCriteria],
+    ["Compliance notes", useCase.complianceNotes],
   ].flatMap(([label, value]) =>
     value?.trim() ? [`### ${label}\n\n${markdownNote(value)}`] : [],
   );
   return [
-    `# ${markdownText(deployment.title)} — Deployment Status`,
+    `# ${markdownText(useCase.title)} — Use Case Status`,
     "",
     `- **As of:** ${date(generatedAt)}`,
     `- **Account:** ${markdownText(account.name)} (${account.tier})`,
-    `- **Stage:** ${deployment.stage}`,
-    `- **FDE owner:** ${markdownText(deployment.fdeOwner.name)}`,
-    `- **Target go-live:** ${deployment.targetGoLiveDate ?? "Not set"}`,
+    `- **Stage:** ${useCase.stage}`,
+    `- **FDE owner:** ${markdownText(useCase.fdeOwner.name)}`,
+    `- **Target go-live:** ${useCase.targetGoLiveDate ?? "Not set"}`,
+    ...(useCase.deployment
+      ? [`- **Deployment:** ${markdownText(useCase.deployment.name)}`]
+      : []),
     ...quickLinks([
       externalLink("Account Slack", account.slackChannelUrl),
-      externalLink("Project tracker", deployment.trackerUrl),
-      externalLink("Repository", deployment.repoUrl),
+      externalLink("Project tracker", useCase.trackerUrl),
+      externalLink("Repository", useCase.repoUrl),
       externalLink("Account docs", account.docsUrl),
     ]),
     ...(notes.length

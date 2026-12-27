@@ -10,7 +10,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, asks, contacts, deployments } from "@/db/schema";
+import { accounts, asks, contacts, deployments, useCases } from "@/db/schema";
 import type { SearchResults } from "./search";
 
 const limit = 5;
@@ -25,8 +25,8 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
 
   const pattern = searchPattern(query);
   const active = isNull(accounts.archivedAt);
-  const [accountRows, deploymentRows, contactRows, askRows] = await Promise.all(
-    [
+  const [accountRows, useCaseRows, deploymentRows, contactRows, askRows] =
+    await Promise.all([
       db
         .select({
           id: accounts.id,
@@ -49,23 +49,36 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
         .limit(limit),
       db
         .select({
-          id: deployments.id,
-          label: deployments.title,
+          id: useCases.id,
+          label: useCases.title,
           subtitle: accounts.name,
         })
-        .from(deployments)
-        .innerJoin(accounts, eq(deployments.accountId, accounts.id))
+        .from(useCases)
+        .innerJoin(accounts, eq(useCases.accountId, accounts.id))
         .where(
           and(
             active,
             query
               ? or(
-                  ilike(deployments.title, pattern),
-                  ilike(deployments.successCriteria, pattern),
-                  ilike(sql`${deployments.targetGoLiveDate}::text`, pattern),
+                  ilike(useCases.title, pattern),
+                  ilike(useCases.successCriteria, pattern),
+                  ilike(sql`${useCases.targetGoLiveDate}::text`, pattern),
                 )
-              : notInArray(deployments.stage, ["Paused", "Handover"]),
+              : notInArray(useCases.stage, ["Paused", "Handover"]),
           ),
+        )
+        .orderBy(desc(useCases.updatedAt), asc(useCases.id))
+        .limit(limit),
+      db
+        .select({
+          id: deployments.id,
+          label: deployments.name,
+          subtitle: accounts.name,
+        })
+        .from(deployments)
+        .innerJoin(accounts, eq(deployments.accountId, accounts.id))
+        .where(
+          and(active, query ? ilike(deployments.name, pattern) : undefined),
         )
         .orderBy(desc(deployments.updatedAt), asc(deployments.id))
         .limit(limit),
@@ -100,7 +113,7 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
               label: asks.title,
               subtitle: accounts.name,
               accountId: accounts.id,
-              deploymentId: asks.deploymentId,
+              useCaseId: asks.useCaseId,
             })
             .from(asks)
             .innerJoin(accounts, eq(asks.accountId, accounts.id))
@@ -108,13 +121,16 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
             .orderBy(desc(asks.updatedAt), asc(asks.id))
             .limit(limit)
         : [],
-    ],
-  );
+    ]);
 
   return {
     accounts: accountRows.map((row) => ({
       ...row,
       href: `/accounts/${row.id}`,
+    })),
+    useCases: useCaseRows.map((row) => ({
+      ...row,
+      href: `/use-cases/${row.id}`,
     })),
     deployments: deploymentRows.map((row) => ({
       ...row,
@@ -126,11 +142,11 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
       subtitle: role ? `${subtitle}, ${role}` : subtitle,
       href: `/accounts/${accountId}#contact-${id}`,
     })),
-    asks: askRows.map(({ id, label, subtitle, accountId, deploymentId }) => ({
+    asks: askRows.map(({ id, label, subtitle, accountId, useCaseId }) => ({
       id,
       label,
       subtitle,
-      href: `${deploymentId ? `/deployments/${deploymentId}` : `/accounts/${accountId}`}?tab=asks#ask-${id}`,
+      href: `${useCaseId ? `/use-cases/${useCaseId}` : `/accounts/${accountId}`}?tab=asks#ask-${id}`,
     })),
   };
 }

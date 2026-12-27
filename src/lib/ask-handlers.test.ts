@@ -11,12 +11,12 @@ vi.mock("./ask-store");
 vi.mock("./session");
 
 const accountId = "7269676f-7572-4000-8000-000000000101";
-const deploymentId = "7269676f-7572-4000-8000-000000000201";
+const useCaseId = "7269676f-7572-4000-8000-000000000201";
 const id = "7269676f-7572-4000-8000-000000000401";
 const context = { params: Promise.resolve({ id }) };
 const fields = {
   accountId,
-  deploymentId,
+  useCaseId,
   title: "Confirm cutover",
   kind: "Blocker",
   status: "Blocked",
@@ -79,13 +79,13 @@ describe("Ask endpoints", () => {
       request(
         "GET",
         undefined,
-        `?accountId=${accountId}&deploymentId=${deploymentId}&kind=Blocker&status=Blocked&waitingOn=Customer`,
+        `?accountId=${accountId}&useCaseId=${useCaseId}&kind=Blocker&status=Blocked&waitingOn=Customer`,
       ),
     );
     expect(await response.json()).toMatchObject({ asks: [{ id }] });
     expect(store.listAsks).toHaveBeenCalledWith({
       accountId,
-      deploymentId,
+      useCaseId,
       kind: "Blocker",
       status: "Blocked",
       waitingOn: "Customer",
@@ -94,9 +94,9 @@ describe("Ask endpoints", () => {
     expect(
       (await GET(request("GET", undefined, "?waitingOn=Other"))).status,
     ).toBe(400);
-    expect(
-      (await GET(request("GET", undefined, "?deploymentId=no"))).status,
-    ).toBe(400);
+    expect((await GET(request("GET", undefined, "?useCaseId=no"))).status).toBe(
+      400,
+    );
     expect(store.listAsks).toHaveBeenCalledTimes(2);
   });
 
@@ -112,7 +112,7 @@ describe("Ask endpoints", () => {
     expect((await POST(request("POST", {}))).status).toBe(400);
     expect((await POST(request("POST", fields))).status).toBe(404);
     vi.mocked(store.createAsk).mockRejectedValueOnce(
-      new store.InvalidAskDeployment(),
+      new store.InvalidAskUseCase(),
     );
     expect((await POST(request("POST", fields))).status).toBe(400);
     vi.mocked(store.createAsk).mockRejectedValueOnce(
@@ -135,11 +135,11 @@ describe("Ask endpoints", () => {
     expect(store.updateAsk).toHaveBeenCalledWith(id, { status: "Done" });
     expect((await patch({})).status).toBe(400);
     expect((await patch({ accountId })).status).toBe(400);
-    expect((await patch({ deploymentId: null })).status).toBe(404);
+    expect((await patch({ useCaseId: null })).status).toBe(404);
     vi.mocked(store.updateAsk).mockRejectedValueOnce(
-      new store.InvalidAskDeployment(),
+      new store.InvalidAskUseCase(),
     );
-    expect((await patch({ deploymentId })).status).toBe(400);
+    expect((await patch({ useCaseId })).status).toBe(400);
   });
 
   it("deletes a valid ask and returns 404 for a missing ask or 400 for an invalid ID", async () => {

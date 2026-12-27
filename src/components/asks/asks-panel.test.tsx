@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 const ask: Ask = {
   id: "ask-1",
   accountId: "account-1",
-  deploymentId: null,
+  useCaseId: null,
   title: "Confirm cutover",
   kind: "Blocker",
   status: "Open",
@@ -27,7 +27,7 @@ function render(asks: Ask[], filters: AskFilters = {}) {
     <AsksPanel
       asks={asks}
       accountId={ask.accountId}
-      deployments={[{ id: "deployment-1", title: "Cloud rollout" }]}
+      useCases={[{ id: "useCase-1", title: "Cloud rollout" }]}
       filters={filters}
       toolbar={<button>Filter</button>}
     />,
@@ -63,11 +63,11 @@ describe("AsksPanel", () => {
     },
   );
 
-  it("shows at most two tags and keeps kind and deployment out of the row", () => {
+  it("shows at most two tags and keeps kind and use case out of the row", () => {
     const markup = render([
       {
         ...ask,
-        deploymentId: "deployment-1",
+        useCaseId: "useCase-1",
         kind: "Integration Promise",
         tags: ["cutover", "launch", "internal"],
       },

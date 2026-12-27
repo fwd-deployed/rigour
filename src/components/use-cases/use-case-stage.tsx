@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
-import { deploymentStages, type DeploymentStage } from "@/lib/deployments";
+import { useCaseStages, type UseCaseStage } from "@/lib/use-cases";
 
-const progression = deploymentStages.filter((stage) => stage !== "Paused");
+const progression = useCaseStages.filter((stage) => stage !== "Paused");
 
-export function StageProgress({ stage }: { stage: DeploymentStage }) {
+export function StageProgress({ stage }: { stage: UseCaseStage }) {
   const reached = progression.indexOf(stage as (typeof progression)[number]);
   if (reached < 0) return null;
   return (
@@ -29,19 +29,19 @@ export function StageSelect({
 }: {
   id: string;
   title: string;
-  stage: DeploymentStage;
+  stage: UseCaseStage;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useOptimistic(stage);
   const [error, setError] = useState("");
 
-  function move(value: DeploymentStage) {
+  function move(value: UseCaseStage) {
     setError("");
     startTransition(async () => {
       setSelected(value);
       try {
-        const response = await fetch(`/api/deployments/${id}`, {
+        const response = await fetch(`/api/use-cases/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ stage: value }),
@@ -63,10 +63,10 @@ export function StageSelect({
         aria-label={`Stage for ${title}`}
         value={selected}
         disabled={pending}
-        onChange={(event) => move(event.target.value as DeploymentStage)}
+        onChange={(event) => move(event.target.value as UseCaseStage)}
         className="w-full rounded-md border border-input bg-card px-2 py-1.5 text-xs font-medium disabled:opacity-60"
       >
-        {deploymentStages.map((option) => (
+        {useCaseStages.map((option) => (
           <option key={option}>{option}</option>
         ))}
       </select>

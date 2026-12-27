@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { StageProgress } from "./deployment-stage";
+import { StageProgress } from "./use-case-stage";
 
 it.each([
   ["Scoping", 1],
@@ -12,6 +12,6 @@ it.each([
   expect(markup.match(/data-reached=/g)).toHaveLength(5);
 });
 
-it("shows no progress for a paused deployment", () => {
+it("shows no progress for a paused use case", () => {
   expect(renderToStaticMarkup(<StageProgress stage="Paused" />)).toBe("");
 });

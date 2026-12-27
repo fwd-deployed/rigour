@@ -29,6 +29,20 @@
       "when": 1798330706364,
       "tag": "0003_pgvector_context_chunks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798337102064,
+      "tag": "0004_rename_delivery_to_use_cases",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798337112810,
+      "tag": "0005_infrastructure_deployments",
+      "breakpoints": true
     }
   ]
 }

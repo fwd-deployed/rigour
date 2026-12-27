@@ -7,7 +7,13 @@ import { resolveSession } from "./session";
 vi.mock("./session");
 
 const user = { id: "user", name: "User", email: "user@example.com" };
-const results = { accounts: [], deployments: [], contacts: [], asks: [] };
+const results = {
+  accounts: [],
+  useCases: [],
+  deployments: [],
+  contacts: [],
+  asks: [],
+};
 const request = (q: string) =>
   new NextRequest(`http://localhost/api/search?q=${encodeURIComponent(q)}`);
 

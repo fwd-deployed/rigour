@@ -29,7 +29,7 @@ export function AccountsIcon(props: IconProps) {
   );
 }
 
-export function DeploymentsIcon(props: IconProps) {
+export function UseCasesIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M12 14V3m-4 4 4-4 4 4M7 11H6a3 3 0 0 0-3 3v4a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-4a3 3 0 0 0-3-3h-1m-4 6.5h4" />
@@ -105,7 +105,7 @@ export const AccountsPixelIcon = pixelIcon(
 export const ProductFeedbackPixelIcon = pixelIcon(
   "M6 4h12v16H6zM8 8h8V6H8zM8 12h8v-2H8zM8 16h6v-2H8z",
 );
-export const DeploymentsPixelIcon = pixelIcon(
+export const UseCasesPixelIcon = pixelIcon(
   "M10 2h4v2h2v14H8V4h2zM10 7h4v4h-4zM6 12h2v6H4v-4h2zM16 12h2v2h2v4h-4zM10 19h4v2h-1v2h-2v-2h-1z",
 );
 export const WatchPixelIcon = pixelIcon(

@@ -12,7 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accounts, activities, asks, deployments, users } from "@/db/schema";
+import { accounts, activities, asks, useCases, users } from "@/db/schema";
 
 export type TriageScope = "all" | "mine";
 export const triageDayMs = 24 * 60 * 60 * 1000;
@@ -26,20 +26,17 @@ export async function getCommandCenter(
   if (!db) throw new Error("Database unavailable");
 
   const activeAccount = isNull(accounts.archivedAt);
-  const activeDeployment = notInArray(deployments.stage, [
-    "Handover",
-    "Paused",
-  ]);
+  const activeUseCase = notInArray(useCases.stage, ["Handover", "Paused"]);
   const accountOwner =
     scope === "mine" ? eq(accounts.fdeOwnerId, currentUserId) : undefined;
-  const deploymentOwner =
-    scope === "mine" ? eq(deployments.fdeOwnerId, currentUserId) : undefined;
+  const useCaseOwner =
+    scope === "mine" ? eq(useCases.fdeOwnerId, currentUserId) : undefined;
   const linkedOwner =
     scope === "mine"
-      ? sql`coalesce(${deployments.fdeOwnerId}, ${accounts.fdeOwnerId}) = ${currentUserId}`
+      ? sql`coalesce(${useCases.fdeOwnerId}, ${accounts.fdeOwnerId}) = ${currentUserId}`
       : undefined;
   const account = { id: accounts.id, name: accounts.name };
-  const deployment = { id: deployments.id, title: deployments.title };
+  const useCase = { id: useCases.id, title: useCases.title };
   const [followups, blockers, quietAccounts, goLives] = await Promise.all([
     db
       .select({
@@ -47,11 +44,11 @@ export async function getCommandCenter(
         summary: activities.summary,
         dueAt: activities.dueAt,
         account,
-        deployment,
+        useCase,
       })
       .from(activities)
       .innerJoin(accounts, eq(activities.accountId, accounts.id))
-      .leftJoin(deployments, eq(activities.deploymentId, deployments.id))
+      .leftJoin(useCases, eq(activities.useCaseId, useCases.id))
       .where(
         and(
           activeAccount,
@@ -73,11 +70,11 @@ export async function getCommandCenter(
         waitingOn: asks.waitingOn,
         externalUrl: asks.externalUrl,
         account,
-        deployment,
+        useCase,
       })
       .from(asks)
       .innerJoin(accounts, eq(asks.accountId, accounts.id))
-      .leftJoin(deployments, eq(asks.deploymentId, deployments.id))
+      .leftJoin(useCases, eq(asks.useCaseId, useCases.id))
       .where(
         and(
           activeAccount,
@@ -107,11 +104,9 @@ export async function getCommandCenter(
           ),
           exists(
             db
-              .select({ id: deployments.id })
-              .from(deployments)
-              .where(
-                and(eq(deployments.accountId, accounts.id), activeDeployment),
-              ),
+              .select({ id: useCases.id })
+              .from(useCases)
+              .where(and(eq(useCases.accountId, accounts.id), activeUseCase)),
           ),
         ),
       )
@@ -121,25 +116,25 @@ export async function getCommandCenter(
       ),
     db
       .select({
-        ...deployment,
-        stage: deployments.stage,
-        targetGoLiveDate: deployments.targetGoLiveDate,
+        ...useCase,
+        stage: useCases.stage,
+        targetGoLiveDate: useCases.targetGoLiveDate,
         account,
         owner: users.name,
       })
-      .from(deployments)
-      .innerJoin(accounts, eq(deployments.accountId, accounts.id))
-      .innerJoin(users, eq(deployments.fdeOwnerId, users.id))
+      .from(useCases)
+      .innerJoin(accounts, eq(useCases.accountId, accounts.id))
+      .innerJoin(users, eq(useCases.fdeOwnerId, users.id))
       .where(
         and(
           activeAccount,
-          activeDeployment,
-          notInArray(deployments.stage, ["Live"]),
-          isNotNull(deployments.targetGoLiveDate),
-          deploymentOwner,
+          activeUseCase,
+          notInArray(useCases.stage, ["Live"]),
+          isNotNull(useCases.targetGoLiveDate),
+          useCaseOwner,
         ),
       )
-      .orderBy(asc(deployments.targetGoLiveDate), asc(deployments.id)),
+      .orderBy(asc(useCases.targetGoLiveDate), asc(useCases.id)),
   ]);
 
   return {

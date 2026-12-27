@@ -4,7 +4,7 @@ export type DetailSearch = Promise<
   Record<string, string | string[] | undefined>
 >;
 
-const tabs = [
+const defaultTabs = [
   { value: "overview", label: "Overview" },
   { value: "asks", label: "Asks" },
   { value: "activity", label: "Activity" },
@@ -13,16 +13,21 @@ const tabs = [
 export function DetailTabs({
   path,
   active,
+  includeDeployments,
 }: {
   path: string;
   active: unknown;
+  includeDeployments?: boolean;
 }) {
+  const tabs = includeDeployments
+    ? [...defaultTabs, { value: "deployments", label: "Deployments" }]
+    : defaultTabs;
   const current =
     tabs.find(({ value }) => value === active)?.value ?? "overview";
   return (
     <nav
       aria-label="Detail sections"
-      className="mt-6 flex gap-1 border-b border-border pb-2"
+      className="mt-6 flex flex-wrap gap-1 border-b border-border pb-2"
     >
       {tabs.map(({ value, label }) => (
         <Link

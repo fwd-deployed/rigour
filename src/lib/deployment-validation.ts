@@ -1,146 +1,125 @@
-import { accountLinkOut, isUuid } from "./accounts";
+import type { Deployment } from "@/db/schema";
+import { isUuid } from "./accounts";
 import {
-  deploymentStages,
-  type DeploymentFields,
-  type DeploymentFilters,
-} from "./deployments";
+  connectorFields,
+  deploymentFacets,
+  deploymentFacetKeys,
+} from "./deployment-topology";
 
-function stageValue(value: unknown) {
-  const stage = deploymentStages.find((option) => option === value);
-  if (!stage) throw new Error("Choose a valid deployment stage.");
-  return stage;
+export type DeploymentFields = Omit<
+  Deployment,
+  "id" | "createdAt" | "updatedAt"
+>;
+export type DeploymentFilters = Partial<
+  Pick<DeploymentFields, "accountId" | keyof typeof deploymentFacets>
+> & { q?: string };
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Expected an object.");
+  return value as Record<string, unknown>;
 }
 
-function idValue(value: unknown, label: string) {
+function text(value: unknown, label: string, limit: number, preserve = false) {
+  if (value === null) return null;
+  if (typeof value !== "string" || value.includes("\0") || value.length > limit)
+    throw new Error(`${label} must be text of at most ${limit} characters.`);
+  return value.trim() ? (preserve ? value : value.trim()) : null;
+}
+
+function requiredText(value: unknown, label: string, limit: number) {
+  const result = text(value, label, limit);
+  if (!result) throw new Error(`${label} is required.`);
+  return result;
+}
+
+function accountId(value: unknown) {
   if (typeof value !== "string" || !isUuid(value))
-    throw new Error(`Choose a valid ${label}.`);
+    throw new Error("Choose a valid account.");
   return value;
+}
+
+function facet<K extends keyof typeof deploymentFacets>(
+  key: K,
+  value: unknown,
+) {
+  const { label, values } = deploymentFacets[key];
+  const option = (values as (typeof deploymentFacets)[K]["values"]).find(
+    (option): option is (typeof deploymentFacets)[K]["values"][number] =>
+      option === value,
+  );
+  if (!option) throw new Error(`Choose a valid ${label.toLowerCase()}.`);
+  return option;
 }
 
 export function parseDeploymentFilters(
   params: URLSearchParams,
 ): DeploymentFilters {
-  const stage = params.get("stage");
-  const accountId = params.get("accountId");
-  const owner = params.get("owner");
-  const q = params.get("q")?.trim();
-  if (q && (q.length > 200 || q.includes("\0")))
-    throw new Error("Enter a valid search of at most 200 characters.");
+  const account = params.get("accountId");
   return {
-    stage: stage ? stageValue(stage) : undefined,
-    accountId: accountId ? idValue(accountId, "account") : undefined,
-    owner: owner ? idValue(owner, "FDE owner") : undefined,
-    q: q || undefined,
+    accountId: account ? accountId(account) : undefined,
+    q: text(params.get("q"), "Search", 200) ?? undefined,
+    ...Object.fromEntries(
+      deploymentFacetKeys.flatMap((key) => {
+        const value = params.get(key);
+        return value ? [[key, facet(key, value)]] : [];
+      }),
+    ),
   };
 }
 
-function optionalText(
-  value: unknown,
-  label: string,
-  max: number,
-  preserveWhitespace = false,
-) {
-  if (value === null) return null;
-  if (typeof value !== "string" || value.includes("\0"))
-    throw new Error(`${label} must be text.`);
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const result = preserveWhitespace ? value : trimmed;
-  if (result.length > max)
-    throw new Error(`${label} must be at most ${max} characters.`);
-  return result;
-}
-
-function optionalUrl(value: unknown, label: string) {
-  const max = 2048;
-  const raw = optionalText(value, label, max);
-  if (!raw) return null;
-  const normalized = accountLinkOut(raw);
-  if (!normalized)
-    throw new Error(
-      `${label} must be an HTTP or HTTPS link without credentials.`,
-    );
-  if (normalized.length > max)
-    throw new Error(
-      `${label} must be at most ${max} characters after normalization.`,
-    );
-  return normalized;
-}
-
-function optionalDate(value: unknown) {
-  const invalid = () =>
-    new Error("Enter a valid target go-live date (YYYY-MM-DD).");
-  if (value === "" || value === null) return null;
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-    value.startsWith("0000")
-  )
-    throw invalid();
-  const date = new Date(`${value}T00:00:00Z`);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value
-  )
-    throw invalid();
-  return value;
-}
-
-export function parseDeploymentFields(
-  input: unknown,
-): Partial<DeploymentFields> {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new Error("Provide a deployment object.");
+export function parseDeploymentFields(input: unknown) {
   const fields: Partial<DeploymentFields> = {};
-  for (const [key, value] of Object.entries(input)) {
+  for (const [key, value] of Object.entries(object(input))) {
     switch (key) {
+      case "name":
+        fields.name = requiredText(value, "Name", 120);
+        break;
       case "accountId":
-        fields.accountId = idValue(value, "account");
+        fields.accountId = accountId(value);
         break;
-      case "fdeOwnerId":
-        fields.fdeOwnerId = idValue(value, "FDE owner");
+      case "deploymentType":
+        fields.deploymentType = facet(key, value);
         break;
-      case "title": {
-        const title = optionalText(value, "Title", 120);
-        if (!title) throw new Error("Enter a deployment title.");
-        fields.title = title;
+      case "environment":
+        fields.environment = facet(key, value);
         break;
-      }
-      case "stage":
-        fields.stage = stageValue(value);
+      case "status":
+        fields.status = facet(key, value);
         break;
-      case "targetGoLiveDate":
-        fields.targetGoLiveDate = optionalDate(value);
+      case "cloudProvider":
+        fields.cloudProvider = facet(key, value);
         break;
-      case "successCriteria":
-        fields.successCriteria = optionalText(
+      case "region":
+        fields.region = text(value, "Region", 120);
+        break;
+      case "networkingStack":
+        fields.networkingStack = text(value, "Networking stack", 8000, true);
+        break;
+      case "securityAndComplianceNotes":
+        fields.securityAndComplianceNotes = text(
           value,
-          "Success criteria",
+          "Security and compliance notes",
           8000,
           true,
         );
         break;
-      case "promisedIntegrations":
-        fields.promisedIntegrations = optionalText(
-          value,
-          "Promised integrations",
-          8000,
-          true,
-        );
-        break;
-      case "complianceNotes":
-        fields.complianceNotes = optionalText(
-          value,
-          "Compliance notes",
-          8000,
-          true,
-        );
-        break;
-      case "repoUrl":
-        fields.repoUrl = optionalUrl(value, "Repository URL");
-        break;
-      case "trackerUrl":
-        fields.trackerUrl = optionalUrl(value, "Tracker URL");
+      case "connectors":
+        if (!Array.isArray(value) || value.length > 30)
+          throw new Error("Provide up to 30 connectors or private links.");
+        fields.connectors = value.map((item) => {
+          const connector = object(item);
+          return Object.fromEntries(
+            connectorFields.map(([field, label]) => [
+              field,
+              requiredText(
+                connector[field],
+                `Connector ${label.toLowerCase()}`,
+                300,
+              ),
+            ]),
+          ) as DeploymentFields["connectors"][number];
+        });
         break;
       default:
         throw new Error("Unsupported deployment field.");

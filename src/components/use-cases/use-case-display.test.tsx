@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { GoLiveDate } from "./deployment-display";
+import { GoLiveDate } from "./use-case-display";
 
 const now = new Date("2026-05-05T23:59:59Z");
 

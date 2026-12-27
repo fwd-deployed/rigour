@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { signIn } from "./auth";
 
-test("filter Product Feedback, download its digest, and preview deployment status", async ({
+test("filter Product Feedback, download its digest, and preview use case status", async ({
   page,
 }) => {
   await signIn(page);
@@ -50,7 +50,7 @@ test("filter Product Feedback, download its digest, and preview deployment statu
     .getByRole("dialog", { name: "Markdown status export" })
     .locator("pre");
   await expect(status).toContainText(
-    "# Safety escalation evals — Deployment Status",
+    "# Safety escalation evals — Use Case Status",
   );
   await expect(status).toContainText("## Open Blockers & Asks");
   await expect(status).toContainText(

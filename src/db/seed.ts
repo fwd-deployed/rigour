@@ -19,6 +19,10 @@ export async function seedDatabase(db: NodePgDatabase<typeof schema>) {
       .values(data.deployments)
       .onConflictDoNothing({ target: schema.deployments.id });
     await tx
+      .insert(schema.useCases)
+      .values(data.useCases)
+      .onConflictDoNothing({ target: schema.useCases.id });
+    await tx
       .insert(schema.contacts)
       .values(data.contacts)
       .onConflictDoNothing({ target: schema.contacts.id });

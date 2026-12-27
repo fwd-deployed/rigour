@@ -1,97 +1,89 @@
 "use client";
 
-import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import {
-  deploymentFormFields,
-  deploymentStages,
-  type DeploymentFields,
-} from "@/lib/deployments";
-import { tooltip } from "@/lib/tooltip";
+  connectorFields,
+  deploymentFacets,
+  deploymentFacetKeys,
+  type DeploymentConnector,
+} from "@/lib/deployment-topology";
+import type { DeploymentDetails } from "@/lib/deployment-store";
 
-type Option = { id: string; name: string };
-type EditableDeployment = DeploymentFields & { id: string };
-const button =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium disabled:opacity-60";
 const input =
-  "mt-1.5 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
-const notes = [
-  {
-    key: "successCriteria",
-    label: "Written success criteria / evals (Markdown)",
-  },
-  { key: "promisedIntegrations", label: "Promised integrations" },
-  { key: "complianceNotes", label: "Compliance notes (Markdown)" },
-] as const;
-const urls = [
-  { key: "repoUrl", label: "Repository URL" },
-  { key: "trackerUrl", label: "Tracker URL (Linear / Jira)" },
-] as const;
+  "mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
+const button =
+  "rounded-md border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-60";
+const blankConnector = { name: "", kind: "", endpointOrTarget: "", status: "" };
 
 export function DeploymentActions({
   deployment,
   accounts,
-  owners,
-  defaultOwner,
 }: {
-  deployment?: EditableDeployment;
-  accounts: Option[];
-  owners: Option[];
-  defaultOwner?: string;
+  deployment?: DeploymentDetails;
+  accounts: { id: string; name: string }[];
 }) {
-  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<"edit" | "delete" | null>(null);
-  const [initial, setInitial] = useState<EditableDeployment>();
+  const nextKey = useRef(0);
+  const router = useRouter();
+  const [mode, setMode] = useState<"edit" | "delete">();
+  const [connectors, setConnectors] = useState<
+    (DeploymentConnector & { key: number })[]
+  >([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const title =
     mode === "delete"
-      ? "Delete Deployment?"
-      : initial
-        ? "Edit Deployment"
-        : "Deployment Kickoff";
+      ? "Delete deployment?"
+      : deployment
+        ? "Edit deployment"
+        : "New deployment";
 
   function open(next: "edit" | "delete") {
-    setInitial(deployment);
     setMode(next);
     setError("");
+    setConnectors(
+      (deployment?.connectors ?? []).map((item, key) => ({ ...item, key })),
+    );
+    nextKey.current = deployment?.connectors.length ?? 0;
     dialog.current?.showModal();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !mode) return;
-    const fields =
-      mode === "delete"
-        ? null
-        : deploymentFormFields(new FormData(event.currentTarget), initial);
-    if (initial && fields && !Object.keys(fields).length) {
-      dialog.current?.close();
-      return;
-    }
+    if (busy) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError("");
     try {
       const response = await fetch(
-        initial ? `/api/deployments/${initial.id}` : "/api/deployments",
-        fields
-          ? {
-              method: initial ? "PATCH" : "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(fields),
-            }
-          : { method: "DELETE" },
+        deployment ? `/api/deployments/${deployment.id}` : "/api/deployments",
+        {
+          method: mode === "delete" ? "DELETE" : deployment ? "PATCH" : "POST",
+          ...(mode !== "delete" && {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...fields,
+              connectors: connectors.map(
+                ({ name, kind, endpointOrTarget, status }) => ({
+                  name,
+                  kind,
+                  endpointOrTarget,
+                  status,
+                }),
+              ),
+            }),
+          }),
+        },
       );
-      if (response.ok) {
-        dialog.current?.close();
-        if (mode === "delete") router.replace("/deployments");
-        router.refresh();
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "Could not save the deployment.");
         return;
       }
-      const result = (await response.json()) as { error?: string };
-      setError(result.error ?? "Could not save the deployment.");
+      dialog.current?.close();
+      if (mode === "delete") router.replace("/deployments");
+      router.refresh();
     } catch {
       setError("Could not reach the workspace. Try again.");
     } finally {
@@ -101,183 +93,200 @@ export function DeploymentActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {deployment ? (
-        <>
-          <button
-            type="button"
-            className={`${button} border border-border bg-card hover:bg-secondary`}
-            onClick={() => open("edit")}
-            {...tooltip("Edit")}
-          >
-            <Pencil aria-hidden className="size-4" />
-          </button>
-          <button
-            type="button"
-            className={`${button} border border-border bg-card hover:bg-secondary`}
-            onClick={() => open("delete")}
-            {...tooltip("Delete")}
-          >
-            <Trash2 aria-hidden className="size-4" />
-          </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          disabled={!accounts.length}
-          className={`${button} min-h-10 bg-primary text-primary-foreground hover:brightness-95`}
-          onClick={() => open("edit")}
-        >
-          <Plus aria-hidden className="size-4" /> New deployment
+      <button type="button" className={button} onClick={() => open("edit")}>
+        {deployment ? "Edit deployment" : "New deployment"}
+      </button>
+      {deployment && (
+        <button type="button" className={button} onClick={() => open("delete")}>
+          Delete deployment
         </button>
       )}
       <dialog
         ref={dialog}
         aria-label={title}
+        onClose={() => setMode(undefined)}
         onCancel={(event) => {
           if (busy) event.preventDefault();
         }}
-        onClose={() => setMode(null)}
         className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-border bg-card text-foreground shadow-xl backdrop:bg-black/35"
       >
         {mode && (
-          <form method="post" onSubmit={submit} className="p-5 sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-              <button
-                type="button"
-                {...tooltip("Close", "Close dialog")}
-                disabled={busy}
-                onClick={() => dialog.current?.close()}
-                className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
-              >
-                <X aria-hidden className="size-4" />
-              </button>
-            </div>
+          <form className="space-y-4 p-5" onSubmit={submit}>
+            <h2 className="text-xl font-semibold">{title}</h2>
             {mode === "delete" ? (
-              <p className="text-sm text-muted-foreground">
-                <strong>{initial?.title}</strong> will be permanently removed.
-                Related asks and activities will stay on the account.
+              <p className="text-sm">
+                This will permanently remove {deployment?.name}. Linked use
+                cases will stay on the account.
               </p>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="text-sm font-medium">
-                  Account
-                  <select
-                    className={input}
-                    name="accountId"
-                    defaultValue={initial?.accountId ?? ""}
-                    required
-                  >
-                    <option value="" disabled>
-                      Select an account
-                    </option>
-                    {accounts.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-sm font-medium">
-                  Title (use case)
-                  <input
-                    className={input}
-                    name="title"
-                    defaultValue={initial?.title}
-                    maxLength={120}
-                    required
-                  />
-                </label>
-                <label className="text-sm font-medium">
-                  Stage
-                  <select
-                    className={input}
-                    name="stage"
-                    defaultValue={initial?.stage ?? "Scoping"}
-                  >
-                    {deploymentStages.map((stage) => (
-                      <option key={stage}>{stage}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-sm font-medium">
-                  Target go-live date
-                  <input
-                    className={input}
-                    name="targetGoLiveDate"
-                    type="date"
-                    defaultValue={initial?.targetGoLiveDate ?? ""}
-                  />
-                </label>
-                <label className="text-sm font-medium sm:col-span-2">
-                  FDE owner
-                  <select
-                    className={input}
-                    name="fdeOwnerId"
-                    defaultValue={initial?.fdeOwnerId ?? defaultOwner}
-                    required
-                  >
-                    {owners.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {notes.map(({ key, label }) => (
-                  <label
-                    key={key}
-                    className="text-sm font-medium sm:col-span-2"
-                  >
-                    {label}
-                    <textarea
-                      className={input}
-                      name={key}
-                      defaultValue={initial?.[key] ?? ""}
-                      rows={2}
-                      maxLength={8000}
-                    />
-                  </label>
-                ))}
-                {urls.map(({ key, label }) => (
-                  <label key={key} className="text-sm font-medium">
-                    {label}
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="text-sm">
+                    Name
                     <input
+                      name="name"
                       className={input}
-                      type="url"
-                      name={key}
-                      defaultValue={initial?.[key] ?? ""}
-                      maxLength={2048}
+                      defaultValue={deployment?.name}
+                      maxLength={120}
+                      required
                     />
                   </label>
-                ))}
-              </div>
+                  {!deployment && (
+                    <label className="text-sm">
+                      Account
+                      <select
+                        name="accountId"
+                        className={input}
+                        required
+                        defaultValue={
+                          accounts.length === 1 ? accounts[0].id : ""
+                        }
+                      >
+                        <option value="" disabled>
+                          Select an account
+                        </option>
+                        {accounts.map((account) => (
+                          <option key={account.id} value={account.id}>
+                            {account.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {deploymentFacetKeys.map((key) => (
+                    <label key={key} className="text-sm">
+                      {deploymentFacets[key].label}
+                      <select
+                        name={key}
+                        className={input}
+                        required
+                        defaultValue={deployment?.[key] ?? ""}
+                      >
+                        <option value="" disabled>
+                          Select an option
+                        </option>
+                        {deploymentFacets[key].values.map((option) => (
+                          <option key={option}>{option}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <label className="text-sm">
+                    Region
+                    <input
+                      name="region"
+                      className={input}
+                      defaultValue={deployment?.region ?? ""}
+                      maxLength={120}
+                    />
+                  </label>
+                </div>
+                <label className="block text-sm">
+                  Networking stack (Markdown)
+                  <textarea
+                    className={input}
+                    name="networkingStack"
+                    rows={4}
+                    maxLength={8000}
+                    defaultValue={deployment?.networkingStack ?? ""}
+                  />
+                </label>
+                <label className="block text-sm">
+                  Security and compliance notes (Markdown)
+                  <textarea
+                    className={input}
+                    name="securityAndComplianceNotes"
+                    rows={4}
+                    maxLength={8000}
+                    defaultValue={deployment?.securityAndComplianceNotes ?? ""}
+                  />
+                </label>
+                <fieldset className="space-y-2">
+                  <legend className="mb-2 font-semibold">
+                    Connectors and private links
+                  </legend>
+                  {connectors.map((connector, index) => (
+                    <fieldset
+                      key={connector.key}
+                      className="grid gap-2 rounded-md border border-border px-3 pb-3 sm:grid-cols-2"
+                    >
+                      <legend className="text-sm">Connector {index + 1}</legend>
+                      {connectorFields.map(([field, label]) => (
+                        <label key={field} className="text-sm">
+                          {label}
+                          <input
+                            className={input}
+                            value={connector[field]}
+                            maxLength={300}
+                            required
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setConnectors((items) =>
+                                items.map((item) =>
+                                  item.key === connector.key
+                                    ? { ...item, [field]: value }
+                                    : item,
+                                ),
+                              );
+                            }}
+                          />
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        className={button}
+                        onClick={() =>
+                          setConnectors((items) =>
+                            items.filter((item) => item.key !== connector.key),
+                          )
+                        }
+                      >
+                        Remove connector {index + 1}
+                      </button>
+                    </fieldset>
+                  ))}
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={connectors.length >= 30}
+                    onClick={() => {
+                      const key = nextKey.current++;
+                      setConnectors((items) => [
+                        ...items,
+                        { ...blankConnector, key },
+                      ]);
+                    }}
+                  >
+                    Add connector
+                  </button>
+                </fieldset>
+              </>
             )}
             {error && (
-              <p role="alert" className="mt-4 text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {error}
               </p>
             )}
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="flex justify-end gap-2">
               <button
-                className={`${button} border border-border hover:bg-secondary`}
                 type="button"
-                disabled={busy}
+                className={button}
                 onClick={() => dialog.current?.close()}
+                disabled={busy}
               >
                 Cancel
               </button>
               <button
-                className={`${button} bg-primary text-primary-foreground hover:brightness-95`}
                 type="submit"
+                className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                 disabled={busy}
               >
                 {busy
                   ? "Saving…"
                   : mode === "delete"
                     ? "Delete deployment"
-                    : initial
-                      ? "Save changes"
+                    : deployment
+                      ? "Save deployment"
                       : "Create deployment"}
               </button>
             </div>

@@ -7,6 +7,7 @@ import {
   getDeployment,
   InvalidDeploymentAccount,
   listDeployments,
+  listDeploymentUseCases,
   updateDeployment,
 } from "./deployment-store";
 import {
@@ -16,15 +17,10 @@ import {
 import { resolveSession } from "./session";
 
 const headers = { "Cache-Control": "no-store" };
-
-function json(body: object, status = 200) {
-  return NextResponse.json(body, { status, headers });
-}
-
-function error(message: string, status = 400) {
-  return json({ error: message }, status);
-}
-
+const json = (body: object, status = 200) =>
+  NextResponse.json(body, { status, headers });
+const error = (message: string, status = 400) =>
+  json({ error: message }, status);
 const notFound = () => error("Deployment not found.", 404);
 
 async function authenticated(
@@ -32,22 +28,12 @@ async function authenticated(
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value))) {
+    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
       return error("Sign in to continue.", 401);
-    }
     return await action();
   } catch (cause) {
     if (cause instanceof InvalidDeploymentAccount)
       return error("Choose an active account.");
-    const underlying = cause instanceof Error ? (cause.cause ?? cause) : cause;
-    if (
-      underlying &&
-      typeof underlying === "object" &&
-      "code" in underlying &&
-      underlying.code === "23503"
-    ) {
-      return error("Choose an existing FDE owner.");
-    }
     return error("Deployments are unavailable. Try again shortly.", 503);
   }
 }
@@ -56,9 +42,8 @@ async function readFields(request: NextRequest) {
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
     "application/json"
-  ) {
+  )
     return error("Expected a JSON request.", 415);
-  }
   let body: unknown;
   try {
     body = await request.json();
@@ -88,26 +73,33 @@ export function postDeployment(request: NextRequest) {
   return authenticated(request, async () => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
+    const {
+      name,
+      accountId,
+      deploymentType,
+      environment,
+      status,
+      cloudProvider,
+    } = fields;
     if (
-      !fields.title ||
-      !fields.stage ||
-      !fields.accountId ||
-      !fields.fdeOwnerId
-    ) {
-      return error("Account, title, stage, and FDE owner are required.");
-    }
+      !name ||
+      !accountId ||
+      !deploymentType ||
+      !environment ||
+      !status ||
+      !cloudProvider
+    )
+      return error(
+        "Name, account, deployment type, environment, status, and cloud provider are required.",
+      );
     const deployment = await createDeployment({
       ...fields,
-      title: fields.title,
-      stage: fields.stage,
-      accountId: fields.accountId,
-      fdeOwnerId: fields.fdeOwnerId,
-      targetGoLiveDate: fields.targetGoLiveDate ?? null,
-      successCriteria: fields.successCriteria ?? null,
-      promisedIntegrations: fields.promisedIntegrations ?? null,
-      complianceNotes: fields.complianceNotes ?? null,
-      repoUrl: fields.repoUrl ?? null,
-      trackerUrl: fields.trackerUrl ?? null,
+      name,
+      accountId,
+      deploymentType,
+      environment,
+      status,
+      cloudProvider,
     });
     return deployment ? json({ deployment }, 201) : notFound();
   });
@@ -129,7 +121,11 @@ function byId(
 export function getDeploymentById(request: NextRequest, context: Context) {
   return byId(request, context, async (id) => {
     const deployment = await getDeployment(id);
-    return deployment ? json({ deployment }) : notFound();
+    if (!deployment) return notFound();
+    return json({
+      deployment,
+      useCases: await listDeploymentUseCases(id, deployment.accountId),
+    });
   });
 }
 
@@ -137,6 +133,8 @@ export function patchDeployment(request: NextRequest, context: Context) {
   return byId(request, context, async (id) => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
+    if (fields.accountId)
+      return error("A deployment cannot be moved to a different account.");
     if (!Object.keys(fields).length)
       return error("Provide a deployment field to update.");
     const deployment = await updateDeployment(id, fields);
@@ -145,9 +143,9 @@ export function patchDeployment(request: NextRequest, context: Context) {
 }
 
 export function removeDeployment(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
-    return (await deleteDeployment(id))
+  return byId(request, context, async (id) =>
+    (await deleteDeployment(id))
       ? new NextResponse(null, { status: 204, headers })
-      : notFound();
-  });
+      : notFound(),
+  );
 }

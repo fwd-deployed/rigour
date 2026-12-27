@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { signIn, user } from "./auth";
 
-test("create an account, contact, deployment, blocker, and linked follow-up", async ({
+test("create an account, contact, use case, blocker, and linked follow-up", async ({
   page,
 }) => {
   const account = "Playback Industries";
   const contact = "Taylor Playback";
-  const deployment = "Playback onboarding pilot";
+  const useCase = "Playback onboarding pilot";
   const ask = "Approve pilot access";
   const followUp = "Confirm pilot access with Taylor";
 
@@ -27,16 +27,16 @@ test("create an account, contact, deployment, blocker, and linked follow-up", as
   await dialog.getByRole("button", { name: "Add contact" }).click();
   await expect(page.getByText(contact, { exact: true })).toBeVisible();
 
-  await page.goto("/deployments");
-  await page.getByRole("button", { name: "New deployment" }).click();
+  await page.goto("/use-cases");
+  await page.getByRole("button", { name: "New use case" }).click();
   await dialog
     .getByRole("combobox", { name: "Account", exact: true })
     .selectOption({ label: account });
-  await dialog.getByLabel("Title (use case)").fill(deployment);
+  await dialog.getByLabel("Title (use case)").fill(useCase);
   await dialog.getByLabel("FDE owner").selectOption({ label: user.name });
-  await dialog.getByRole("button", { name: "Create deployment" }).click();
-  await page.getByRole("link", { name: deployment, exact: true }).click();
-  await expect(page.getByRole("heading", { name: deployment })).toBeVisible();
+  await dialog.getByRole("button", { name: "Create use case" }).click();
+  await page.getByRole("link", { name: useCase, exact: true }).click();
+  await expect(page.getByRole("heading", { name: useCase })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Detail sections" });
   await tabs.getByRole("link", { name: "Asks" }).click();
   await page.getByRole("button", { name: "New ask" }).click();
@@ -77,7 +77,7 @@ test("create an account, contact, deployment, blocker, and linked follow-up", as
     ),
   ).toBe(JSON.stringify(exactDate));
   await expect(
-    page.getByRole("link", { name: deployment, exact: true }),
+    page.getByRole("link", { name: useCase, exact: true }),
   ).toBeVisible();
   await tabs.getByRole("link", { name: "Asks" }).click();
   await expect(page.getByText(ask, { exact: true })).toBeVisible();

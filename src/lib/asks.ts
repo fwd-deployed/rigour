@@ -27,10 +27,7 @@ export const askPriorities = [
 export type AskFields = Omit<Ask, "id" | "createdAt" | "updatedAt">;
 export type AskChanges = Partial<Omit<AskFields, "accountId">>;
 export type AskFilters = Partial<
-  Pick<
-    AskFields,
-    "accountId" | "deploymentId" | "kind" | "status" | "waitingOn"
-  >
+  Pick<AskFields, "accountId" | "useCaseId" | "kind" | "status" | "waitingOn">
 >;
 
 export function askFormFields(form: FormData, initial?: AskFields) {

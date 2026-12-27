@@ -18,7 +18,7 @@ const rankConstant = 60;
 
 export type ContextSearch = {
   accountId: string;
-  deploymentId?: string;
+  useCaseId?: string;
   query: string;
   embedding: number[];
   limit?: number;
@@ -26,7 +26,7 @@ export type ContextSearch = {
 
 export async function searchContext({
   accountId,
-  deploymentId,
+  useCaseId,
   query,
   embedding,
   limit = 10,
@@ -36,7 +36,7 @@ export async function searchContext({
 
   const scope = and(
     eq(contextChunks.accountId, accountId),
-    deploymentId ? eq(contextChunks.deploymentId, deploymentId) : undefined,
+    useCaseId ? eq(contextChunks.useCaseId, useCaseId) : undefined,
     inArray(
       contextChunks.accountId,
       db
@@ -77,7 +77,7 @@ export async function searchContext({
     .select({
       id: contextChunks.id,
       accountId: contextChunks.accountId,
-      deploymentId: contextChunks.deploymentId,
+      useCaseId: contextChunks.useCaseId,
       connectionId: contextChunks.connectionId,
       source: contextChunks.source,
       sourceId: contextChunks.sourceId,

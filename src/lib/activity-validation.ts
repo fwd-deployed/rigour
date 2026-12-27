@@ -75,14 +75,14 @@ function record(
 
 export function parseActivityFilters(params: URLSearchParams): ActivityFilters {
   const accountId = params.get("accountId");
-  const deploymentId = params.get("deploymentId");
+  const useCaseId = params.get("useCaseId");
   const rawKind = params.get("kind");
   const open = params.get("openFollowups");
   if (open !== null && open !== "true" && open !== "false")
     throw new Error("openFollowups must be true or false.");
   return {
     accountId: accountId ? id(accountId, "account") : undefined,
-    deploymentId: deploymentId ? id(deploymentId, "deployment") : undefined,
+    useCaseId: useCaseId ? id(useCaseId, "useCase") : undefined,
     kind: rawKind ? kind(rawKind) : undefined,
     openFollowups: open === "true",
   };
@@ -91,7 +91,7 @@ export function parseActivityFilters(params: URLSearchParams): ActivityFilters {
 export function parseActivityCreate(input: unknown): ActivityCreate {
   const fields = record(input, [
     "accountId",
-    "deploymentId",
+    "useCaseId",
     "askId",
     "kind",
     "summary",
@@ -104,10 +104,8 @@ export function parseActivityCreate(input: unknown): ActivityCreate {
     throw new Error("Only follow-ups can have a due date.");
   return {
     accountId: id(fields.accountId, "account"),
-    deploymentId:
-      fields.deploymentId == null
-        ? null
-        : id(fields.deploymentId, "deployment"),
+    useCaseId:
+      fields.useCaseId == null ? null : id(fields.useCaseId, "useCase"),
     askId: fields.askId == null ? null : id(fields.askId, "ask"),
     kind: activityKind,
     summary: summary(fields.summary),

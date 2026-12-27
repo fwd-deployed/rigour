@@ -19,7 +19,7 @@ const item: Awaited<ReturnType<typeof listFeedback>>[number] = {
   createdAt: new Date(0),
   updatedAt: new Date(0),
   account: { id: "account-1", name: "Northstar", tier: "Startup" },
-  deployment: null,
+  useCase: null,
   ownerName: "Field Lead",
 };
 
