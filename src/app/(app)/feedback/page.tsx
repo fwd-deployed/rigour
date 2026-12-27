@@ -15,6 +15,7 @@ import { DigestActions } from "@/components/feedback/digest-actions";
 import { FilterToolbar } from "@/components/filter-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { TagChips } from "@/components/ui/tag-chips";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { accountLinkOut, accountMarkdownUrl } from "@/lib/accounts";
 import { askPriorities, askStatuses } from "@/lib/asks";
@@ -205,11 +206,7 @@ export default async function Feedback({
                         )}
                         <span>Waiting on {item.waitingOn}</span>
                         {!issue && <span>Unlinked</span>}
-                        {item.tags.length > 0 && (
-                          <span className="wrap-anywhere">
-                            {item.tags.map((tag) => `#${tag}`).join(" ")}
-                          </span>
-                        )}
+                        <TagChips tags={item.tags} />
                       </div>
                       {item.description?.trim() && (
                         <div className="space-y-2 text-sm wrap-anywhere text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-5">

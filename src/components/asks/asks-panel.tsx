@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { TagChips } from "@/components/ui/tag-chips";
 import type { Ask } from "@/db/schema";
 import { accountLinkOut, accountMarkdownUrl } from "@/lib/accounts";
 import {
@@ -181,14 +182,7 @@ export function AsksPanel({
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <Badge variant={priorityVariant}>{ask.priority}</Badge>
                       <span>{status}</span>
-                      {ask.tags.length > 0 && (
-                        <span className="wrap-anywhere">
-                          {ask.tags
-                            .slice(0, 2)
-                            .map((tag) => `#${tag}`)
-                            .join(" ")}
-                        </span>
-                      )}
+                      <TagChips tags={ask.tags.slice(0, 2)} />
                     </div>
                     {ask.description && (
                       <div className="space-y-2 text-sm break-words text-muted-foreground [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">

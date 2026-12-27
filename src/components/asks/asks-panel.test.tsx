@@ -72,8 +72,10 @@ describe("AsksPanel", () => {
         tags: ["cutover", "launch", "internal"],
       },
     ]);
-    expect(markup).toContain("#cutover #launch");
-    expect(markup).not.toMatch(/#internal|Integration Promise|Cloud rollout/);
+    expect(markup).toMatch(
+      />Waiting on Customer<\/span><span class="[^"]*gap-1\.5"><span class="[^"]*rounded-md[^"]*">cutover<\/span><span class="[^"]*rounded-md[^"]*">launch<\/span><\/span>/,
+    );
+    expect(markup).not.toMatch(/internal|Integration Promise|Cloud rollout/);
   });
 
   it("shows the empty message when there are no asks", () => {

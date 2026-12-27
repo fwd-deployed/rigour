@@ -51,4 +51,14 @@ describe("Product Feedback", () => {
       "No feedback matches these filters.",
     );
   });
+
+  it("renders each theme as a separate chip without a hashtag", async () => {
+    vi.mocked(listFeedback).mockResolvedValue([
+      { ...item, tags: ["alerts", "operations", "reporting"] },
+    ]);
+    const markup = await render();
+    expect(markup).toMatch(
+      /<span class="[^"]*gap-1\.5"><span class="[^"]*rounded-md[^"]*">alerts<\/span><span class="[^"]*rounded-md[^"]*">operations<\/span><span class="[^"]*rounded-md[^"]*">reporting<\/span><\/span>/,
+    );
+  });
 });
