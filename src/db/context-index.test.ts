@@ -122,6 +122,7 @@ describe.skipIf(!connectionString)("Context indexing", () => {
   });
 
   it("re-embeds unchanged documents when the model changes", async () => {
+    vi.stubEnv("EMBEDDINGS_PROVIDER", "openai");
     vi.stubEnv("EMBEDDINGS_API_KEY", "key");
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       const { input } = JSON.parse(String(init.body)) as { input: string[] };
@@ -138,13 +139,13 @@ describe.skipIf(!connectionString)("Context indexing", () => {
 
     vi.stubEnv("EMBEDDINGS_MODEL", "second");
     await indexAccount(accountId);
-    expect(await chunkIds()).not.toEqual(first);
+    expect(await chunkIds()).toEqual(first);
     const rows = await db
       .select()
       .from(schema.contextChunks)
       .where(eq(schema.contextChunks.accountId, accountId));
     expect(new Set(rows.map((row) => row.embeddingModel))).toEqual(
-      new Set(["second"]),
+      new Set(["openai:second"]),
     );
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

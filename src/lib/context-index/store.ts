@@ -7,7 +7,8 @@ import {
   deployments,
   useCases,
 } from "@/db/schema";
-import { embeddingModel, embedTexts } from "../embeddings";
+import { aiConfig } from "../ai/config";
+import { embeddingIdentity, embedTexts } from "../ai/embeddings";
 import { repoKey, type SourceDocument } from "./adapters";
 import { chunkDocument, deploymentDocument } from "./documents";
 import { contextAdapters } from "./sources";
@@ -102,8 +103,6 @@ function listChunks(db: Executor, accountId: string) {
       sourceUrl: contextChunks.sourceUrl,
       useCaseId: contextChunks.useCaseId,
       content: contextChunks.content,
-      embedded: sql<boolean>`${contextChunks.embedding} is not null`,
-      embeddingModel: contextChunks.embeddingModel,
     })
     .from(contextChunks)
     .where(
@@ -119,7 +118,7 @@ type Indexed = {
   unit: Unit;
   document: SourceDocument;
   chunks: string[];
-  embeddings?: (number[] | null)[];
+  embedded?: Awaited<ReturnType<typeof embedTexts>>;
 };
 
 function isCurrent(
@@ -132,9 +131,7 @@ function isCurrent(
       (row, index) =>
         row.content === chunks[index] &&
         row.sourceUrl === document.sourceUrl &&
-        row.useCaseId === unit.useCaseId &&
-        (!process.env.EMBEDDINGS_API_KEY ||
-          (row.embedded && row.embeddingModel === embeddingModel())),
+        row.useCaseId === unit.useCaseId,
     )
   );
 }
@@ -143,6 +140,33 @@ export type IndexResult = {
   documents: number;
   errors: { source: string; message: string }[];
 };
+
+// Embeds chunks from any source that the current model has not, such as after
+// switching providers or while the model server was down.
+async function refreshEmbeddings(accountId: string) {
+  const model = embeddingIdentity(await aiConfig());
+  if (!model) return;
+  const db = database();
+  const stale = await db
+    .select({ id: contextChunks.id, content: contextChunks.content })
+    .from(contextChunks)
+    .where(
+      and(
+        eq(contextChunks.accountId, accountId),
+        sql`${contextChunks.embeddingModel} is distinct from ${model}`,
+      ),
+    );
+  if (!stale.length) return;
+  const embedded = await embedTexts(stale.map((row) => row.content));
+  for (const [index, { id }] of stale.entries()) {
+    const embedding = embedded.vectors[index];
+    if (embedding)
+      await db
+        .update(contextChunks)
+        .set({ embedding, embeddingModel: embedded.model })
+        .where(eq(contextChunks.id, id));
+  }
+}
 
 export async function indexAccount(accountId: string): Promise<IndexResult> {
   const db = database();
@@ -169,7 +193,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
             row.source === unit.source && row.sourceId === document.sourceId,
         );
         if (!isCurrent(rows, item))
-          item.embeddings = await embedTexts(item.chunks);
+          item.embedded = await embedTexts(item.chunks);
         documents.push(item);
       }
       loaded.add(id);
@@ -197,7 +221,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
     const inserts: (typeof contextChunks.$inferInsert)[] = [];
     const seen = new Set<string>();
     for (const item of documents) {
-      const { unit, document, chunks, embeddings } = item;
+      const { unit, document, chunks, embedded } = item;
       if (!units.has(unitId(unit.source, unit.key))) continue;
       seen.add(`${unit.source} ${document.sourceId}`);
       result.documents++;
@@ -216,8 +240,8 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
           sourceUrl: document.sourceUrl,
           chunkIndex,
           content,
-          embedding: embeddings?.[chunkIndex] ?? null,
-          embeddingModel: embeddings?.[chunkIndex] ? embeddingModel() : null,
+          embedding: embedded?.vectors[chunkIndex] ?? null,
+          embeddingModel: embedded?.vectors[chunkIndex] ? embedded.model : null,
         })),
       );
     }
@@ -235,6 +259,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
     for (let start = 0; start < inserts.length; start += 500)
       await tx.insert(contextChunks).values(inserts.slice(start, start + 500));
   });
+  await refreshEmbeddings(accountId);
   return result;
 }
 

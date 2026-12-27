@@ -121,6 +121,10 @@ No Google account is needed. With the [demo data](#try-the-workspace-with-demo-d
 
 With the demo data loaded, open **Northstar Health**, then **Context**. Add `https://github.com/northstar-health/clinical-intake` or `https://docs.northstar.example/runbook.md`, select **Index now**, and search for `PrivateLink`. In mock mode only these two URLs have content; deployment topology is indexed from your own records.
 
+### AI with Ollama
+
+Install [Ollama](https://ollama.com) and run `ollama pull llama3.2 && ollama pull nomic-embed-text`, or use Compose: `docker compose --profile ollama up -d`, which downloads both in the background. Then index an account and use **Ask about this account** on its Context tab. Without a model, set `LLM_PROVIDER="mock"` and `EMBEDDINGS_PROVIDER="mock"`. For Anthropic or OpenAI, see [AI providers](self-hosting.md#ai-providers).
+
 ## Try the workspace with demo data
 
 After seeding and signing in:

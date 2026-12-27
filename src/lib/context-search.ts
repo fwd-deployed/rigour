@@ -18,11 +18,16 @@ const candidates = 50;
 const rankConstant = 60;
 
 export type ContextSearch = {
-  accountId: string;
+  /** Omit to search every account. */
+  accountId?: string;
   useCaseId?: string;
   query: string;
   /** Without one, only keyword matches are returned. */
   embedding?: number[] | null;
+  /** Limits semantic matches to vectors from this model. */
+  embeddingModel?: string;
+  /** Match keywords if any word appears, not only all of them. */
+  anyTerm?: boolean;
   limit?: number;
 };
 
@@ -31,13 +36,15 @@ export async function searchContext({
   useCaseId,
   query,
   embedding,
+  embeddingModel,
+  anyTerm,
   limit = 10,
 }: ContextSearch) {
   const db = getDb();
   if (!db) throw new Error("Database unavailable");
 
   const scope = and(
-    eq(contextChunks.accountId, accountId),
+    accountId ? eq(contextChunks.accountId, accountId) : undefined,
     useCaseId ? eq(contextChunks.useCaseId, useCaseId) : undefined,
     inArray(
       contextChunks.accountId,
@@ -47,7 +54,9 @@ export async function searchContext({
         .where(isNull(accounts.archivedAt)),
     ),
   );
-  const tsquery = sql`websearch_to_tsquery('english', ${query})`;
+  const tsquery = anyTerm
+    ? sql`replace(plainto_tsquery('english', ${query})::text, '&', '|')::tsquery`
+    : sql`websearch_to_tsquery('english', ${query})`;
   const relevance = sql`ts_rank_cd(${contextChunks.searchVector}, ${tsquery})`;
   const rankedBy = (order: ReturnType<typeof sql>) => ({
     id: contextChunks.id,
@@ -68,7 +77,15 @@ export async function searchContext({
     const semantic = db
       .select(rankedBy(distance))
       .from(contextChunks)
-      .where(and(scope, isNotNull(contextChunks.embedding)))
+      .where(
+        and(
+          scope,
+          isNotNull(contextChunks.embedding),
+          embeddingModel
+            ? eq(contextChunks.embeddingModel, embeddingModel)
+            : undefined,
+        ),
+      )
       .orderBy(distance, asc(contextChunks.id))
       .limit(candidates);
     ranked = unionAll(semantic, keyword) as unknown as typeof ranked;

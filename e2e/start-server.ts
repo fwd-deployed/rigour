@@ -83,6 +83,8 @@ async function main() {
             SLACK_FOLLOWUP_EMOJI: "",
             INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
             EMBEDDINGS_API_KEY: "",
+            EMBEDDINGS_PROVIDER: "mock",
+            LLM_PROVIDER: "mock",
           },
         },
       );

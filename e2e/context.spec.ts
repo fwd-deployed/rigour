@@ -26,4 +26,27 @@ test("index a Markdown source and topology, then search them", async ({
   await search.fill("PrivateLink");
   await search.press("Enter");
   await expect(results.getByText("Deployment topology").first()).toBeVisible();
+
+  await page
+    .getByRole("textbox", { name: "Question" })
+    .fill("What blocks a safety regression release?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(
+    page.getByRole("list", { name: "Citations" }).getByRole("link", {
+      name: url,
+    }),
+  ).toBeVisible();
+});
+
+test("switch the chat provider in workspace settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/integrations");
+  const provider = page.getByRole("combobox", { name: "Chat provider" });
+  await provider.selectOption("anthropic");
+  await page.getByRole("button", { name: "Save AI settings" }).click();
+  await expect(page.getByText("AI settings saved.")).toBeVisible();
+  await expect(page.getByText(/Answers use Anthropic/)).toBeVisible();
+  await provider.selectOption("");
+  await page.getByRole("button", { name: "Save AI settings" }).click();
+  await expect(page.getByText(/Answers use Mock/)).toBeVisible();
 });

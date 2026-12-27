@@ -232,7 +232,7 @@ Moving a use case to another account reassigns its linked asks, activities, and 
 
 An `integration_connections` row is workspace-wide, not tied to a CRM account, and unique by `(provider, external_account_id)`. [`integration-store.ts`](../src/lib/integration-store.ts) stores OAuth and API access tokens and optional refresh tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection.
 
-Each `context_chunks` row holds source metadata, text, and an optional 1536-dimensional embedding. [`context-search.ts`](../src/lib/context-search.ts) takes query text and a caller-supplied embedding. It searches one non-archived account, optionally narrowed to one use case. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
+Each `context_chunks` row holds source metadata, text, and an optional embedding (up to 1536 dimensions, zero-padded) with the model that made it. [`context-search.ts`](../src/lib/context-search.ts) takes query text, an optional embedding, and its model. It searches one non-archived account, or all of them, optionally narrowed to one use case. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
 
 Chunks without an embedding are found by keyword only. The workspace command palette uses the separate CRM record search, not the hybrid context helper.
 
@@ -243,7 +243,7 @@ A workspace is connected with OAuth or a pasted bot token, and each channel is m
 - **Ingestion** ([`slack-ingest.ts`](../src/lib/slack-ingest.ts)) stores one thread per `source_id` (`channel:thread_ts`), split into chunks. A new, edited, or deleted message refetches and replaces the thread. The account's `last_activity_at` advances to the newest message.
 - **Sync** runs when a channel is mapped and on demand. It reads the last 30 days of history (longer if the last sync is older) and ingests threads active since the channel's cursor. Missed edits and deletions, and missed replies to threads started before that window, are not recovered.
 - **Capture** ([`slack-capture.ts`](../src/lib/slack-capture.ts)): the Ask emoji creates an open P2 Delivery Task waiting on the FDE; the Follow-up emoji creates a Follow-up authored by the Rigour user with the reactor's email, or the account's FDE owner. Only members of the connected workspace can capture, not Slack Connect guests. `slack_captures` prevents duplicates.
-- **Embeddings** are generated only when `EMBEDDINGS_API_KEY` is set.
+- **Embeddings** come from the configured [AI provider](self-hosting.md#ai-providers).
 - Removing a channel mapping deletes its chunks. Disconnecting a workspace keeps them. Asks and follow-ups are kept in both cases. Archived accounts receive nothing.
 
 Events are not queued durably: if processing fails or the server stops, use **Sync** to recover messages, and remove and re-add a reaction to retry a capture.
@@ -262,6 +262,10 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 ## Docs and repo indexing
 
 [`context-index`](../src/lib/context-index/store.ts) loads GitHub and Markdown documents through [adapters](../src/lib/context-index/adapters.ts) (mock fixtures by default), renders deployment records as text, and writes them to `context_chunks` with `source`, `source_id`, and `source_url`. Unchanged documents are not rewritten or re-embedded. [`instrumentation.ts`](../src/instrumentation.ts) runs the optional schedule.
+
+## AI providers and cited answers
+
+[`src/lib/ai/`](../src/lib/ai/) holds the chat and embeddings adapters. [`config.ts`](../src/lib/ai/config.ts) merges the single `ai_settings` row over the environment. `POST /api/ai/answer` takes `question` and optional `accountId` and `useCaseId`, retrieves up to 8 chunks by hybrid search (keywords match any word), and returns `answer` plus `citations` of `source_type`, `url`, and `excerpt`. Citation `[n]` in the answer refers to `citations[n - 1]`. All retrieved chunks are listed, and a small model may omit the inline numbers. Retrieval covers `context_chunks` only, not asks or other CRM records. `GET` and `PUT /api/settings/ai` manage the workspace overrides.
 
 ## Schema changes and fixtures
 

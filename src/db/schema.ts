@@ -357,6 +357,18 @@ export const contextChunks = pgTable(
   ],
 );
 
+// A single row of workspace overrides; empty fields follow the environment.
+export const aiSettings = pgTable("ai_settings", {
+  id: integer().primaryKey(),
+  llmProvider: text("llm_provider"),
+  llmModel: text("llm_model"),
+  embeddingsProvider: text("embeddings_provider"),
+  embeddingsModel: text("embeddings_model"),
+  anthropicKey: text("anthropic_key"),
+  openaiKey: text("openai_key"),
+  ...timestamps(),
+});
+
 export const slackChannels = pgTable(
   "slack_channels",
   {

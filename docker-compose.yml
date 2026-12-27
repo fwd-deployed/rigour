@@ -15,5 +15,31 @@ services:
     volumes:
       - rigour_pgdata:/var/lib/postgresql/data
 
+  ollama:
+    image: ollama/ollama:0.40.26
+    # Skip this profile if Ollama already runs on your machine.
+    profiles: ["ollama"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    init: true
+    environment:
+      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-llama3.2 nomic-embed-text}
+    entrypoint: ["/bin/sh", "-c"]
+    # Serves immediately and downloads any missing models in the background.
+    command:
+      - |
+        ollama serve &
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        for model in $$OLLAMA_PULL_MODELS; do ollama pull "$$model"; done
+        wait
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - ollama_models:/root/.ollama
+
 volumes:
+  ollama_models:
   rigour_pgdata:

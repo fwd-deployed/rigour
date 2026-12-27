@@ -1,6 +1,6 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
-import { embedTexts } from "./embeddings";
+import { embedTexts } from "./ai/embeddings";
 import {
   renderMessage,
   slackApi,
@@ -102,7 +102,7 @@ export function ingestThread(target: Target, threadTs: string) {
       latest = Math.max(latest, Number(message.ts));
     }
     const chunks = splitChunks(lines);
-    const embeddings = await embedTexts(chunks);
+    const { model, vectors } = await embedTexts(chunks);
     const sourceUrl = chunks.length
       ? (
           await slackApi<{ permalink: string }>("chat.getPermalink", token, {
@@ -157,7 +157,8 @@ export function ingestThread(target: Target, threadTs: string) {
           sourceUrl,
           chunkIndex,
           content,
-          embedding: embeddings[chunkIndex],
+          embedding: vectors[chunkIndex],
+          embeddingModel: vectors[chunkIndex] ? model : null,
         })),
       );
       const occurredAt = sql`${new Date(latest * 1000).toISOString()}::timestamptz`;
