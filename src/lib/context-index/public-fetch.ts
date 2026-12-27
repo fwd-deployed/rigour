@@ -63,7 +63,9 @@ export async function publicFetch(
         const { location } = response.headers;
         if (status >= 300 && status < 400 && location && redirects > 0) {
           response.destroy();
-          resolve(publicFetch(new URL(location, url), redirects - 1));
+          const next = URL.parse(location, url);
+          if (next) resolve(publicFetch(next, redirects - 1));
+          else reject(new Error("Invalid redirect."));
           return;
         }
         if (status < 200 || status >= 300) {

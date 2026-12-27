@@ -1,3 +1,4 @@
+import { get } from "node:https";
 import { describe, expect, it, vi } from "vitest";
 import {
   createGitHubDocsAdapter,
@@ -11,6 +12,8 @@ import {
   mockMarkdownUrl,
 } from "./context-index/mock";
 import { isPublicAddress, publicFetch } from "./context-index/public-fetch";
+
+vi.mock("node:https", () => ({ get: vi.fn() }));
 
 describe("GitHub docs adapter", () => {
   it("reads repository URLs only from github.com", () => {
@@ -90,6 +93,23 @@ describe("Markdown sources", () => {
       "https://localhost/a.md",
     ])
       await expect(publicFetch(url), url).rejects.toThrow("public address");
+  });
+
+  it("rejects an invalid redirect target", async () => {
+    vi.mocked(get).mockImplementationOnce(((...args: unknown[]) => {
+      const respond = args[2] as (response: object) => void;
+      queueMicrotask(() =>
+        respond({
+          statusCode: 302,
+          headers: { location: "https://[" },
+          destroy: () => {},
+        }),
+      );
+      return { on: () => {} };
+    }) as unknown as typeof get);
+    await expect(publicFetch("https://example.com/a.md")).rejects.toThrow(
+      "Invalid redirect",
+    );
   });
 
   it("chunks long documents and repeats the title", () => {
