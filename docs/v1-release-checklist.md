@@ -2,7 +2,7 @@
 
 ## Data and access
 
-- [ ] Apply the checked-in Drizzle migrations to a clean PostgreSQL 16 database and to a disposable copy of the previous release's data. Confirm a healthy response and validate any changed records.
+- [ ] Apply the checked-in Drizzle migrations to a clean PostgreSQL 16 database with pgvector and to a disposable copy of the previous release's data. Verify the `vector` extension is enabled, confirm a healthy response, and validate any changed records.
 - [ ] Complete first-user signup over HTTPS on a private instance. Verify signed-out redirects, that signup closes, and that sign-in and sign-out work.
 - [ ] Confirm that the [MIT license](../LICENSE) is included and review production dependency advisories.
 

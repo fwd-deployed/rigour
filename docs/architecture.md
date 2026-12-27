@@ -16,6 +16,11 @@ flowchart LR
         Queries["Record stores and read models"]
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM and pg connection pool"]
+        subgraph Context["Server-side integration groundwork (no workspace route)"]
+            Connections["Integration store"]
+            Tokens["Token encryption"]
+            Search["Hybrid context search"]
+        end
     end
     Postgres[("PostgreSQL 16 + pgvector")]
     Browser --> Access
@@ -33,6 +38,9 @@ flowchart LR
     Export --> Queries
     Session --> Db
     Queries --> Db
+    Connections -->|"Encrypt and decrypt tokens"| Tokens
+    Connections -->|"Credentials and sync cursors"| Db
+    Search -->|"Vector distance and full-text ranking"| Db
     Health -->|"getDb() when DATABASE_URL is set"| Db
     Db -->|"Application queries and SELECT 1 health probe"| Postgres
 ```
@@ -124,7 +132,7 @@ erDiagram
         uuid fde_owner_id FK
         text title
         deployment_stage stage
-        date target_go_live_date
+        date target_go_live_date "nullable"
     }
     contacts {
         uuid id PK
@@ -160,22 +168,32 @@ erDiagram
         text external_account_id
         integration_auth_type auth_type
         text access_token_encrypted
+        text refresh_token_encrypted "nullable"
+        timestamptz token_expires_at "nullable"
+        text[] scopes
         jsonb sync_cursors
+        timestamptz last_synced_at "nullable"
     }
     context_chunks {
         uuid id PK
         uuid account_id FK
         uuid deployment_id FK "nullable"
         uuid connection_id FK "nullable"
+        text source
+        text source_id
+        text source_url "nullable"
+        integer chunk_index
         text content
-        vector embedding "1536 dimensions"
-        tsvector search_vector "generated"
+        vector embedding "1536 dimensions, required"
+        tsvector search_vector "generated English full-text vector"
     }
 ```
 
 All five account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, activities, and context chunks. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.deployment_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and remains unique when set. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
+
+Moving a deployment to another account reassigns its linked asks, activities, and context chunks to the destination account in the same transaction. Records linked only to the original account stay there.
 
 | PostgreSQL enum         | Values                                                        |
 | ----------------------- | ------------------------------------------------------------- |
@@ -192,7 +210,11 @@ Archiving an account sets `accounts.archived_at` and excludes it and its related
 
 ## Integration context
 
-[`integration-store.ts`](../src/lib/integration-store.ts) saves workspace-level OAuth and API tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection. [`context-search.ts`](../src/lib/context-search.ts) searches one account's chunks, optionally narrowed to a deployment, and skips archived accounts. It takes the query text and a 1536-dimension query embedding, then merges the top cosine-distance and PostgreSQL full-text (English) matches with reciprocal rank fusion. Vector distance is computed exactly over the account's rows; there is no approximate vector index. Nothing ingests content or generates embeddings yet.
+An `integration_connections` row is workspace-wide, not tied to a CRM account, and unique by `(provider, external_account_id)`. [`integration-store.ts`](../src/lib/integration-store.ts) stores OAuth and API access tokens and optional refresh tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection.
+
+Each `context_chunks` row holds source metadata, text, and a required 1536-dimensional embedding. [`context-search.ts`](../src/lib/context-search.ts) takes query text and a caller-supplied embedding. It searches one non-archived account, optionally narrowed to one deployment. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
+
+Nothing ingests content or generates embeddings yet. The workspace command palette uses the separate CRM record search, not the hybrid context helper.
 
 ## Schema changes and fixtures
 
@@ -215,7 +237,7 @@ Archiving an account sets `accounts.archived_at` and excludes it and its related
 | [`drizzle/`](../drizzle/)               | SQL migrations, snapshots, and journal                                    |
 | [`public/`](../public/)                 | Static logos, icons, and Open Graph image                                 |
 
-Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, and seed fixtures without PostgreSQL. A [database integration test](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior in a disposable PostgreSQL database. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
+Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, token encryption, and seed fixtures without PostgreSQL. The [database suite](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior. The [integration context suite](../src/db/context.test.ts) covers encrypted credentials, sync cursors, hybrid ranking and scoping, and chunk reassignment when a deployment moves. Both suites use disposable PostgreSQL databases with pgvector. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
 [Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, feedback and status exports, and responsive layouts.
 
@@ -232,7 +254,7 @@ flowchart LR
         Tools["One-off migration service"]
         Data[("PostgreSQL 16 + pgvector")]
         App -->|"Application queries"| Data
-        Tools -->|"Drizzle migrations"| Data
+        Tools -->|"Drizzle migrations enable vector"| Data
     end
 ```
 

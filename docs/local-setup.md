@@ -31,7 +31,7 @@ docker compose up -d postgres
 docker compose ps postgres
 ```
 
-Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) runs PostgreSQL 16 with pgvector and binds its port to the local machine only. Next.js runs separately on your host. If you point Rigour at another PostgreSQL server, it needs pgvector installed and a migration role allowed to run `CREATE EXTENSION vector`.
+Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) uses `pgvector/pgvector:0.8.1-pg16` and binds PostgreSQL's port to the local machine only. The TCP `pg_isready` check waits for PostgreSQL to accept connections; it does not check extensions or migrations. Next.js runs separately on your host. If you point Rigour at another PostgreSQL server, it needs pgvector installed. The migration role must be allowed to enable the `vector` extension in the target database unless it is already enabled.
 
 If your Compose volume was created by the earlier `postgres:16-alpine` image, rebuild its text indexes once after the new container is healthy. The Debian-based image sorts text differently:
 
@@ -47,7 +47,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-Migrations apply the checked-in SQL. The optional seed loads sample accounts, contacts, deployments, asks, and activities into your **local development database**. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup.
+Migrations apply the checked-in SQL, including [migration 0003](../drizzle/0003_pgvector_context_chunks.sql), which enables `vector` and creates the integration and context tables. The optional seed loads sample accounts, contacts, deployments, asks, and activities into your **local development database**, but does not seed connections or chunks. Rerunning it leaves previously seeded rows unchanged. The demo users can't sign in and don't prevent first-account signup.
 
 ## 4. Start and verify the app
 
@@ -97,13 +97,13 @@ npm test
 npm run build
 ```
 
-Use `npm run format` to apply Prettier formatting. The standard checks don't require PostgreSQL. The database integration test is skipped unless `DATABASE_URL` is in the test process's environment. To run the suite with PostgreSQL, start the local service and explicitly load `.env`:
+Use `npm run format` to apply Prettier formatting. The standard checks don't require PostgreSQL. The database integration suites are skipped unless `DATABASE_URL` is in the test process's environment. To run them, start the local pgvector service and explicitly load `.env`:
 
 ```sh
 node --env-file=.env node_modules/vitest/vitest.mjs run
 ```
 
-Use a local role with `CREATEDB` permission (the default Compose role can create databases). The integration test connects using `DATABASE_URL`, creates a disposable database to test the migrations and seed, then drops it. It does not apply migrations or fixtures to the database named in the URL.
+Use a local role with permission to create databases and enable `vector` within them (the default Compose role can do both). The integration suites connect using `DATABASE_URL` and create disposable databases to test migrations, seeding, and integration context behavior, then drop them. They do not apply migrations or fixtures to the database named in the URL.
 
 CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests).
 
