@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.1-pg16
     environment:
       POSTGRES_DB: rigour
       POSTGRES_USER: rigour
@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rigour -d rigour"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rigour -d rigour"]
       interval: 5s
       timeout: 3s
       retries: 10

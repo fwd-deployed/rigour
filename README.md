@@ -21,7 +21,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 Slack channels, repositories, and tracker issues are links, not synced integrations.
 
-Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16, and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
 
 ## Quick start
 

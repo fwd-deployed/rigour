@@ -31,7 +31,13 @@ docker compose up -d postgres
 docker compose ps postgres
 ```
 
-Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) runs PostgreSQL 16 and binds its port to the local machine only. Next.js runs separately on your host.
+Wait until the service shows `healthy`. [`docker-compose.yml`](../docker-compose.yml) runs PostgreSQL 16 with pgvector and binds its port to the local machine only. Next.js runs separately on your host. If you point Rigour at another PostgreSQL server, it needs pgvector installed and a migration role allowed to run `CREATE EXTENSION vector`.
+
+If your Compose volume was created by the earlier `postgres:16-alpine` image, rebuild its text indexes once after the new container is healthy. The Debian-based image sorts text differently:
+
+```sh
+docker compose exec postgres psql -U rigour -d rigour -c 'REINDEX DATABASE rigour;'
+```
 
 ## 3. Migrate and optionally seed
 
@@ -64,6 +70,8 @@ npm run dev
 A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
 
 If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
+
+Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) before storing integration tokens. Nothing in the app UI needs it yet.
 
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 

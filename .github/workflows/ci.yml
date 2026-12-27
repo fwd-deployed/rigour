@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:0.8.1-pg16
         env:
           POSTGRES_DB: rigour
           POSTGRES_USER: rigour

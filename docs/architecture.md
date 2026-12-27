@@ -17,7 +17,7 @@ flowchart LR
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM and pg connection pool"]
     end
-    Postgres[("PostgreSQL 16")]
+    Postgres[("PostgreSQL 16 + pgvector")]
     Browser --> Access
     Browser --> Pages
     Browser -->|"Search, create, update, delete"| Api
@@ -98,6 +98,9 @@ erDiagram
     deployments |o..o{ asks : groups
     deployments |o..o{ activities : groups
     asks |o..o{ activities : has
+    accounts ||..o{ context_chunks : has
+    deployments |o..o{ context_chunks : groups
+    integration_connections |o..o{ context_chunks : supplies
 
     users {
         uuid id PK
@@ -151,29 +154,53 @@ erDiagram
         timestamptz due_at "nullable"
         timestamptz completed_at "nullable"
     }
+    integration_connections {
+        uuid id PK
+        text provider
+        text external_account_id
+        integration_auth_type auth_type
+        text access_token_encrypted
+        jsonb sync_cursors
+    }
+    context_chunks {
+        uuid id PK
+        uuid account_id FK
+        uuid deployment_id FK "nullable"
+        uuid connection_id FK "nullable"
+        text content
+        vector embedding "1536 dimensions"
+        tsvector search_vector "generated"
+    }
 ```
 
-All four account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, and activities. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. The required owner and author links to users use `NO ACTION`.
+All five account links are required and use `ON DELETE CASCADE`: deleting an account deletes its deployments, contacts, asks, activities, and context chunks. The optional deployment and ask links use `ON DELETE SET NULL`: deleting a deployment clears `asks.deployment_id` and `activities.deployment_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.deployment_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and remains unique when set. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
 
-| PostgreSQL enum    | Values                                                        |
-| ------------------ | ------------------------------------------------------------- |
-| `account_tier`     | Enterprise, Mid-Market, Startup                               |
-| `account_health`   | Green, Yellow, Red                                            |
-| `deployment_stage` | Scoping, Validation, Building, Live, Handover, Paused         |
-| `contact_persona`  | Champion, Technical Lead, Exec Sponsor, Operator              |
-| `ask_kind`         | Delivery Task, Blocker, Product Feedback, Integration Promise |
-| `ask_waiting_on`   | FDE, Customer, Core Product                                   |
-| `ask_status`       | Open, In Progress, Blocked, Done, Won't Do                    |
-| `ask_priority`     | P0, P1, P2                                                    |
-| `activity_kind`    | Call, Slack Decision, Milestone, Note, Follow-up              |
+| PostgreSQL enum         | Values                                                        |
+| ----------------------- | ------------------------------------------------------------- |
+| `account_tier`          | Enterprise, Mid-Market, Startup                               |
+| `account_health`        | Green, Yellow, Red                                            |
+| `deployment_stage`      | Scoping, Validation, Building, Live, Handover, Paused         |
+| `contact_persona`       | Champion, Technical Lead, Exec Sponsor, Operator              |
+| `ask_kind`              | Delivery Task, Blocker, Product Feedback, Integration Promise |
+| `ask_waiting_on`        | FDE, Customer, Core Product                                   |
+| `ask_status`            | Open, In Progress, Blocked, Done, Won't Do                    |
+| `ask_priority`          | P0, P1, P2                                                    |
+| `activity_kind`         | Call, Slack Decision, Milestone, Note, Follow-up              |
+| `integration_auth_type` | oauth, api_token                                              |
+
+## Integration context
+
+[`integration-store.ts`](../src/lib/integration-store.ts) saves workspace-level OAuth and API tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection. [`context-search.ts`](../src/lib/context-search.ts) searches one account's chunks, optionally narrowed to a deployment, and skips archived accounts. It takes the query text and a 1536-dimension query embedding, then merges the top cosine-distance and PostgreSQL full-text (English) matches with reciprocal rank fusion. Vector distance is computed exactly over the account's rows; there is no approximate vector index. Nothing ingests content or generates embeddings yet.
 
 ## Schema changes and fixtures
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.
 
 [`0001_account_archive.sql`](../drizzle/0001_account_archive.sql) makes account domains optional and adds the archive timestamp. [`0002_account_industry.sql`](../drizzle/0002_account_industry.sql) adds an optional industry.
+
+[`0003_pgvector_context_chunks.sql`](../drizzle/0003_pgvector_context_chunks.sql) enables the `vector` extension and creates the integration connection and context chunk tables.
 
 `npm run db:seed` invokes [`src/db/seed-cli.ts`](../src/db/seed-cli.ts). [`src/db/seed.ts`](../src/db/seed.ts) inserts [demo fixtures](../src/db/seed-data.ts) in foreign-key order in one transaction. The fixtures use stable IDs; inserts skip rows with those IDs, so rerunning the seed does not duplicate or overwrite them. A conflict on a different unique key can still fail and roll back the transaction.
 
@@ -203,7 +230,7 @@ flowchart LR
     subgraph Production["Production Docker Compose"]
         App["Next.js app"]
         Tools["One-off migration service"]
-        Data[("PostgreSQL 16")]
+        Data[("PostgreSQL 16 + pgvector")]
         App -->|"Application queries"| Data
         Tools -->|"Drizzle migrations"| Data
     end
@@ -213,4 +240,4 @@ flowchart LR
 
 The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
-Rigour is a single-workspace internal CRM. Slack, Linear, and GitHub are link-outs rather than synced integrations. There is no customer portal or AI feature.
+Rigour is a single-workspace internal CRM. Slack, Linear, and GitHub are link-outs rather than synced integrations. Integration connections and context chunks are backend groundwork, not features exposed in the workspace. There is no customer portal or user-facing AI feature.

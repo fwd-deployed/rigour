@@ -95,4 +95,23 @@ describe("Rigour schema", () => {
       expect(key?.onDelete).toBe("set null");
     }
   });
+
+  it("defines integration connections and account-linked context chunks", () => {
+    expect(schema.integrationAuthType.enumValues).toEqual([
+      "oauth",
+      "api_token",
+    ]);
+    expect(schema.contextChunks.embedding.getSQLType()).toBe("vector(1536)");
+
+    const keys = getTableConfig(schema.contextChunks).foreignKeys.map((key) => [
+      key.reference().foreignTable,
+      key.onDelete,
+    ]);
+    expect(keys).toEqual([
+      [schema.accounts, "cascade"],
+      [schema.deployments, "set null"],
+      [schema.integrationConnections, "set null"],
+    ]);
+    expect(schema.contextChunks.accountId.notNull).toBe(true);
+  });
 });
