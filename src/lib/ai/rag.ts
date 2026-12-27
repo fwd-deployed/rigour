@@ -11,6 +11,13 @@ export type Citation = {
 
 const sources = 8;
 const excerptLength = 300;
+// Below these, a chunk is unrelated to the question. Scales differ by model;
+// these suit each provider's default.
+const minSimilarity: Record<string, number> = {
+  ollama: 0.5,
+  openai: 0.2,
+  mock: 0.1,
+};
 
 const system = `You answer questions for a forward-deployed engineering team.
 Use only the numbered sources. Cite every claim with its source number, such as [1].
@@ -24,12 +31,18 @@ const escapeSources = (text: string) =>
 type Scope = Pick<ContextSearch, "accountId" | "useCaseId" | "query">;
 type Retrieval = Scope & Pick<ContextSearch, "anyTerm" | "limit">;
 
-export async function retrieveContext(scope: Retrieval) {
+export async function retrieveContext({
+  relevantOnly,
+  ...scope
+}: Retrieval & { relevantOnly?: boolean }) {
   const { model, vectors } = await embedTexts([scope.query]);
   return searchContext({
     ...scope,
     embedding: vectors[0],
     embeddingModel: model ?? undefined,
+    minSimilarity: relevantOnly
+      ? minSimilarity[model?.split(":")[0] ?? ""]
+      : undefined,
   });
 }
 
@@ -38,6 +51,7 @@ export async function answerQuestion(scope: Scope) {
   const chunks = await retrieveContext({
     ...scope,
     anyTerm: true,
+    relevantOnly: true,
     limit: sources,
   });
   if (!chunks.length)

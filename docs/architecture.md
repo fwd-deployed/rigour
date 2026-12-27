@@ -265,7 +265,7 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 
 ## AI providers and cited answers
 
-[`src/lib/ai/`](../src/lib/ai/) holds the chat and embeddings adapters. [`config.ts`](../src/lib/ai/config.ts) merges the single `ai_settings` row over the environment. `POST /api/ai/answer` takes `question` and optional `accountId` and `useCaseId`, retrieves up to 8 chunks by hybrid search (keywords match any word), and returns `answer` plus `citations` of `source_type`, `url`, and `excerpt`. Citation `[n]` in the answer refers to `citations[n - 1]`. All retrieved chunks are listed, and a small model may omit the inline numbers. Retrieval covers `context_chunks` only, not asks or other CRM records. `GET` and `PUT /api/settings/ai` manage the workspace overrides.
+[`src/lib/ai/`](../src/lib/ai/) holds the chat and embeddings adapters. [`config.ts`](../src/lib/ai/config.ts) merges the single `ai_settings` row over the environment. `POST /api/ai/answer` takes `question` and optional `accountId` and `useCaseId`, retrieves up to 8 chunks by hybrid search (keywords match any word; semantic matches below a per-provider similarity floor are dropped), and returns `answer` plus `citations` of `source_type`, `url`, and `excerpt`. Citation `[n]` in the answer refers to `citations[n - 1]`. All retrieved chunks are listed, and a small model may omit the inline numbers. Retrieval covers `context_chunks` only, not asks or other CRM records. `GET` and `PUT /api/settings/ai` manage the workspace overrides.
 
 ## Schema changes and fixtures
 

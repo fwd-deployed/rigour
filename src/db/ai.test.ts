@@ -99,6 +99,14 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("cites nothing for an unrelated question", async () => {
+    vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
+    vi.stubEnv("LLM_PROVIDER", "mock");
+    expect(
+      await answerQuestion({ accountId, query: "zebra giraffe" }),
+    ).toMatchObject({ citations: [] });
+  });
+
   it("keeps indexed text from forging source blocks", async () => {
     vi.stubEnv("EMBEDDINGS_PROVIDER", "none");
     vi.stubEnv("LLM_PROVIDER", "ollama");

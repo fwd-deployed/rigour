@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   sql,
 } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/pg-core";
@@ -26,6 +27,8 @@ export type ContextSearch = {
   embedding?: number[] | null;
   /** Limits semantic matches to vectors from this model. */
   embeddingModel?: string;
+  /** Drops semantic matches less similar than this (cosine). */
+  minSimilarity?: number;
   /** Match keywords if any word appears, not only all of them. */
   anyTerm?: boolean;
   limit?: number;
@@ -37,6 +40,7 @@ export async function searchContext({
   query,
   embedding,
   embeddingModel,
+  minSimilarity,
   anyTerm,
   limit = 10,
 }: ContextSearch) {
@@ -84,6 +88,9 @@ export async function searchContext({
           embeddingModel
             ? eq(contextChunks.embeddingModel, embeddingModel)
             : undefined,
+          minSimilarity === undefined
+            ? undefined
+            : lte(distance, 1 - minSimilarity),
         ),
       )
       .orderBy(distance, asc(contextChunks.id))
