@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { AccountsIcon, DeploymentsIcon, ProductFeedbackIcon } from "./icons";
 import { BrandLogo } from "./brand";
 import { AuthForm } from "./auth-form";
@@ -81,15 +82,20 @@ export function AuthScreen({
             </div>
           </section>
         </div>
-        <aside className="hero relative isolate hidden flex-col justify-center overflow-hidden border-s border-border p-8 md:flex lg:p-14">
+        <aside
+          className={cn(
+            "hero relative isolate hidden flex-col justify-center overflow-hidden border-s border-border p-8 md:flex lg:p-14",
+            !signup && "items-center",
+          )}
+        >
           <div
             className="hero-grid pointer-events-none absolute inset-0 -z-10"
             aria-hidden="true"
           />
-          <p className="max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
+          <p className="w-full max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
             Customer context and deployment work in one place.
           </p>
-          <ul className="mt-8 max-w-md space-y-3">
+          <ul className="mt-8 w-full max-w-md space-y-3">
             {focus.map(({ icon: Icon, title, detail }) => (
               <li
                 key={title}
