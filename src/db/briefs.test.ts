@@ -302,6 +302,8 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     expect(section("Attendees")).toContain("Priya");
     expect(section("Use case")).toMatch(/— \w+, go-live/);
     expect(section("Deployment topology")).toContain("Networking:");
+    expect(section("Deployment topology")).toContain(". Connectors:");
+    expect(section("Deployment topology")).not.toContain("..");
     expect(section("Open blockers")).toContain("waiting on");
     expect(section("Recent Slack context")).toContain("Looking into it now");
     expect(
