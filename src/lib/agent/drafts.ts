@@ -1,4 +1,4 @@
-import { eq, inArray, isNull } from "drizzle-orm";
+import { inArray, isNull } from "drizzle-orm";
 import { accounts, useCases } from "@/db/schema";
 import { activityKinds } from "../activities";
 import { parseActivityCreate } from "../activity-validation";
