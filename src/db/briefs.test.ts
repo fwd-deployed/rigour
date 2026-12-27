@@ -11,6 +11,7 @@ import { saveConnection } from "@/lib/integration-store";
 import { preCallBrief, triageBrief } from "@/lib/briefs/content";
 import {
   formatBrief,
+  sendBrief,
   sendDuePreCallBriefs,
   sendMondayTriage,
 } from "@/lib/briefs/deliver";
@@ -231,6 +232,30 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     await syncCalendar();
     expect(first.length).toBeGreaterThan(0);
     expect(await ids()).toEqual(first);
+  });
+
+  it("sends briefs past a revoked installation", async () => {
+    const revoked = await saveConnection({
+      provider: "slack",
+      externalAccountId: "T0REVOKED",
+      authType: "api_token",
+      accessToken: "xoxb-revoked-000000",
+    });
+    // Listed first, like an older installation.
+    await db
+      .update(schema.integrationConnections)
+      .set({ createdAt: new Date(0) })
+      .where(eq(schema.integrationConnections.id, revoked));
+    expect(
+      await sendBrief({ title: "Hi", sections: [] }, "maya@rigour.example"),
+    ).toBe(true);
+    await expect(
+      sendBrief({ title: "Hi", sections: [] }, "nobody@rigour.example"),
+    ).rejects.toThrow("invalid_auth");
+    expect(dms()).toHaveLength(1);
+    await db
+      .delete(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.id, revoked));
   });
 
   it("renders a pre-call brief and sends it once", async () => {
