@@ -240,6 +240,17 @@ export const asks = pgTable(
   ],
 );
 
+// The latest clustering run. Only membership is kept, so that rollups always
+// read current asks and ARR.
+export const patternRuns = pgTable("pattern_runs", {
+  id: uuid().defaultRandom().primaryKey(),
+  method: text().notNull(),
+  themes: jsonb().$type<string[][]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const activities = pgTable(
   "activities",
   {

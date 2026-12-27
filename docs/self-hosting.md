@@ -41,6 +41,26 @@ docker compose --env-file .env.production -f compose.production.yml run --rm too
 
 Seeded demo users cannot sign in. Use `/signup` to create the first usable account.
 
+## Going live
+
+Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
+
+| Integration     | How it authenticates                              | To go live                                                                               | Inbound from the internet |
+| --------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
+| Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                  | `/api/slack/events`       |
+| Linear          | Webhook secret, and an API key for updates        | Set `LINEAR_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `LINEAR_API_KEY` to write back | `/api/linear/webhook`     |
+| GitHub          | Webhook secret, and a token for updates           | Set `GITHUB_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `GITHUB_TOKEN` to write back   | `/api/github/webhook`     |
+| Google Calendar | A short-lived access token; **no OAuth flow yet** | Set `CALENDAR_SYNC_MODE=live`, `GOOGLE_CALENDAR_ID`, and `GOOGLE_CALENDAR_ACCESS_TOKEN`  | none                      |
+| Docs and repos  | `GITHUB_TOKEN` (optional for public repositories) | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                    | none                      |
+
+The Google access token expires after about an hour and Rigour does not refresh it, so live calendar sync needs something outside Rigour to replace the token and restart the app. If you tried Slack against the mock, disconnect that workspace and connect the real one.
+
+Then set up what your team uses:
+
+1. **Local AI:** the Compose stack's [Ollama](#ai-providers) is the default. Wait for its models to download, then run **Index all accounts**.
+2. **Rigour Live:** [build the desktop app](desktop.md) on each Mac and sign in with your `APP_URL`. It cannot complete a browser sign-in at an identity-aware proxy, so give it a route such as a VPN.
+3. **Coding agents:** create a token on **Integrations** and [configure MCP](mcp.md). Clients must be able to reach `/api/mcp`.
+
 ## Back up, restore, and upgrade
 
 Take encrypted, access-controlled backups on a regular schedule and before every upgrade. Keep backups off-host and retain the deployment config and its credentials separately.
@@ -100,6 +120,14 @@ Briefs open from **Upcoming Calls** in Command Center, and **Send to my Slack DM
 - the Monday triage, from 08:00 UTC on Mondays, to every Rigour user.
 
 Scheduled briefs use synced calendar events. With `CALENDAR_SYNC_MODE=live` the schedule also re-reads the calendar every 5 minutes. Run one app instance with the schedule enabled.
+
+## Cross-account patterns
+
+`/patterns` groups similar Product Feedback and Blocker asks, leaving out **Won't Do** asks and archived accounts, and lists the themes that reach at least two accounts, largest ARR first. Each shows the affected accounts, their summed ARR (each account once, with a count of those that have none recorded), open asks, and resolved asks with the last activity logged on them, or else their description, as the workaround.
+
+Select **Find patterns** to group now, or set `PATTERN_CLUSTER_INTERVAL_MINUTES` to regroup while the app runs. The API is `GET /api/patterns` to read and `POST /api/patterns` (JSON body `{}`) to regroup, with a session cookie. Membership changes at the next run; ARR, statuses, and archived accounts are always current. A run covers the 1,000 newest matching asks.
+
+Grouping compares ask titles and descriptions with the [embeddings provider](#ai-providers), local Ollama by default; a hosted provider receives that text. With `mock` or `none`, or when the provider fails, asks are grouped by shared title words instead, and the page says which was used. Themes are suggestions: related asks can be missed, and the similarity thresholds were only checked on a few examples with `nomic-embed-text`.
 
 ## Linear and GitHub
 

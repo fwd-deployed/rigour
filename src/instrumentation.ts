@@ -10,5 +10,11 @@ export async function register() {
       const { scheduleBriefs } = await import("./lib/briefs/schedule");
       scheduleBriefs();
     }
+    const clustering = Number(process.env.PATTERN_CLUSTER_INTERVAL_MINUTES);
+    if (clustering > 0) {
+      const { schedulePatternClustering } =
+        await import("./lib/patterns/schedule");
+      schedulePatternClustering(clustering);
+    }
   }
 }

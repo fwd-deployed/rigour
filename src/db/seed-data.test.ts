@@ -103,6 +103,6 @@ describe("Rigour demo data", () => {
         )
         .map((row) => row.accountId),
     );
-    expect(feedbackAccounts.size).toBe(2);
+    expect(feedbackAccounts.size).toBe(3);
   });
 });
