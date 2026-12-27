@@ -1,15 +1,11 @@
-import { eq, sql } from "drizzle-orm";
-import { users } from "@/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { slackChannels, users } from "@/db/schema";
 import { askAgent } from "./agent/agent";
 import { resolveScope } from "./agent/records";
 import type { AgentReply } from "./agent/types";
 import { appLink, slackAdapter, slackText } from "./slack-adapter";
 import { deliverOnce } from "./slack-deliveries";
-import {
-  findChannelMapping,
-  getSlackConnection,
-  slackDatabase,
-} from "./slack-store";
+import { getSlackConnection, slackDatabase } from "./slack-store";
 
 const maxQuestion = 2000;
 
@@ -60,9 +56,18 @@ export async function answerSlackQuestion(message: {
     .where(eq(sql`lower(${users.email})`, member.email.toLowerCase()));
   if (!user) return;
 
-  const mapping = directMessage
-    ? undefined
-    : await findChannelMapping({ connectionId: connection.id, channelId });
+  // Includes archived accounts: their channels must not widen to the workspace.
+  const [mapping] = directMessage
+    ? []
+    : await slackDatabase()
+        .select({ accountId: slackChannels.accountId })
+        .from(slackChannels)
+        .where(
+          and(
+            eq(slackChannels.connectionId, connection.id),
+            eq(slackChannels.channelId, channelId),
+          ),
+        );
   // Channel readers may lack a Rigour login, so only an account's own internal
   // channel gets a reply there. Anything else goes to the asker's DM.
   const privately =
@@ -71,15 +76,16 @@ export async function answerSlackQuestion(message: {
   const thread = privately ? undefined : (message.threadTs ?? ts);
 
   await deliverOnce(`reply:${teamId}:${channelId}:${ts}`, async () => {
-    const scope =
-      (mapping &&
-        (await resolveScope({ type: "account", id: mapping.accountId }))) ||
-      (await resolveScope(undefined))!;
+    const scope = await resolveScope(
+      mapping && { type: "account", id: mapping.accountId },
+    );
     let reply: string;
     try {
-      reply = formatReply(
-        await askAgent(scope, [{ role: "user", content: question }]),
-      );
+      reply = scope
+        ? formatReply(
+            await askAgent(scope, [{ role: "user", content: question }]),
+          )
+        : "This channel's account is archived, so I cannot answer here.";
     } catch (cause) {
       console.error(
         "Slack answer failed.",

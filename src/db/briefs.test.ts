@@ -198,6 +198,29 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     expect(dms()).toHaveLength(1);
   });
 
+  it("does not widen the scope of an archived account's channel", async () => {
+    const archive = (archivedAt: Date | null) =>
+      db
+        .update(schema.accounts)
+        .set({ archivedAt })
+        .where(eq(schema.accounts.id, accountId));
+    await createChannelMapping({
+      connectionId,
+      accountId,
+      channelId: "G0DEAL0001",
+      name: "acme-internal",
+    });
+    await archive(new Date());
+    const { ts } = await act("mention", {
+      channel: "G0DEAL0001",
+      user: maya,
+      text: "What is blocked?",
+    });
+    const thread = await replies("G0DEAL0001", ts);
+    await archive(null);
+    expect(thread).toEqual([expect.stringContaining("account is archived")]);
+  });
+
   it("renders a pre-call brief and sends it once", async () => {
     const now = new Date();
     await syncCalendar(now);
