@@ -4,6 +4,7 @@ import {
   accounts,
   contextChunks,
   integrationConnections,
+  slackCaptures,
   slackChannels,
 } from "@/db/schema";
 import { getConnectionTokens } from "./integration-store";
@@ -105,6 +106,56 @@ export async function findChannelMapping(
 export type ChannelMapping = NonNullable<
   Awaited<ReturnType<typeof findChannelMapping>>
 >;
+
+// Slack can give a private channel a new ID when it is shared externally.
+export function renameChannel(connectionId: string, from: string, to: string) {
+  return slackDatabase().transaction(async (tx) => {
+    const [mapping] = await tx
+      .update(slackChannels)
+      .set({ channelId: to, updatedAt: new Date() })
+      .where(
+        and(
+          eq(slackChannels.connectionId, connectionId),
+          eq(slackChannels.channelId, from),
+        ),
+      )
+      .returning({ id: slackChannels.id });
+    if (!mapping) return;
+    await tx
+      .update(contextChunks)
+      .set({
+        sourceId: sql`${to}::text || substr(${contextChunks.sourceId}, ${from.length + 1}::int)`,
+      })
+      .where(
+        and(
+          eq(contextChunks.connectionId, connectionId),
+          eq(contextChunks.source, "slack"),
+          like(contextChunks.sourceId, `${from}:%`),
+        ),
+      );
+    await tx
+      .update(slackCaptures)
+      .set({ channelId: to })
+      .where(
+        and(
+          eq(slackCaptures.connectionId, connectionId),
+          eq(slackCaptures.channelId, from),
+        ),
+      );
+    const cursors = integrationConnections.syncCursors;
+    await tx
+      .update(integrationConnections)
+      .set({
+        syncCursors: sql`(${cursors} - ${from}::text) || jsonb_build_object(${to}::text, ${cursors} -> ${from}::text)`,
+      })
+      .where(
+        and(
+          eq(integrationConnections.id, connectionId),
+          sql`jsonb_exists(${cursors}, ${from})`,
+        ),
+      );
+  });
+}
 
 export function createChannelMapping(values: {
   connectionId: string;

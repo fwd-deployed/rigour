@@ -291,4 +291,23 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     expect(await chunksFor(account.id)).toHaveLength(1);
     expect(await chunksFor(other.account.id)).toHaveLength(1);
   });
+
+  it("follows a channel that Slack gives a new ID", async () => {
+    const { account, mappingId } = await setup("GOLD");
+    await syncChannel(mappingId);
+    await handleSlackEvent({
+      team_id: "T1",
+      event: {
+        type: "channel_id_changed",
+        old_channel_id: "GOLD",
+        new_channel_id: "CNEW",
+      },
+    });
+    await post("CNEW");
+    const rows = await chunksFor(account.id);
+    expect(rows.map((row) => row.sourceId)).toEqual([`CNEW:${root}`]);
+    const [connection] = await listSlackConnections();
+    expect(connection.syncCursors).toHaveProperty("CNEW");
+    expect(connection.syncCursors).not.toHaveProperty("GOLD");
+  });
 });

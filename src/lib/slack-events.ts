@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { userLookup } from "./slack-api";
 import { captureKind, captureReaction } from "./slack-capture";
 import { ingestThread } from "./slack-ingest";
-import { getSlackConnection } from "./slack-store";
+import { getSlackConnection, renameChannel } from "./slack-store";
 
 const maxAgeSeconds = 5 * 60;
 
@@ -33,6 +33,8 @@ export type SlackEventPayload = {
     type?: string;
     subtype?: string;
     channel?: string;
+    old_channel_id?: string;
+    new_channel_id?: string;
     user?: string;
     reaction?: string;
     message?: MessageRef;
@@ -60,6 +62,13 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
       userId: user,
       kind,
     });
+    return;
+  }
+
+  if (event.type === "channel_id_changed") {
+    const { old_channel_id: from, new_channel_id: to } = event;
+    const connection = await getSlackConnection({ teamId });
+    if (connection && from && to) await renameChannel(connection.id, from, to);
     return;
   }
 

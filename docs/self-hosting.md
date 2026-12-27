@@ -78,7 +78,7 @@ Set `INTEGRATION_ENCRYPTION_KEY`, then:
 
 1. Create an app at <https://api.slack.com/apps>. Under **OAuth & Permissions**, add the bot scopes `channels:history`, `channels:read`, `groups:history`, `groups:read`, `reactions:read`, `users:read`, and `users:read.email`. Keep token rotation off.
 2. Set `SLACK_SIGNING_SECRET` from **Basic Information**.
-3. Under **Event Subscriptions**, set the request URL to `https://<your-host>/api/slack/events` and subscribe to the bot events `message.channels`, `message.groups`, and `reaction_added`.
+3. Under **Event Subscriptions**, set the request URL to `https://<your-host>/api/slack/events` and subscribe to the bot events `message.channels`, `message.groups`, `reaction_added`, and `channel_id_changed`.
 4. Connect in one of two ways on the **Integrations** page. For **Add to Slack**, set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` and register `<APP_URL>/api/slack/oauth/callback` as a redirect URL. Otherwise install the app from Slack and paste its bot token.
 5. Invite the app to each channel, including Slack Connect channels, and map the channel to an account.
 
