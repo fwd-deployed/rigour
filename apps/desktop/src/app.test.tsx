@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
+  addCards,
   App,
   CallPanel,
+  CardList,
   CapturePanel,
   LoginForm,
   SttForm,
@@ -101,12 +103,43 @@ describe("desktop overlay UI", () => {
     expect(markup).toContain("Lost the connection");
   });
 
+  it("keeps cards in place and offers to queue scope warnings", () => {
+    const card = (id: string, body = id) => ({
+      id,
+      kind: "scope",
+      title: id,
+      body,
+      ask: { title: id },
+    });
+    const shown = addCards([card("a")], [card("b"), card("a", "newer")]);
+    expect(shown.map(({ id, body }) => [id, body])).toEqual([
+      ["b", "b"],
+      ["a", "newer"],
+    ]);
+    const many = Array.from({ length: 9 }, (_, index) => card(`${index}`));
+    expect(addCards([], many)).toHaveLength(6);
+
+    const markup = renderToStaticMarkup(
+      <CardList
+        cards={[card("new"), card("done")]}
+        queued={{ done: "saved" }}
+        onQueue={() => {}}
+        onDismiss={() => {}}
+      />,
+    );
+    expect(markup).toContain(">Queue as Ask<");
+    expect(markup).toContain('disabled="">Queued as Ask<');
+    expect(markup).toContain('aria-label="Dismiss new"');
+  });
+
   it("maps calls to Tauri commands", async () => {
     const invoke = vi.fn().mockResolvedValue(null);
     const api = bridge(invoke as Invoke);
     await api.login("https://rigour.test", "a@b.test", "secret");
     await api.startCapture({ provider: "deepgram" });
     await api.activeCall("event");
+    await api.contextCards(true);
+    await api.queueAsk({ title: "SCIM" });
     expect(invoke.mock.calls).toEqual([
       [
         "login",
@@ -118,6 +151,8 @@ describe("desktop overlay UI", () => {
       ],
       ["start_capture", { settings: { provider: "deepgram" } }],
       ["active_call", { pick: "event" }],
+      ["context_cards", { model: true }],
+      ["queue_ask", { ask: { title: "SCIM" } }],
     ]);
     expect(errorText("Nope")).toBe("Nope");
     expect(errorText(new Error("x"))).toBe("Something went wrong.");

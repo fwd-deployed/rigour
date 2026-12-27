@@ -8,6 +8,7 @@ import {
 import {
   type Bridge,
   type CallState,
+  type Card,
   type CaptureStatus,
   errorText,
   type Provider,
@@ -189,6 +190,154 @@ export function SttForm({
   );
 }
 
+const maxCards = 6;
+
+// Newest first. A card seen again keeps its place and takes the newer text.
+export function addCards(shown: Card[], found: Card[]) {
+  const updates = new Map(found.map((card) => [card.id, card]));
+  const known = new Set(shown.map((card) => card.id));
+  return [
+    ...found.filter((card) => !known.has(card.id)),
+    ...shown.map((card) => updates.get(card.id) ?? card),
+  ].slice(0, maxCards);
+}
+
+export function CardList({
+  cards,
+  queued,
+  onQueue,
+  onDismiss,
+}: {
+  cards: Card[];
+  queued: Record<string, "saving" | "saved">;
+  onQueue: (card: Card) => void;
+  onDismiss: (id: string) => void;
+}) {
+  return (
+    <section aria-label="Context cards">
+      {cards.map((card) => (
+        <article key={card.id} className={card.kind}>
+          <header>
+            <strong>{card.title}</strong>
+            <button
+              type="button"
+              aria-label={`Dismiss ${card.title}`}
+              onClick={() => onDismiss(card.id)}
+            >
+              ×
+            </button>
+          </header>
+          <p>{card.body}</p>
+          {card.ask && (
+            <button
+              type="button"
+              disabled={card.id in queued}
+              onClick={() => onQueue(card)}
+            >
+              {queued[card.id] === "saved" ? "Queued as Ask" : "Queue as Ask"}
+            </button>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+// Looks up cards as words arrive: by rules at once, then with the model. One
+// request of each runs at a time, and the latest words are never skipped.
+export function useContextCards(
+  api: Bridge,
+  callId: string | undefined,
+  transcript: Transcript,
+) {
+  const [state, setState] = useState<{ callId?: string; cards: Card[] }>({
+    cards: [],
+  });
+  const [dismissed, setDismissed] = useState(new Set<string>());
+  const [queued, setQueued] = useState<Record<string, "saving" | "saved">>({});
+  const [error, setError] = useState("");
+  const busy = useRef({ rules: false, model: false });
+  const pending = useRef({ rules: false, model: false });
+
+  const lookUp = useCallback(
+    function run(model: boolean) {
+      const stage = model ? "model" : "rules";
+      if (busy.current[stage]) {
+        pending.current[stage] = true;
+        return;
+      }
+      busy.current[stage] = true;
+      api
+        .contextCards(model)
+        .then((found) => {
+          setError("");
+          if (found)
+            setState((shown) => ({
+              callId: found.callId,
+              cards: addCards(
+                shown.callId === found.callId ? shown.cards : [],
+                found.cards,
+              ),
+            }));
+        })
+        .catch((cause) => setError(errorText(cause)))
+        .finally(() => {
+          busy.current[stage] = false;
+          if (pending.current[stage]) {
+            pending.current[stage] = false;
+            run(model);
+          }
+        });
+    },
+    [api],
+  );
+
+  const reset = useCallback(() => {
+    setState({ cards: [] });
+    setDismissed(new Set());
+    setQueued({});
+    setError("");
+  }, []);
+
+  const heard = transcript.entries.map((entry) => entry.text).join("\n");
+  const settled = transcript.entries
+    .filter((entry) => entry.isFinal)
+    .map((entry) => entry.id)
+    .join();
+  useEffect(() => {
+    if (callId && heard) lookUp(false);
+  }, [callId, heard, lookUp]);
+  useEffect(() => {
+    if (callId && settled) lookUp(true);
+  }, [callId, settled, lookUp]);
+
+  return {
+    // A slow answer for an earlier call must not show on this one.
+    cards: state.cards.filter(
+      (card) => state.callId === callId && !dismissed.has(card.id),
+    ),
+    queued,
+    error,
+    dismiss: (id: string) => setDismissed((ids) => new Set(ids).add(id)),
+    queue: (card: Card) => {
+      if (!card.ask) return;
+      setQueued((items) => ({ ...items, [card.id]: "saving" }));
+      api
+        .queueAsk(card.ask)
+        .then(() => setQueued((items) => ({ ...items, [card.id]: "saved" })))
+        .catch((cause) => {
+          setError(errorText(cause));
+          setQueued((items) =>
+            Object.fromEntries(
+              Object.entries(items).filter(([id]) => id !== card.id),
+            ),
+          );
+        });
+    },
+    reset,
+  };
+}
+
 const speakers = { microphone: "You", system: "Them" };
 
 export function TranscriptPanel({ transcript }: { transcript: Transcript }) {
@@ -270,6 +419,11 @@ export function App({ api }: { api: Bridge }) {
   }, [api]);
 
   const signedIn = session !== null;
+  const context = useContextCards(api, call.current?.id, transcript);
+  const resetCards = context.reset;
+  useEffect(() => {
+    if (!signedIn) resetCards();
+  }, [signedIn, resetCards]);
   useEffect(() => {
     if (!signedIn) return;
     const read = () => {
@@ -356,6 +510,13 @@ export function App({ api }: { api: Bridge }) {
                 );
               })
             }
+          />
+          {context.error && <p role="alert">{context.error}</p>}
+          <CardList
+            cards={context.cards}
+            queued={context.queued}
+            onQueue={context.queue}
+            onDismiss={context.dismiss}
           />
           <TranscriptPanel transcript={transcript} />
         </>

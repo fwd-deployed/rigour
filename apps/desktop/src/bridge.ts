@@ -41,6 +41,15 @@ export type Transcript = {
   errors: string[];
 };
 
+export type Card = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  ask?: Record<string, unknown>;
+};
+export type CallCards = { callId: string; cards: Card[] };
+
 export type Invoke = <T>(
   command: string,
   args?: Record<string, unknown>,
@@ -58,6 +67,10 @@ export function bridge(invoke: Invoke) {
     captureStatus: () => invoke<CaptureStatus>("capture_status"),
     sttDefaults: () => invoke<SttDefaults>("stt_defaults"),
     transcript: () => invoke<Transcript>("transcript"),
+    contextCards: (model: boolean) =>
+      invoke<CallCards | null>("context_cards", { model }),
+    queueAsk: (ask: NonNullable<Card["ask"]>) =>
+      invoke<void>("queue_ask", { ask }),
     activeCall: (pick: string | null) =>
       invoke<CallState>("active_call", { pick }),
   };

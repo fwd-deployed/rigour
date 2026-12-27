@@ -8,6 +8,9 @@ use crate::audio::SourceName;
 
 const MAX_AGE_MS: u64 = 10 * 60 * 1000;
 const MAX_ENTRIES: usize = 500;
+// What context cards are matched against.
+const RECENT_MS: u64 = 90 * 1000;
+const RECENT_LINES: usize = 8;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +107,23 @@ impl Transcript {
         };
     }
 
+    /// The latest lines said, oldest first.
+    pub fn recent_lines(&mut self, final_only: bool, now_ms: u64) -> Vec<String> {
+        self.prune(now_ms);
+        let mut lines: Vec<String> = self
+            .entries
+            .iter()
+            .rev()
+            .filter(|entry| entry.is_final || !final_only)
+            .filter(|entry| now_ms.saturating_sub(entry.at_ms) <= RECENT_MS)
+            .take(RECENT_LINES)
+            // The workspace caps a line's length, counted in UTF-16 units.
+            .map(|entry| entry.text.chars().take(1000).collect())
+            .collect();
+        lines.reverse();
+        lines
+    }
+
     pub fn view(&mut self, now_ms: u64) -> View {
         self.prune(now_ms);
         View {
@@ -160,5 +180,20 @@ mod tests {
         transcript.clear();
         assert!(texts(&mut transcript, 0).is_empty());
         assert_ne!(transcript.epoch(), epoch);
+    }
+
+    #[test]
+    fn offers_recent_lines_for_context() {
+        let mut transcript = Transcript::default();
+        transcript.push(SourceName::System, "old", true, 0);
+        for index in 0..9 {
+            transcript.push(SourceName::System, &format!("line {index}"), true, 100_000);
+        }
+        transcript.push(SourceName::Microphone, "still talking", false, 100_000);
+        let all = transcript.recent_lines(false, 100_000);
+        assert_eq!(all.len(), 8);
+        assert_eq!(all.last().unwrap(), "still talking");
+        assert_eq!(transcript.recent_lines(true, 100_000)[0], "line 1");
+        assert!(transcript.recent_lines(false, 200_000).is_empty());
     }
 }

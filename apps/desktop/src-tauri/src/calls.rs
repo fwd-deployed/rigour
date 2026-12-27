@@ -27,6 +27,17 @@ pub struct Call {
     pub use_case: Option<UseCase>,
 }
 
+/// A context card from the workspace.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Card {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<serde_json::Value>,
+}
+
 /// Picks among the workspace's current calls, which arrive best match first.
 /// Only a call the user is invited to is bound without being picked.
 pub fn choose(
