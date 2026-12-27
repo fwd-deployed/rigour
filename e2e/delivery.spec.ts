@@ -64,6 +64,18 @@ test("create an account, contact, deployment, blocker, and linked follow-up", as
   ).toBeVisible();
 
   await page.goto(accountUrl);
+  const lastActivity = page.locator("time[data-tooltip]");
+  const exactDate = (await lastActivity.getAttribute("data-tooltip"))!;
+  await expect(lastActivity).toHaveAttribute("aria-label", exactDate);
+  await expect(lastActivity).toHaveAttribute("tabindex", "0");
+  await page.mouse.move(0, 0);
+  await lastActivity.focus();
+  await expect(lastActivity).toBeFocused();
+  expect(
+    await lastActivity.evaluate(
+      (element) => getComputedStyle(element, "::after").content,
+    ),
+  ).toBe(JSON.stringify(exactDate));
   await expect(
     page.getByRole("link", { name: deployment, exact: true }),
   ).toBeVisible();
