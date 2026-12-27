@@ -14,7 +14,10 @@ import {
 import { isPublicAddress, publicFetch } from "./context-index/public-fetch";
 import { scheduleContextIndexing } from "./context-index/schedule";
 
-vi.mock("node:https", () => ({ get: vi.fn() }));
+vi.mock("node:https", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:https")>();
+  return { ...actual, get: vi.fn(actual.get) };
+});
 
 describe("GitHub docs adapter", () => {
   it("reads repository URLs only from github.com", () => {
