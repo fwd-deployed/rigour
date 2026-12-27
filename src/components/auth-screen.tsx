@@ -85,24 +85,21 @@ export function AuthScreen({
         <aside
           className={cn(
             "hero relative isolate hidden flex-col justify-center overflow-hidden border-s border-border p-8 md:flex lg:p-14",
-            !signup && "items-center text-center",
+            !signup && "items-center",
           )}
         >
           <div
             className="hero-grid pointer-events-none absolute inset-0 -z-10"
             aria-hidden="true"
           />
-          <p className="max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
+          <p className="w-full max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
             Customer context and deployment work in one place.
           </p>
           <ul className="mt-8 w-full max-w-md space-y-3">
             {focus.map(({ icon: Icon, title, detail }) => (
               <li
                 key={title}
-                className={cn(
-                  "flex rounded-xl border border-border bg-card/75 p-3.5",
-                  signup ? "items-start gap-3" : "flex-col items-center gap-2",
-                )}
+                className="flex items-start gap-3 rounded-xl border border-border bg-card/75 p-3.5"
               >
                 <span className="rounded-md bg-secondary p-2 text-link">
                   <Icon aria-hidden className="size-4" />
