@@ -22,7 +22,6 @@ export function SidebarAccount({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState(false);
   const otherTheme = theme === "dark" ? "light" : "dark";
-  const ThemeIcon = theme === "dark" ? Moon : Sun;
   const OtherThemeIcon = theme === "dark" ? Sun : Moon;
   const switchLabel = `Switch to ${themeNames[otherTheme]}`;
   const initials = user.name
@@ -55,7 +54,7 @@ export function SidebarAccount({
   }
 
   return (
-    <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 md:mt-auto">
+    <div className="mt-4 border-t border-border pt-3 md:mt-auto">
       <button
         type="button"
         {...tooltip(
@@ -63,22 +62,22 @@ export function SidebarAccount({
           `Account menu for ${user.name}, ${user.email}`,
         )}
         popoverTarget={accountMenuId}
-        className="grid size-10 place-items-center rounded-md hover:bg-secondary"
+        className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-secondary"
       >
         <span
           aria-hidden
-          className="grid size-7.5 place-items-center rounded-full border border-input bg-card text-[10px] font-semibold"
+          className="grid size-7.5 shrink-0 place-items-center rounded-full border border-input bg-card text-[10px] font-semibold"
         >
           {initials}
         </span>
-      </button>
-      <button
-        type="button"
-        onClick={toggleTheme}
-        {...tooltip(switchLabel)}
-        className="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-      >
-        <ThemeIcon aria-hidden className="size-4.5" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">
+            {user.name}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {user.email}
+          </span>
+        </span>
       </button>
       <div
         ref={menu}
@@ -88,19 +87,9 @@ export function SidebarAccount({
         aria-label="Account actions"
         className="fixed inset-auto mb-2 w-60 rounded-lg border border-input bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block] not-supports-[position-area:top_span-right]:start-4 not-supports-[position-area:top_span-right]:bottom-16"
       >
-        <div className="px-2.5 py-1.5">
-          <p className="text-sm font-semibold" data-tooltip={user.name}>
-            <span className="block truncate">{user.name}</span>
-          </p>
-          <p
-            className="text-xs text-muted-foreground"
-            data-tooltip={user.email}
-          >
-            <span className="block truncate">{user.email}</span>
-          </p>
-        </div>
         <button
           type="button"
+          data-tooltip={switchLabel}
           onClick={() => {
             toggleTheme();
             menu.current?.hidePopover();

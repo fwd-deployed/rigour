@@ -27,6 +27,11 @@ it("places the sole sign-out button inside a popover named by the account holder
   expect(target).toBeDefined();
   const start = markup.indexOf(`id="${target}" popover="auto"`);
   expect(start).toBeGreaterThan(-1);
+  const trigger = markup.match(
+    /<button[^>]+aria-label="Account menu for[^>]+>.*?<\/button>/,
+  )?.[0];
+  expect(trigger).toContain(">Field Lead</span>");
+  expect(trigger).toContain(">lead@example.com</span>");
   expect(markup.slice(0, start)).not.toContain("Sign Out");
   expect(markup.slice(start)).toContain("Sign Out</button>");
 });
@@ -36,7 +41,10 @@ it.each([
   ["dark", "Mist Parchment"],
 ] as const)("offers the other theme from the %s theme", (theme, next) => {
   const markup = render(theme);
-  expect(markup).toContain(`aria-label="Switch to ${next}"`);
+  const menuStart = markup.indexOf('popover="auto"');
+  expect(menuStart).toBeGreaterThan(-1);
+  expect(markup.slice(0, menuStart)).not.toContain(`Switch to ${next}`);
+  expect(markup.slice(menuStart)).toContain(`data-tooltip="Switch to ${next}"`);
   expect(markup).toContain(`Switch to ${next}</button>`);
 });
 

@@ -9,7 +9,6 @@ test("uses the same tooltip styling for sidebar, scope, and row actions", async 
     page.getByRole("button", { name: "Resolve", exact: true }).first(),
     page.getByRole("link", { name: "Open Kestrel Energy", exact: true }),
     page.getByRole("button", { name: /Account menu for/ }),
-    page.getByRole("button", { name: /Switch to/ }),
     page.getByRole("link", { name: "My Accounts", exact: true }),
   ];
 
@@ -42,6 +41,14 @@ test("uses the same tooltip styling for sidebar, scope, and row actions", async 
     expect(tooltip.content).toBe(JSON.stringify(label));
     expect(tooltip.appearance).toEqual(reference.appearance);
   }
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  const displayMode = await hoverTooltip(
+    page
+      .getByRole("region", { name: "Account actions" })
+      .getByRole("button", { name: "Switch to Night Stone" }),
+  );
+  expect(displayMode.content).toBe('"Switch to Night Stone"');
+  expect(displayMode.appearance).toEqual(reference.appearance);
 });
 
 test("sign in, scope Monday Triage, complete a follow-up and resolve a blocker", async ({
