@@ -158,13 +158,23 @@ export function renameChannel(connectionId: string, from: string, to: string) {
   });
 }
 
-// The share lock makes a concurrent removal wait, then clear this cursor.
-export function saveChannelCursor(mappingId: string, cursor: string) {
+// The share lock makes a concurrent removal wait, then clear this cursor. A
+// channel ID changed during the sync gets no cursor, so the next sync reruns.
+export function saveChannelCursor(
+  mappingId: string,
+  channelId: string,
+  cursor: string,
+) {
   return slackDatabase().transaction(async (tx) => {
     const [mapping] = await tx
       .select()
       .from(slackChannels)
-      .where(eq(slackChannels.id, mappingId))
+      .where(
+        and(
+          eq(slackChannels.id, mappingId),
+          eq(slackChannels.channelId, channelId),
+        ),
+      )
       .for("share");
     if (mapping)
       await setSyncCursor(mapping.connectionId, mapping.channelId, cursor, tx);

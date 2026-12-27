@@ -203,5 +203,5 @@ export async function syncChannel(mappingId: string) {
     await ingestThread(target, message.thread_ts ?? message.ts);
     if (Number(activeAt) > Number(cursor)) cursor = activeAt;
   }
-  await saveChannelCursor(mappingId, cursor);
+  await saveChannelCursor(mappingId, channelId, cursor);
 }

@@ -13,6 +13,7 @@ import {
   deleteChannelMapping,
   listChannelMappings,
   listSlackConnections,
+  renameChannel,
   saveChannelCursor,
 } from "@/lib/slack-store";
 import * as databaseModule from "./index";
@@ -352,11 +353,19 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
   it("leaves no cursor for a removed mapping", async () => {
     const { mappingId } = await setup("CCURSOR");
     await Promise.all([
-      saveChannelCursor(mappingId, "2"),
+      saveChannelCursor(mappingId, "CCURSOR", "2"),
       deleteChannelMapping(mappingId),
     ]);
-    await saveChannelCursor(mappingId, "3");
+    await saveChannelCursor(mappingId, "CCURSOR", "3");
     const [connection] = await listSlackConnections();
     expect(connection.syncCursors).not.toHaveProperty("CCURSOR");
+  });
+
+  it("saves no cursor for a channel ID that changed mid-sync", async () => {
+    const { connectionId, mappingId } = await setup("GBEFORE");
+    await renameChannel(connectionId, "GBEFORE", "CAFTER");
+    await saveChannelCursor(mappingId, "GBEFORE", "2");
+    const [connection] = await listSlackConnections();
+    expect(connection.syncCursors).not.toHaveProperty("CAFTER");
   });
 });
