@@ -15,6 +15,7 @@ import {
   sendDuePreCallBriefs,
   sendMondayTriage,
 } from "@/lib/briefs/deliver";
+import { formatReply } from "@/lib/slack-bot";
 import { syncCalendar } from "@/lib/calendar/store";
 import { postSlackEvent } from "@/lib/slack-handlers";
 import { syncChannel } from "@/lib/slack-ingest";
@@ -256,6 +257,24 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     await db
       .delete(schema.integrationConnections)
       .where(eq(schema.integrationConnections.id, revoked));
+  });
+
+  it("shows Slack drafts and how to save them", () => {
+    const text = formatReply({
+      answer: "I drafted this for your approval.",
+      citations: [],
+      drafts: [
+        {
+          type: "ask",
+          body: { title: "Rotate <cert>" },
+          accountName: null,
+          useCaseTitle: null,
+        },
+      ],
+    });
+    expect(text).toContain("• Rotate &lt;cert&gt;");
+    expect(text).toContain("send the same request");
+    expect(text).not.toContain("for your approval");
   });
 
   it("renders a pre-call brief and sends it once", async () => {

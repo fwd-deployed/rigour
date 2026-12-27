@@ -10,7 +10,8 @@ import { getSlackConnection, slackDatabase } from "./slack-store";
 const maxQuestion = 2000;
 
 export function formatReply({ answer, citations, drafts }: AgentReply) {
-  const lines = [slackText(answer)];
+  // The web wording points at an approval card, which Slack does not have.
+  const lines = drafts.length ? [] : [slackText(answer)];
   if (citations.length)
     lines.push(
       "",
@@ -23,7 +24,11 @@ export function formatReply({ answer, citations, drafts }: AgentReply) {
   if (drafts.length)
     lines.push(
       "",
-      `Nothing was saved. Drafts can only be approved in ${appLink("/", "Rigour")} (Cmd+J or Ctrl+J).`,
+      "Draft (not saved, and it does not appear in Rigour):",
+      ...drafts.map(
+        ({ body }) => `• ${slackText(body.title ?? body.summary!)}`,
+      ),
+      `To save it, send the same request to the agent in ${appLink("/", "Rigour")} (Cmd+J or Ctrl+J) and approve it there.`,
     );
   return lines.join("\n");
 }
