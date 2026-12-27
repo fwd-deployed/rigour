@@ -214,7 +214,19 @@
   color: var(--item);
 }
 
-.rows :is(.font-semibold, strong) {
+.rows dialog {
+  --foreground: var(--rigour-night);
+  --card-foreground: var(--foreground);
+  --link: var(--primary);
+  color: var(--foreground);
+}
+
+.dark .rows dialog {
+  --foreground: var(--rigour-mist);
+  --link: var(--foreground);
+}
+
+.rows :is(.font-semibold, strong):not(dialog *) {
   font-weight: 500;
 }
 
