@@ -191,6 +191,7 @@ export async function preCallBrief(
             `Connectors: ${item.connectors.map((link) => `${link.name} (${link.kind}, ${link.status})`).join("; ")}`,
         ]
           .filter(Boolean)
+          .map((part) => String(part).replace(/[.\s]+$/, ""))
           .join(". "),
         url: `/deployments/${item.id}`,
       })),

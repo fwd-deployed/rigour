@@ -226,7 +226,15 @@ export function postSlackSync(
 }
 
 function appOrigin(request: NextRequest) {
-  return new URL(process.env.APP_URL || request.nextUrl.origin).origin;
+  if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
+  // nextUrl names the server's own host, which can differ from the browser's
+  // and so from the one holding the session cookie.
+  const host = request.headers.get("host");
+  if (!host) return request.nextUrl.origin;
+  const protocol =
+    request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ||
+    request.nextUrl.protocol.slice(0, -1);
+  return new URL(`${protocol}://${host}`).origin;
 }
 
 function redirectUri(request: NextRequest) {

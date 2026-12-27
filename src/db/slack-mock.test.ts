@@ -9,7 +9,12 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { saveConnection } from "@/lib/integration-store";
 import { slackApi } from "@/lib/slack-api";
-import { postSlackEvent } from "@/lib/slack-handlers";
+import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
+import {
+  finishSlackOAuth,
+  postSlackEvent,
+  startSlackOAuth,
+} from "@/lib/slack-handlers";
 import { syncChannel } from "@/lib/slack-ingest";
 import { createChannelMapping } from "@/lib/slack-store";
 import { botToken, teamId } from "../../mock-slack/fixtures";
@@ -161,5 +166,44 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
     await expect(
       slackApi("auth.test", "xoxb-wrong-token"),
     ).rejects.toMatchObject({ code: "invalid_auth" });
+  });
+
+  it("keeps OAuth on the host the browser used when APP_URL is unset", async () => {
+    const secret = "s".repeat(64);
+    vi.stubEnv("APP_URL", "");
+    vi.stubEnv("SESSION_SECRET", secret);
+    vi.stubEnv("SLACK_CLIENT_ID", "mock-client");
+    vi.stubEnv("SLACK_CLIENT_SECRET", "mock-secret");
+    const [user] = await db.select().from(schema.users);
+    const session = `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`;
+    // Next.js reports its own hostname in the URL, whatever the browser used.
+    const browser = (path: string, cookie = session) =>
+      new NextRequest(`http://localhost:3000${path}`, {
+        headers: { host: "127.0.0.1:3000", cookie },
+      });
+
+    const started = await startSlackOAuth(browser("/api/slack/oauth/start"));
+    const authorize = new URL(started.headers.get("location")!);
+    const redirect = authorize.searchParams.get("redirect_uri");
+    expect(redirect).toBe("http://127.0.0.1:3000/api/slack/oauth/callback");
+
+    const state = authorize.searchParams.get("state")!;
+    const finished = await finishSlackOAuth(
+      browser(
+        `/api/slack/oauth/callback?code=mock-code&state=${state}`,
+        `${session}; rigour_slack_state=${state}`,
+      ),
+    );
+    expect(finished.headers.get("location")).toBe(
+      "http://127.0.0.1:3000/integrations?slack=connected",
+    );
+
+    vi.stubEnv("APP_URL", "https://crm.example.com");
+    const configured = await startSlackOAuth(browser("/api/slack/oauth/start"));
+    expect(
+      new URL(configured.headers.get("location")!).searchParams.get(
+        "redirect_uri",
+      ),
+    ).toBe("https://crm.example.com/api/slack/oauth/callback");
   });
 });
