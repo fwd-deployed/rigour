@@ -234,7 +234,7 @@ export function CommandPalette() {
         type="button"
         aria-haspopup="dialog"
         onClick={() => show()}
-        className="mt-5 flex min-h-10 w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-[13px] whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-link"
+        className="mt-5 flex min-h-10 w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 text-xs whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-link"
       >
         <Search aria-hidden className="size-4 shrink-0" />
         <span className="flex-1 text-left">Search / Quick add</span>

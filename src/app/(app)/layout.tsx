@@ -16,7 +16,7 @@ export default async function WorkspaceLayout({
   const theme = await currentTheme();
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[226px_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
       <WorkspaceSidebar />
       <div className="min-w-0">
         <WorkspaceTopbar user={user} initialTheme={theme} />
