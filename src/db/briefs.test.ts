@@ -250,9 +250,10 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     expect(
       await sendBrief({ title: "Hi", sections: [] }, "maya@rigour.example"),
     ).toBe(true);
-    await expect(
-      sendBrief({ title: "Hi", sections: [] }, "nobody@rigour.example"),
-    ).rejects.toThrow("invalid_auth");
+    // An unknown recipient must not abort a scheduled run.
+    expect(
+      await sendBrief({ title: "Hi", sections: [] }, "nobody@rigour.example"),
+    ).toBe(false);
     expect(dms()).toHaveLength(1);
     await db
       .delete(schema.integrationConnections)

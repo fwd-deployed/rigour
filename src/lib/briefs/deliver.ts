@@ -30,6 +30,7 @@ export function formatBrief({ title, sections }: Brief) {
 // Direct messages the workspace member with this email, if there is one.
 async function slackRecipient(email: string) {
   let failure: unknown;
+  let searched = false;
   for (const { id } of await listSlackConnections()) {
     // A revoked installation must not hide a working one.
     try {
@@ -37,12 +38,14 @@ async function slackRecipient(email: string) {
       if (!connection) continue;
       const slack = slackAdapter(connection.token, connection.teamId);
       const member = await slack.findMember(email);
+      searched = true;
       if (member) return (text: string) => slack.postMessage(member, text);
     } catch (cause) {
       failure = cause;
     }
   }
-  if (failure) throw failure;
+  // Fails only when no workspace could be searched.
+  if (failure && !searched) throw failure;
 }
 
 /** False when no connected Slack workspace has a member with this email. */
