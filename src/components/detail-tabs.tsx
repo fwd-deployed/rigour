@@ -20,7 +20,11 @@ export function DetailTabs({
   includeDeployments?: boolean;
 }) {
   const tabs = includeDeployments
-    ? [...defaultTabs, { value: "deployments", label: "Deployments" }]
+    ? [
+        ...defaultTabs,
+        { value: "deployments", label: "Deployments" },
+        { value: "context", label: "Context" },
+      ]
     : defaultTabs;
   const current =
     tabs.find(({ value }) => value === active)?.value ?? "overview";

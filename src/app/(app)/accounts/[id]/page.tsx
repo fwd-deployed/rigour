@@ -10,6 +10,8 @@ import {
   AccountActivity,
   HealthStatus,
 } from "@/components/accounts/account-display";
+import { AccountContext } from "@/components/context/account-context";
+import { listContextSources } from "@/lib/context-index/store";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
 import { ScopedAsks } from "@/components/asks/ask-tabs";
@@ -51,9 +53,10 @@ export default async function AccountDetail({
   const showingAsks = query.tab === "asks";
   const showingActivity = query.tab === "activity";
   const showingDeployments = query.tab === "deployments";
+  const showingContext = query.tab === "context";
   const path = `/accounts/${id}`;
   const overview =
-    showingAsks || showingActivity || showingDeployments
+    showingAsks || showingActivity || showingDeployments || showingContext
       ? null
       : await Promise.all([
           withActiveContactAccount(id, (store) => store.list()),
@@ -102,6 +105,14 @@ export default async function AccountDetail({
       <>
         {heading}
         <ScopedActivity accountId={account.id} path={path} query={query} />
+      </>
+    );
+
+  if (showingContext)
+    return (
+      <>
+        {heading}
+        <AccountContext accountId={id} {...await listContextSources(id)} />
       </>
     );
 

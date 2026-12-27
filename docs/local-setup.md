@@ -117,6 +117,10 @@ The ask becomes Done and gets a Milestone activity. Changing that ask's status i
 
 No Google account is needed. With the [demo data](#try-the-workspace-with-demo-data) loaded, open **Integrations** and select **Sync calendar**. The built-in feed has upcoming calls with demo contacts, which appear under **Upcoming Calls** in the Command Center. Event times are relative to when you sync.
 
+### Mock docs and repo indexing
+
+With the demo data loaded, open **Northstar Health**, then **Context**. Add `https://github.com/northstar-health/clinical-intake` or `https://docs.northstar.example/runbook.md`, select **Index now**, and search for `PrivateLink`. In mock mode only these two URLs have content; deployment topology is indexed from your own records.
+
 ## Try the workspace with demo data
 
 After seeding and signing in:

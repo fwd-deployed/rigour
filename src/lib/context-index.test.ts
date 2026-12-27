@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  createGitHubDocsAdapter,
+  createMarkdownAdapter,
+  repoKey,
+} from "./context-index/adapters";
+import { chunkDocument } from "./context-index/documents";
+import {
+  mockGitHubDocs,
+  mockMarkdown,
+  mockMarkdownUrl,
+} from "./context-index/mock";
+import { isPublicAddress, publicFetch } from "./context-index/public-fetch";
+
+describe("GitHub docs adapter", () => {
+  it("reads repository URLs only from github.com", () => {
+    expect(repoKey("https://github.com/Acme/App.git")).toBe("acme/app");
+    expect(repoKey("https://github.com/acme/app/tree/main")).toBe("acme/app");
+    expect(repoKey("https://gitlab.com/acme/app")).toBeNull();
+    expect(repoKey("https://github.com/acme")).toBeNull();
+  });
+
+  it("decodes the README and docs folder", async () => {
+    const adapter = createGitHubDocsAdapter(mockGitHubDocs);
+    const documents = await adapter.listDocs(
+      "northstar-health/clinical-intake",
+    );
+    expect(documents.map(({ sourceId }) => sourceId)).toEqual([
+      "northstar-health/clinical-intake:README.md",
+      "northstar-health/clinical-intake:docs/architecture.md",
+    ]);
+    expect(documents[1].text).toContain("AWS PrivateLink");
+    await expect(adapter.listDocs("acme/private")).rejects.toThrow("not found");
+  });
+
+  it("sends the Contents API headers and surfaces rate limits", async () => {
+    const api = vi.fn(async () => new Response("", { status: 403 }));
+    const adapter = createGitHubDocsAdapter(() => ({ fetch: api, token: "" }));
+    await expect(adapter.listDocs("acme/app")).rejects.toThrow("403");
+    expect(api).toHaveBeenCalledWith(
+      "https://api.github.com/repos/acme/app/readme",
+      expect.objectContaining({
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "rigour",
+        },
+      }),
+    );
+  });
+});
+
+describe("Markdown sources", () => {
+  it("serves only fixtures in mock mode and refuses web pages", async () => {
+    const adapter = createMarkdownAdapter(mockMarkdown);
+    expect(await adapter.getDocument(mockMarkdownUrl)).toMatchObject({
+      title: "Northstar runbook",
+    });
+    await expect(
+      adapter.getDocument("https://example.com/a.md"),
+    ).rejects.toThrow("fixtures");
+    const html = createMarkdownAdapter(() => ({
+      fetch: async () =>
+        new Response("<html>", { headers: { "content-type": "text/html" } }),
+      token: "",
+    }));
+    await expect(html.getDocument("https://example.com")).rejects.toThrow(
+      "web page",
+    );
+  });
+
+  it("refuses non-public and non-HTTPS addresses", async () => {
+    for (const address of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "169.254.169.254",
+      "192.168.0.1",
+      "::1",
+      "::ffff:127.0.0.1",
+      "fd00::1",
+      "fe80::1",
+    ])
+      expect(isPublicAddress(address), address).toBe(false);
+    expect(isPublicAddress("93.184.216.34")).toBe(true);
+    expect(isPublicAddress("2606:4700::1111")).toBe(true);
+    for (const url of [
+      "http://example.com",
+      "https://127.0.0.1/a.md",
+      "https://[::1]/a.md",
+      "https://localhost/a.md",
+    ])
+      await expect(publicFetch(url), url).rejects.toThrow("public address");
+  });
+
+  it("chunks long documents and repeats the title", () => {
+    const chunks = chunkDocument({
+      sourceId: "a",
+      sourceUrl: "a",
+      title: "Guide",
+      text: `# One\n\n${"a".repeat(1400)}\n\n# Two\n\n${"b".repeat(4000)}`,
+    });
+    expect(chunks.length).toBeGreaterThan(3);
+    for (const chunk of chunks) {
+      expect(chunk.startsWith("Guide\n\n")).toBe(true);
+      expect(chunk.length).toBeLessThan(1600);
+    }
+  });
+});

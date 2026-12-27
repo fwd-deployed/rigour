@@ -11,6 +11,7 @@ import {
 import { getDb } from "@/db";
 import {
   accounts,
+  contextChunks,
   deployments,
   useCases,
   type NewDeployment,
@@ -155,5 +156,14 @@ export async function deleteDeployment(id: string) {
       ),
     )
     .returning({ id: deployments.id });
+  if (record)
+    await db
+      .delete(contextChunks)
+      .where(
+        and(
+          eq(contextChunks.source, "deployment"),
+          eq(contextChunks.sourceId, record.id),
+        ),
+      );
   return Boolean(record);
 }

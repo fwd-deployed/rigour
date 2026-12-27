@@ -280,6 +280,20 @@ export const calendarEvents = pgTable(
   ],
 );
 
+// URLs added for indexing, besides use case repositories and deployments.
+export const contextSources = pgTable(
+  "context_sources",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [unique().on(table.accountId, table.url)],
+);
+
 export const integrationConnections = pgTable(
   "integration_connections",
   {
