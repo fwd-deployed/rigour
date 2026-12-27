@@ -1,0 +1,79 @@
+# MCP server
+
+Rigour is a [Model Context Protocol](https://modelcontextprotocol.io) server, so Cursor, Claude Code, Devin, and other MCP clients can read your accounts and record work while you build for them.
+
+## Tools
+
+| Tool                      | Arguments                                                                          | What it does                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `get_account_context`     | `account`                                                                          | Profile, environment notes, use cases with open asks, deployments, contacts, recent activity |
+| `get_deployment_topology` | `account`, `environment?`                                                          | Cloud, region, networking, connectors, security and compliance notes, and hosted use cases   |
+| `search_context`          | `query`, `account?`                                                                | Matching records and indexed Slack, meeting, and document text, with Rigour paths to each    |
+| `create_ask`              | `account`, `title`, `useCase?`, `description?`, `kind?`, `waitingOn?`, `priority?` | Creates an open ask; defaults are Delivery Task, waiting on FDE, P2                          |
+| `log_milestone`           | `account`, `summary`, `useCase?`, `occurredAt?`                                    | Adds a Milestone to the account timeline, authored by the token's owner                      |
+
+`account` takes a name, domain, or ID, and `useCase` a title or ID. When a reference matches nothing, or more than one record, the error lists the choices. Archived accounts are not available.
+
+Search reads the newest 200 open asks and 30 activities in scope, plus whatever is [indexed](self-hosting.md#docs-and-repo-context). Indexed matches by meaning use the configured embeddings provider.
+
+`create_ask` and `log_milestone` write immediately. Rigour has no approval step of its own for them, so keep your client's tool approval on. The other three tools are marked read-only.
+
+## Create a token
+
+Sign in, open **Integrations**, and under **Coding agents (MCP)** create a token. It is shown once. It acts as you and can read every account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash. Tokens do not expire.
+
+Keep tokens out of files you commit.
+
+## Connect over HTTP
+
+The endpoint is `https://<your-workspace>/api/mcp` (locally `http://localhost:3000/api/mcp`), using the Streamable HTTP transport with the header `Authorization: Bearer <token>`. It is stateless and answers `POST` only.
+
+Claude Code:
+
+```sh
+claude mcp add --transport http rigour http://localhost:3000/api/mcp \
+  --header "Authorization: Bearer $RIGOUR_MCP_TOKEN"
+```
+
+Cursor, in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "rigour": {
+      "url": "http://localhost:3000/api/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Devin: add a custom MCP server with the HTTP transport, the same URL, and the same header. Devin runs in the cloud, so it needs a workspace it can reach, not `localhost`.
+
+## Connect over stdio
+
+For a client that only starts local processes, `mcp/stdio.mjs` forwards stdio to the HTTP endpoint. It needs a checkout of this repository with `npm ci` run, and no database access.
+
+| Variable           | Value                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `RIGOUR_MCP_TOKEN` | Required                                                                                |
+| `RIGOUR_URL`       | Your workspace; defaults to `http://localhost:3000`. HTTPS is required except localhost |
+
+```json
+{
+  "mcpServers": {
+    "rigour": {
+      "command": "node",
+      "args": ["/path/to/rigour/mcp/stdio.mjs"],
+      "env": {
+        "RIGOUR_URL": "http://localhost:3000",
+        "RIGOUR_MCP_TOKEN": "<token>"
+      }
+    }
+  }
+}
+```
+
+## Customer text
+
+Results include text that customers wrote, such as Slack messages and documents. The server tells clients to treat it as data, but a model can still be misled by it. Review what an agent proposes to do after reading it, especially if the same agent can run code or reach the network.

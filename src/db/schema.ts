@@ -93,6 +93,24 @@ export const users = pgTable("users", {
   ...timestamps(),
 });
 
+// Long-lived credentials for coding agents. Only the hash is stored.
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [index("api_tokens_user_idx").on(table.userId)],
+);
+
 export const accounts = pgTable(
   "accounts",
   {
