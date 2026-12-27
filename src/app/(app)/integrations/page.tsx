@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AiCard } from "@/components/integrations/ai-card";
 import { ContextCard } from "@/components/context/context-card";
 import { CalendarCard } from "@/components/integrations/calendar-card";
+import { McpCard } from "@/components/integrations/mcp-card";
 import { SlackPanel } from "@/components/integrations/slack-panel";
 import { TrackerCard } from "@/components/integrations/tracker-card";
 import { getAiSettings } from "@/lib/ai/settings";
@@ -10,6 +11,7 @@ import { calendarMode } from "@/lib/calendar";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { currentUser } from "@/lib/session";
+import { listApiTokens } from "@/lib/mcp/tokens";
 import { slackPages } from "@/lib/slack-api";
 import {
   getSlackConnection,
@@ -40,8 +42,9 @@ export default async function Integrations({
 }: {
   searchParams: Promise<{ slack?: string }>;
 }) {
-  if (!(await currentUser())) redirect("/login");
-  const [{ slack }, connections, mappings, accounts, calls, ai] =
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const [{ slack }, connections, mappings, accounts, calls, ai, tokens] =
     await Promise.all([
       searchParams,
       listSlackConnections(),
@@ -49,6 +52,7 @@ export default async function Integrations({
       listUseCaseAccounts(),
       countCalendarEvents(),
       getAiSettings(),
+      listApiTokens(user.id),
     ]);
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
@@ -114,6 +118,7 @@ export default async function Integrations({
         )}
       />
       <AiCard settings={ai} />
+      <McpCard tokens={tokens} />
       <ContextCard
         mode={contextIndexMode()}
         minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}

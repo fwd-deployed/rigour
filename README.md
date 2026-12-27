@@ -53,6 +53,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
+- [MCP server](docs/mcp.md) — use Rigour from Cursor, Claude Code, and Devin.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 - [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
@@ -69,6 +70,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 | [`src/lib/`](src/lib/)               | Sessions, record queries and mutations, and exports |
 | [`drizzle/`](drizzle/)               | Versioned SQL migrations and metadata               |
 | [`e2e/`](e2e/)                       | Playwright workspace workflows                      |
+| [`mcp/`](mcp/)                       | stdio entry point for the MCP server                |
 | [`public/`](public/)                 | Static brand assets, icons, and link preview image  |
 
 ## End-to-end tests
