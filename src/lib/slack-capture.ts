@@ -1,5 +1,12 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { accounts, activities, asks, slackCaptures, users } from "@/db/schema";
+import {
+  accounts,
+  activities,
+  asks,
+  slackCaptures,
+  slackChannels,
+  users,
+} from "@/db/schema";
 import {
   renderMessage,
   slackApi,
@@ -45,6 +52,13 @@ type Capture = {
 function saveCapture(capture: Capture) {
   const { mapping, messageTs, kind } = capture;
   return slackDatabase().transaction(async (tx) => {
+    // The mapping may have been removed during the Slack lookups.
+    const [current] = await tx
+      .select({ id: slackChannels.id })
+      .from(slackChannels)
+      .where(eq(slackChannels.id, mapping.id))
+      .for("share");
+    if (!current) return;
     const [account] = await tx
       .update(accounts)
       .set({ lastActivityAt: sql`now()` })

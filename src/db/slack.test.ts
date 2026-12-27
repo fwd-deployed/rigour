@@ -323,4 +323,28 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     );
     expect(await deleteChannelMapping(mappingId)).toBe(true);
   });
+
+  it("drops a capture whose mapping is removed mid-lookup", async () => {
+    const { mappingId } = await setup("CGONE");
+    const before = await db.$count(schema.asks);
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+      if (String(url).endsWith("chat.getPermalink"))
+        await deleteChannelMapping(mappingId);
+      return slack(url, init);
+    });
+    await handleSlackEvent({
+      team_id: "T1",
+      event: {
+        type: "reaction_added",
+        reaction: "rigour",
+        user: "UFDE",
+        item: { type: "message", channel: "CGONE", ts: root },
+      },
+    });
+    vi.stubGlobal("fetch", slack);
+    expect(await db.$count(schema.asks)).toBe(before);
+    expect(await listChannelMappings()).not.toContainEqual(
+      expect.objectContaining({ id: mappingId }),
+    );
+  });
 });
