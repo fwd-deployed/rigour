@@ -78,3 +78,9 @@ it("does not match a partial segment", () => {
   usePathname.mockReturnValue("/accounts-archive");
   expect(render()).not.toContain("aria-current=");
 });
+
+it("keeps Search as the only trigger above the navigation", () => {
+  const markup = render();
+  expect(markup).toContain("Search");
+  expect(markup).not.toContain("Ask agent");
+});

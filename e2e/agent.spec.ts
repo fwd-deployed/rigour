@@ -43,3 +43,32 @@ test("the agent cites sources and saves a draft only on approval", async ({
   await page.keyboard.press("Control+j");
   await expect(agent).toBeHidden();
 });
+
+for (const [device, viewport] of [
+  ["desktop", { width: 1280, height: 720 }],
+  ["mobile", { width: 375, height: 667 }],
+] as const) {
+  test(`the header opens the agent from the top right on ${device}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signIn(page);
+
+    const trigger = page.getByRole("button", { name: /^Ask agent/ });
+    await expect(page.getByRole("banner").locator(trigger)).toBeVisible();
+    await expect(page.getByRole("complementary").locator(trigger)).toHaveCount(
+      0,
+    );
+    const box = (await trigger.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 48);
+    expect(box.y).toBeLessThan(64);
+
+    await trigger.click();
+    const agent = page.getByRole("dialog", { name: "Context agent" });
+    await expect(
+      agent.getByRole("textbox", { name: "Message the agent" }),
+    ).toBeFocused();
+    await agent.getByRole("button", { name: "Close agent" }).click();
+    await expect(agent).toBeHidden();
+  });
+}

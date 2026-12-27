@@ -11,7 +11,6 @@ import {
 } from "./icons";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./brand";
-import { ContextAgent } from "./agent/context-agent";
 import { CommandPalette } from "./command-palette/command-palette";
 import type { WorkspaceUser } from "@/lib/auth-store";
 import type { Theme } from "@/lib/theme";
@@ -51,10 +50,9 @@ export function WorkspaceSidebar({
         <BrandLogo />
       </Link>
       <CommandPalette />
-      <ContextAgent />
       <nav
         aria-label="Workspace navigation"
-        className="mt-1 grid grid-cols-2 gap-1 md:grid-cols-1"
+        className="mt-3 grid grid-cols-2 gap-1 md:grid-cols-1"
       >
         {workspaceLinks.map(({ href, label, icon: Icon }) => {
           const exact = pathname === href;

@@ -140,7 +140,7 @@ After seeding and signing in:
 5. Select **Search** in the workspace sidebar or press **Cmd+K** (macOS) or **Ctrl+K** to find records or select **Log Activity**, **New Ask**, or **New Account**. A confirmation appears after a successful quick-add.
 6. Open [Product Feedback](http://localhost:3000/feedback) and use the **Apply filters** icon to narrow the results. Remove individual filters using their chips, then preview, copy, or download the Markdown digest for the current results.
 7. Open the account menu from your name and avatar in the sidebar footer. Select **Switch to Night Stone** to leave the default **Mist Parchment** theme. Reload to verify the choice persists. The same menu has **Switch to Mist Parchment** and **Sign Out**.
-8. Select **Ask agent** or press **Cmd+J** (macOS) or **Ctrl+J** to ask a question about the current record or workspace. Try "Create an ask: Review the runbook" and review the draft; it is only saved when you approve it.
+8. Select **Ask agent** at the top right or press **Cmd+J** (macOS) or **Ctrl+J** to ask a question about the current record or workspace. Try "Create an ask: Review the runbook" and review the draft; it is only saved when you approve it.
 
 ## Checks and tests
 
