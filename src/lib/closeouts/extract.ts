@@ -1,4 +1,3 @@
-import { words } from "../agent/records";
 import { aiConfig } from "../ai/config";
 import { complete } from "../ai/llm";
 import { askKinds, askPriorities, askWaitingOnOptions } from "../asks";
@@ -186,7 +185,14 @@ function chunks(lines: Line[]) {
 const unique = <T>(items: T[], name: (item: T) => string) =>
   [
     ...new Map(
-      items.map((item) => [[...words(name(item))].join(" "), item]),
+      items.map((item) => [
+        // Every word counts: "to QA" and "to IT" are different promises.
+        name(item)
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim(),
+        item,
+      ]),
     ).values(),
   ].slice(0, maxItems);
 

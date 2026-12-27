@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { twoLines } from "@/lib/agent/agent";
 import * as llm from "@/lib/ai/llm";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
-import { parseReply } from "@/lib/closeouts/extract";
+import { extractCall, parseReply } from "@/lib/closeouts/extract";
 import { postCloseout, postItemReview } from "@/lib/closeouts/handlers";
 import { pendingCloseouts } from "@/lib/closeouts/store";
 import { postLiveQuery } from "@/lib/live/handlers";
@@ -204,6 +204,17 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     expect((await db.select().from(schema.callCloseouts)).length).toBe(before);
     complete.mockRestore();
     vi.stubEnv("LLM_PROVIDER", "mock");
+  });
+
+  it("keeps commitments that differ only by a short word", async () => {
+    const found = await extractCall(
+      ["QA", "IT", "QA"].map((team) => ({
+        speaker: "you",
+        text: `We will send API docs to ${team}.`,
+      })),
+      new Date(),
+    );
+    expect(found.followUps).toHaveLength(2);
   });
 
   it("cleans up what a model returns", () => {
