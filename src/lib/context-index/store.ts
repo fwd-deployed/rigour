@@ -7,7 +7,7 @@ import {
   deployments,
   useCases,
 } from "@/db/schema";
-import { embedTexts } from "../embeddings";
+import { embeddingModel, embedTexts } from "../embeddings";
 import { repoKey, type SourceDocument } from "./adapters";
 import { chunkDocument, deploymentDocument } from "./documents";
 import { contextAdapters } from "./sources";
@@ -103,6 +103,7 @@ function listChunks(db: Executor, accountId: string) {
       useCaseId: contextChunks.useCaseId,
       content: contextChunks.content,
       embedded: sql<boolean>`${contextChunks.embedding} is not null`,
+      embeddingModel: contextChunks.embeddingModel,
     })
     .from(contextChunks)
     .where(
@@ -132,7 +133,8 @@ function isCurrent(
         row.content === chunks[index] &&
         row.sourceUrl === document.sourceUrl &&
         row.useCaseId === unit.useCaseId &&
-        (row.embedded || !process.env.EMBEDDINGS_API_KEY),
+        (!process.env.EMBEDDINGS_API_KEY ||
+          (row.embedded && row.embeddingModel === embeddingModel())),
     )
   );
 }
@@ -215,6 +217,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
           chunkIndex,
           content,
           embedding: embeddings?.[chunkIndex] ?? null,
+          embeddingModel: embeddings?.[chunkIndex] ? embeddingModel() : null,
         })),
       );
     }

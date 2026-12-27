@@ -64,6 +64,13 @@
       "when": 1798343267620,
       "tag": "0008_context_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798343617015,
+      "tag": "0009_context_embedding_model",
+      "breakpoints": true
     }
   ]
 }

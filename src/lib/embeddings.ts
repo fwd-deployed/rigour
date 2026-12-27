@@ -2,6 +2,10 @@ import { embeddingDimensions } from "@/db/schema";
 
 const batch = 100;
 
+export function embeddingModel() {
+  return process.env.EMBEDDINGS_MODEL || "text-embedding-3-small";
+}
+
 // Returns null per text when embeddings are not configured or the request
 // fails, so content is still stored for keyword search.
 export async function embedTexts(texts: string[]) {
@@ -19,7 +23,7 @@ export async function embedTexts(texts: string[]) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: process.env.EMBEDDINGS_MODEL || "text-embedding-3-small",
+          model: embeddingModel(),
           input: texts.slice(start, start + batch),
         }),
         signal: AbortSignal.timeout(20_000),

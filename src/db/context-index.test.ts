@@ -121,6 +121,35 @@ describe.skipIf(!connectionString)("Context indexing", () => {
     expect(left.map(({ source }) => source)).toEqual(["deployment"]);
   });
 
+  it("re-embeds unchanged documents when the model changes", async () => {
+    vi.stubEnv("EMBEDDINGS_API_KEY", "key");
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const { input } = JSON.parse(String(init.body)) as { input: string[] };
+      const embedding = Array(schema.embeddingDimensions).fill(1);
+      return Response.json({
+        data: input.map((_, index) => ({ index, embedding })),
+      });
+    });
+    vi.stubEnv("EMBEDDINGS_MODEL", "first");
+    await indexAccount(accountId);
+    const first = await chunkIds();
+    await indexAccount(accountId);
+    expect(await chunkIds()).toEqual(first);
+
+    vi.stubEnv("EMBEDDINGS_MODEL", "second");
+    await indexAccount(accountId);
+    expect(await chunkIds()).not.toEqual(first);
+    const rows = await db
+      .select()
+      .from(schema.contextChunks)
+      .where(eq(schema.contextChunks.accountId, accountId));
+    expect(new Set(rows.map((row) => row.embeddingModel))).toEqual(
+      new Set(["second"]),
+    );
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
   it("requires a session and validates sources", async () => {
     vi.stubEnv("SESSION_SECRET", "s".repeat(32));
     const [user] = await db.select().from(schema.users);

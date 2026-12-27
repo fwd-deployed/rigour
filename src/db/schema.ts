@@ -343,6 +343,7 @@ export const contextChunks = pgTable(
     chunkIndex: integer("chunk_index").default(0).notNull(),
     content: text().notNull(),
     embedding: vector({ dimensions: embeddingDimensions }),
+    embeddingModel: text("embedding_model"),
     searchVector: tsvector("search_vector")
       .notNull()
       .generatedAlwaysAs(sql`to_tsvector('english', "content")`),
