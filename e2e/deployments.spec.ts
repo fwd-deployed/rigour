@@ -59,7 +59,16 @@ test("filters and manages infrastructure deployments without changing use cases"
     .getByRole("combobox", { name: "Status", exact: true })
     .selectOption("Active");
   await dialog.getByRole("button", { name: "Remove connector 1" }).click();
+  const patch = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      request.url().includes("/api/deployments/"),
+  );
   await dialog.getByRole("button", { name: "Save deployment" }).click();
+  expect((await patch).postDataJSON()).toEqual({
+    status: "Active",
+    connectors: [],
+  });
   await expect(page.getByText("No connectors or private links.")).toBeVisible();
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Delete deployment" }).click();
@@ -68,4 +77,54 @@ test("filters and manages infrastructure deployments without changing use cases"
   await expect(
     page.getByRole("link", { name: "Topology workflow test" }),
   ).toHaveCount(0);
+});
+
+test("distinguishes identically named deployment options for a use case", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { deployments } = await (
+    await page.request.get("/api/deployments?q=Northstar")
+  ).json();
+  const { accountId } = deployments[0];
+  const name = "Duplicate topology";
+  const ids: string[] = [];
+  try {
+    for (const environment of ["Production", "Staging"]) {
+      const response = await page.request.post("/api/deployments", {
+        data: {
+          accountId,
+          name,
+          deploymentType: "SaaS",
+          cloudProvider: "AWS",
+          status: "Active",
+          environment,
+        },
+      });
+      expect(response.status()).toBe(201);
+      ids.push((await response.json()).deployment.id);
+    }
+    await page.goto("/use-cases");
+    await page.getByRole("button", { name: "New use case" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("combobox", { name: "Account", exact: true })
+      .selectOption({ label: "Northstar Health" });
+    const selector = dialog.getByRole("combobox", {
+      name: "Deployment (optional)",
+    });
+    for (const id of ids) {
+      await expect(
+        selector.getByRole("option", { name: `${name} (${id.slice(-8)})` }),
+      ).toHaveAttribute("value", id);
+    }
+  } finally {
+    await Promise.all(
+      ids.map((id) =>
+        page.request
+          .delete(`/api/deployments/${id}`, { timeout: 3000 })
+          .catch(() => {}),
+      ),
+    );
+  }
 });

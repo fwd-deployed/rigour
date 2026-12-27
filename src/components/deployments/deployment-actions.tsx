@@ -6,6 +6,7 @@ import {
   connectorFields,
   deploymentFacets,
   deploymentFacetKeys,
+  readDeploymentFormFields,
   type DeploymentConnector,
 } from "@/lib/deployment-topology";
 import type { DeploymentDetails } from "@/lib/deployment-store";
@@ -17,7 +18,7 @@ const button =
 const blankConnector = { name: "", kind: "", endpointOrTarget: "", status: "" };
 
 export function DeploymentActions({
-  deployment,
+  deployment: currentDeployment,
   accounts,
 }: {
   deployment?: DeploymentDetails;
@@ -27,6 +28,8 @@ export function DeploymentActions({
   const nextKey = useRef(0);
   const router = useRouter();
   const [mode, setMode] = useState<"edit" | "delete">();
+  const [initial, setInitial] = useState<DeploymentDetails>();
+  const deployment = mode ? initial : currentDeployment;
   const [connectors, setConnectors] = useState<
     (DeploymentConnector & { key: number })[]
   >([]);
@@ -40,19 +43,34 @@ export function DeploymentActions({
         : "New deployment";
 
   function open(next: "edit" | "delete") {
+    setInitial(currentDeployment);
     setMode(next);
     setError("");
     setConnectors(
-      (deployment?.connectors ?? []).map((item, key) => ({ ...item, key })),
+      (currentDeployment?.connectors ?? []).map((item, key) => ({
+        ...item,
+        key,
+      })),
     );
-    nextKey.current = deployment?.connectors.length ?? 0;
+    nextKey.current = currentDeployment?.connectors.length ?? 0;
     dialog.current?.showModal();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    if (busy || !mode) return;
+    const fields =
+      mode === "edit"
+        ? readDeploymentFormFields(
+            new FormData(event.currentTarget),
+            connectors,
+            initial,
+          )
+        : null;
+    if (initial && fields && !Object.keys(fields).length) {
+      dialog.current?.close();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -60,19 +78,9 @@ export function DeploymentActions({
         deployment ? `/api/deployments/${deployment.id}` : "/api/deployments",
         {
           method: mode === "delete" ? "DELETE" : deployment ? "PATCH" : "POST",
-          ...(mode !== "delete" && {
+          ...(fields && {
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              ...fields,
-              connectors: connectors.map(
-                ({ name, kind, endpointOrTarget, status }) => ({
-                  name,
-                  kind,
-                  endpointOrTarget,
-                  status,
-                }),
-              ),
-            }),
+            body: JSON.stringify(fields),
           }),
         },
       );
@@ -93,9 +101,19 @@ export function DeploymentActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={button} onClick={() => open("edit")}>
+      <button
+        type="button"
+        className={button}
+        onClick={() => open("edit")}
+        disabled={!currentDeployment && !accounts.length}
+      >
         {deployment ? "Edit deployment" : "New deployment"}
       </button>
+      {!currentDeployment && !accounts.length && (
+        <p className="self-center text-sm text-muted-foreground">
+          Create an account before adding a deployment.
+        </p>
+      )}
       {deployment && (
         <button type="button" className={button} onClick={() => open("delete")}>
           Delete deployment

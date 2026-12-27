@@ -165,7 +165,7 @@ export async function updateUseCase(
     );
     const resetDeployment =
       accountId &&
-      accountId !== current.accountId &&
+      accountId.toLowerCase() !== current.accountId &&
       fields.deploymentId === undefined;
     const [updated] = await tx
       .update(useCases)

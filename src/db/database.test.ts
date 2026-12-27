@@ -151,6 +151,11 @@ it.skipIf(!connectionString)(
         await expect(
           updateUseCase(safety.id, { deploymentId: topology!.id }),
         ).resolves.toMatchObject({ deployment: { name: "New topology" } });
+        const uppercaseAccountId = safety.accountId.toUpperCase();
+        expect(uppercaseAccountId).not.toBe(safety.accountId);
+        await expect(
+          updateUseCase(safety.id, { accountId: uppercaseAccountId }),
+        ).resolves.toMatchObject({ deploymentId: topology!.id });
         const otherUseCase = first[2].find(
           ({ accountId }) => accountId !== safety.accountId,
         )!;

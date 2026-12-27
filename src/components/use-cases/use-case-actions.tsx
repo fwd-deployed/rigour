@@ -9,6 +9,7 @@ import {
   type UseCaseFields,
 } from "@/lib/use-cases";
 import { tooltip } from "@/lib/tooltip";
+import { disambiguateOptions } from "@/lib/quick-add-options";
 
 type Option = { id: string; name: string };
 type EditableUseCase = UseCaseFields & { id: string };
@@ -197,13 +198,15 @@ export function UseCaseActions({
                     onChange={(event) => setDeploymentId(event.target.value)}
                   >
                     <option value="">No deployment</option>
-                    {deployments
-                      .filter((option) => option.accountId === accountId)
-                      .map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.name}
-                        </option>
-                      ))}
+                    {disambiguateOptions(
+                      deployments
+                        .filter((option) => option.accountId === accountId)
+                        .map(({ id, name }) => ({ id, label: name })),
+                    ).map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="text-sm font-medium">

@@ -15,6 +15,7 @@ import {
   deploymentFacets,
 } from "@/lib/deployment-topology";
 import { currentUser } from "@/lib/session";
+import { getUseCase } from "@/lib/use-case-store";
 
 export default async function DeploymentDetail({
   params,
@@ -25,7 +26,11 @@ export default async function DeploymentDetail({
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const deployment = await getDeployment(id);
-  if (!deployment) notFound();
+  if (!deployment) {
+    const useCase = await getUseCase(id);
+    if (useCase) redirect(`/use-cases/${useCase.id}`);
+    notFound();
+  }
   const useCases = await listDeploymentUseCases(id, deployment.accountId);
   return (
     <>

@@ -47,3 +47,29 @@ export const connectorFields = [
   ["endpointOrTarget", "Endpoint or target"],
   ["status", "Status"],
 ] as const;
+
+export function readDeploymentFormFields(
+  form: FormData,
+  connectors: DeploymentConnector[],
+  initial?: Record<string, unknown> & { connectors: DeploymentConnector[] },
+) {
+  const fields = Object.fromEntries(
+    [...form].filter(
+      ([key, value]) =>
+        !initial ||
+        value !== String(initial[key] ?? "").replace(/\r\n?/g, "\n"),
+    ),
+  );
+  const toFields = (items: DeploymentConnector[]) =>
+    items.map(({ name, kind, endpointOrTarget, status }) => ({
+      name,
+      kind,
+      endpointOrTarget,
+      status,
+    }));
+  const current = toFields(connectors);
+  return !initial ||
+    JSON.stringify(current) !== JSON.stringify(toFields(initial.connectors))
+    ? { ...fields, connectors: current }
+    : fields;
+}
