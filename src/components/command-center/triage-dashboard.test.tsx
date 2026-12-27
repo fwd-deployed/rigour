@@ -18,6 +18,7 @@ it.each([
           blockers: [],
           quietAccounts: [],
           goLives: [],
+          calls: [],
         }}
         scope={scope}
       />,

@@ -1,0 +1,19 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./auth";
+
+test("sync the mock calendar into Upcoming Calls", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Integrations" }).click();
+  await page.getByRole("button", { name: "Sync calendar" }).click();
+  await expect(
+    page.getByText("Synced 3 events; 2 matched an account."),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Command Center" }).first().click();
+  const calls = page.getByRole("region", { name: "Upcoming Calls" });
+  await expect(calls.getByText("Northstar eval review")).toBeVisible();
+  await expect(calls.getByText("With Priya Rao")).toBeVisible();
+  await expect(
+    calls.getByRole("link", { name: "Northstar Health" }),
+  ).toBeVisible();
+});

@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
+import { UpcomingCalls } from "./upcoming-calls";
 import { HealthStatus } from "@/components/accounts/account-display";
 import {
   UseCaseLink,
@@ -305,6 +306,7 @@ export function TriageDashboard({
           </li>
         ))}
       </ul>
+      <UpcomingCalls calls={data.calls} />
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <QueueGroup
           title="Triage Queue"

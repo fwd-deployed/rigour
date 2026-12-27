@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
+import { CalendarCard } from "@/components/integrations/calendar-card";
 import { SlackPanel } from "@/components/integrations/slack-panel";
 import { TrackerCard } from "@/components/integrations/tracker-card";
+import { calendarMode } from "@/lib/calendar";
+import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { currentUser } from "@/lib/session";
 import { slackPages } from "@/lib/slack-api";
@@ -34,12 +37,15 @@ export default async function Integrations({
   searchParams: Promise<{ slack?: string }>;
 }) {
   if (!(await currentUser())) redirect("/login");
-  const [{ slack }, connections, mappings, accounts] = await Promise.all([
-    searchParams,
-    listSlackConnections(),
-    listChannelMappings(),
-    listUseCaseAccounts(),
-  ]);
+  const [{ slack }, connections, mappings, accounts, calls] = await Promise.all(
+    [
+      searchParams,
+      listSlackConnections(),
+      listChannelMappings(),
+      listUseCaseAccounts(),
+      countCalendarEvents(),
+    ],
+  );
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
       const channels = await availableChannels(id);
@@ -82,7 +88,8 @@ export default async function Integrations({
           Integrations
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Bring customer conversations and tracker status into their accounts.
+          Bring customer conversations, meetings, and tracker status into their
+          accounts.
         </p>
       </header>
       {slack && (
@@ -102,6 +109,7 @@ export default async function Integrations({
           (name) => !process.env[name],
         )}
       />
+      <CalendarCard mode={calendarMode()} matched={calls} />
       <TrackerCard
         mode={trackerMode()}
         trackers={(

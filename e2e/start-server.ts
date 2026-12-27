@@ -73,6 +73,7 @@ async function main() {
             LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",
             GITHUB_WEBHOOK_SECRET: "e2e-github-secret",
             TRACKER_SYNC_MODE: "mock",
+            CALENDAR_SYNC_MODE: "mock",
             SLACK_BASE_URL: "http://127.0.0.1:3023",
             SLACK_SIGNING_SECRET: signingSecret,
             SLACK_CLIENT_ID: "mock-client",

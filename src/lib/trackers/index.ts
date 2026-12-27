@@ -1,5 +1,6 @@
 import type { AskFields } from "../asks";
-import type { IntegrationAdapter, Transport } from "./adapter";
+import type { Transport } from "../integration-adapter";
+import type { TrackerAdapter } from "./adapter";
 import { createGitHubAdapter } from "./github";
 import { createLinearAdapter } from "./linear";
 import { mockGitHub, mockLinear } from "./mock";
@@ -22,8 +23,8 @@ function live(variable: string): Transport {
 }
 
 export function trackerAdapter(
-  provider: IntegrationAdapter["provider"],
-): IntegrationAdapter {
+  provider: TrackerAdapter["provider"],
+): TrackerAdapter {
   const isLive = trackerMode() === "live";
   return provider === "linear"
     ? createLinearAdapter(isLive ? live("LINEAR_API_KEY") : mockLinear)

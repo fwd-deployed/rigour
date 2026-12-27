@@ -1,11 +1,6 @@
 import type { AskFields } from "../asks";
-import {
-  type IntegrationAdapter,
-  parseLink,
-  readJson,
-  type Transport,
-  validDate,
-} from "./adapter";
+import { readJson, type Transport } from "../integration-adapter";
+import { type TrackerAdapter, parseLink, validDate } from "./adapter";
 import { matchesSignature } from "./signature";
 
 const endpoint = "https://api.linear.app/graphql";
@@ -41,7 +36,7 @@ function linkKey(url: string) {
     : null;
 }
 
-export function createLinearAdapter(transport: Transport): IntegrationAdapter {
+export function createLinearAdapter(transport: Transport): TrackerAdapter {
   return {
     provider: "linear",
     linkKey,

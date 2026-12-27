@@ -1,4 +1,5 @@
 import type { AskFields } from "../asks";
+import type { IntegrationAdapter } from "../integration-adapter";
 
 export type CompletedItem = {
   key: string;
@@ -7,20 +8,15 @@ export type CompletedItem = {
   actorEmail?: string;
 };
 
-export interface IntegrationAdapter {
-  provider: "linear" | "github";
+export interface TrackerAdapter extends IntegrationAdapter<
+  "linear" | "github"
+> {
   /** Identifies the tracker item an ask links to, or null for other URLs. */
   linkKey(url: string): string | null;
   verifyWebhook(headers: Headers, body: string, secret: string): boolean;
   completedItem(headers: Headers, payload: unknown): CompletedItem | null;
   pushStatus(url: string, status: AskFields["status"]): Promise<void>;
 }
-
-/** The network seam: mock and live modes differ only in how requests are sent. */
-export type Transport = (url: string) => {
-  fetch: typeof fetch;
-  token: string;
-};
 
 export function parseLink(url: string, host: string) {
   try {
@@ -36,9 +32,4 @@ export function parseLink(url: string, host: string) {
 export function validDate(value: unknown) {
   const date = new Date(typeof value === "string" ? value : "");
   return Number.isNaN(date.getTime()) ? new Date() : date;
-}
-
-export async function readJson(response: Response) {
-  if (!response.ok) throw new Error(`Request failed (${response.status}).`);
-  return response.json();
 }
