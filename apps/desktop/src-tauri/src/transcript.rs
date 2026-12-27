@@ -43,6 +43,8 @@ pub struct Transcript {
     // Everything settled on the bound call, kept for its write-up.
     record: Vec<Said>,
     recorded: usize,
+    // Set while a call is selected. Speech outside one is never recorded.
+    recording: bool,
     entries: VecDeque<Entry>,
     errors: Vec<(SourceName, String)>,
     next_id: u64,
@@ -63,6 +65,9 @@ impl Transcript {
     }
 
     fn note(&mut self, source: SourceName, text: &str) {
+        if !self.recording {
+            return;
+        }
         let said = Said {
             speaker: match source {
                 SourceName::Microphone => "you",
@@ -135,6 +140,12 @@ impl Transcript {
             self.take_record();
         }
         self.call = Some(call.into());
+        self.recording = true;
+    }
+
+    /// Stops recording while no call is selected.
+    pub fn unbind(&mut self) {
+        self.recording = false;
     }
 
     pub fn clear(&mut self) {
@@ -247,6 +258,18 @@ mod tests {
         let record = transcript.take_record();
         assert_eq!(record.len(), 2);
         assert_eq!((record[0].speaker, record[1].speaker), ("them", "you"));
+        assert!(transcript.take_record().is_empty());
+    }
+
+    #[test]
+    fn records_nothing_outside_a_call() {
+        let mut transcript = Transcript::default();
+        transcript.push(SourceName::System, "Before any call.", true, 0);
+        transcript.bind("one");
+        assert!(transcript.take_record().is_empty());
+        transcript.unbind();
+        transcript.push(SourceName::System, "Between calls.", true, 0);
+        transcript.bind("two");
         assert!(transcript.take_record().is_empty());
     }
 }

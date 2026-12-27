@@ -177,8 +177,9 @@ async fn active_call(app: State<'_, App>, pick: Option<String>) -> Result<CallSt
             end_call(&app, previous);
         }
     }
-    if let Some(call) = &current {
-        app.transcript.lock().unwrap().bind(&call.id);
+    match &current {
+        Some(call) => app.transcript.lock().unwrap().bind(&call.id),
+        None => app.transcript.lock().unwrap().unbind(),
     }
     *bound = current.clone();
     Ok(CallState { calls, current })
