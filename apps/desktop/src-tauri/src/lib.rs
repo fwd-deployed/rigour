@@ -5,12 +5,15 @@ mod stt;
 mod transcript;
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use audio::{Capture, CaptureStatus};
 use auth::Session;
-use calls::{Call, Card};
+use calls::{Call, Card, PendingCloseout};
 use serde::Serialize;
-use tauri::State;
+use tauri::async_runtime::JoinHandle;
+use tauri::{Manager, State};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tokio::sync::mpsc;
 use transcript::Transcript;
 
@@ -24,6 +27,22 @@ struct App {
     capture: Mutex<Option<Capture>>,
     transcript: Arc<Mutex<Transcript>>,
     call: Mutex<Option<Call>>,
+    // Transcription still running, which a write-up waits for.
+    transcribing: Mutex<Vec<JoinHandle<()>>>,
+    closeouts: Mutex<Vec<PendingCloseout>>,
+    // Held while writing up, so that one call isn't sent twice at once.
+    writing: tokio::sync::Mutex<()>,
+}
+
+/// Queues what was said on `call` to be written up.
+fn end_call(app: &App, call: &Call) {
+    let lines = app.transcript.lock().unwrap().take_record();
+    if !lines.is_empty() {
+        app.closeouts
+            .lock()
+            .unwrap()
+            .push(PendingCloseout::new(call, stt::now_ms(), lines));
+    }
 }
 
 #[tauri::command]
@@ -61,6 +80,7 @@ fn sign_out(app: &App) {
     *app.capture.lock().unwrap() = None;
     *app.call.lock().unwrap() = None;
     app.transcript.lock().unwrap().clear();
+    app.closeouts.lock().unwrap().clear();
 }
 
 fn status(capture: &Option<Capture>) -> CaptureStatus {
@@ -88,7 +108,8 @@ async fn start_capture(
             let (send, receive) = mpsc::channel(AUDIO_BACKLOG);
             let output = stt::Output::new(app.transcript.clone(), source);
             if let Ok(engine) = stt::engine(settings.clone(), &env) {
-                tauri::async_runtime::spawn(stt::run(engine, receive, output));
+                let task = tauri::async_runtime::spawn(stt::run(engine, receive, output));
+                app.transcribing.lock().unwrap().push(task);
             }
             send
         });
@@ -151,8 +172,14 @@ async fn active_call(app: State<'_, App>, pick: Option<String>) -> Result<CallSt
     }
     let mut bound = app.call.lock().unwrap();
     let current = calls::choose(&calls, bound.as_ref(), pick.as_deref(), listening);
-    if let Some(call) = &current {
-        app.transcript.lock().unwrap().bind(&call.id);
+    if let Some(previous) = bound.as_ref() {
+        if current.as_ref().is_none_or(|call| call.id != previous.id) {
+            end_call(&app, previous);
+        }
+    }
+    match &current {
+        Some(call) => app.transcript.lock().unwrap().bind(&call.id),
+        None => app.transcript.lock().unwrap().unbind(),
     }
     *bound = current.clone();
     Ok(CallState { calls, current })
@@ -198,9 +225,110 @@ async fn queue_ask(app: State<'_, App>, ask: serde_json::Value) -> Result<(), St
     auth::create_ask(&session, &ask).await
 }
 
+#[tauri::command]
+async fn quick_query(app: State<'_, App>, question: String) -> Result<serde_json::Value, String> {
+    let session = app.session.lock().unwrap().clone();
+    let Some(session) = session else {
+        return Err("Sign in to ask.".into());
+    };
+    let account = app
+        .call
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|call| call.account.id.clone());
+    auth::quick_query(&session, account.as_deref(), &question).await
+}
+
+#[derive(Serialize)]
+struct Closeout {
+    items: u64,
+    /// Calls still waiting to be written up.
+    left: usize,
+}
+
+/// Removes a saved write-up. A refused one goes to the back, so that it can't
+/// hold up the calls behind it.
+fn settle<T>(
+    queue: &mut Vec<PendingCloseout>,
+    key: &str,
+    saved: Result<T, String>,
+) -> Result<T, String> {
+    if let Some(index) = queue.iter().position(|item| item.key == key) {
+        let item = queue.remove(index);
+        if saved.is_err() {
+            queue.push(item);
+        }
+    }
+    saved
+}
+
+/// Writes up one finished call. A failure keeps it for another try.
+#[tauri::command]
+async fn close_out(app: State<'_, App>) -> Result<Option<Closeout>, String> {
+    let _writing = app.writing.lock().await;
+    let stopped = app.capture.lock().unwrap().is_none();
+    if stopped {
+        // The last words are still being transcribed.
+        let tasks = std::mem::take(&mut *app.transcribing.lock().unwrap());
+        for task in tasks {
+            let _ = tokio::time::timeout(Duration::from_secs(15), task).await;
+        }
+        let call = app.call.lock().unwrap().clone();
+        // Unless listening started again meanwhile.
+        if let Some(call) = call.filter(|_| app.capture.lock().unwrap().is_none()) {
+            end_call(&app, &call);
+        }
+    }
+    let session = app.session.lock().unwrap().clone();
+    let pending = app.closeouts.lock().unwrap().first().cloned();
+    let (Some(session), Some(pending)) = (session, pending) else {
+        return Ok(None);
+    };
+    let saved = auth::close_out(&session, &pending).await;
+    let mut closeouts = app.closeouts.lock().unwrap();
+    let saved = settle(&mut closeouts, &pending.key, saved)?;
+    Ok(Some(Closeout {
+        items: saved["items"].as_u64().unwrap_or(0),
+        left: closeouts.len(),
+    }))
+}
+
+// Cmd+Shift+Space on macOS, Ctrl+Shift+Space elsewhere.
+fn query_shortcut() -> Shortcut {
+    let primary = if cfg!(target_os = "macos") {
+        Modifiers::SUPER
+    } else {
+        Modifiers::CONTROL
+    };
+    Shortcut::new(Some(primary | Modifiers::SHIFT), Code::Space)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(App::default())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                        let _ = window.eval("window.dispatchEvent(new Event('rigour-query'))");
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            // Another app may own the shortcut; it still works inside the window.
+            if let Err(error) = app.global_shortcut().register(query_shortcut()) {
+                eprintln!("Could not register the query shortcut: {error}");
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             login,
             session,
@@ -212,7 +340,9 @@ pub fn run() {
             transcript,
             active_call,
             context_cards,
-            queue_ask
+            queue_ask,
+            quick_query,
+            close_out
         ])
         .run(tauri::generate_context!())
         .expect("Rigour Live could not start");
@@ -220,6 +350,25 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_write_up_does_not_hold_up_the_rest() {
+        let pending = |key: &str| PendingCloseout {
+            key: key.into(),
+            account_id: "account".into(),
+            use_case_id: None,
+            title: "Call".into(),
+            ended_at: 0,
+            lines: Vec::new(),
+        };
+        let mut queue = vec![pending("one"), pending("two")];
+        assert!(settle::<()>(&mut queue, "one", Err("Gone.".into())).is_err());
+        assert_eq!(queue[0].key, "two");
+        assert!(settle(&mut queue, "two", Ok(())).is_ok());
+        assert_eq!((queue.len(), queue[0].key.as_str()), (1, "one"));
+    }
+
     #[test]
     fn overlay_window_is_protected_and_floating() {
         let config: serde_json::Value =

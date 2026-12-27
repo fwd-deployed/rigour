@@ -363,6 +363,40 @@ export const contextChunks = pgTable(
   ],
 );
 
+// What a finished call proposes. Nothing reaches the CRM until approved.
+export const callCloseouts = pgTable("call_closeouts", {
+  id: uuid().defaultRandom().primaryKey(),
+  /** Sent by the caller, so that a retry doesn't draft the call twice. */
+  key: uuid().notNull().unique(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamps().createdAt,
+});
+
+export const closeoutItems = pgTable(
+  "closeout_items",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    closeoutId: uuid("closeout_id")
+      .notNull()
+      .references(() => callCloseouts.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    type: text({ enum: ["call", "ask", "follow_up", "feedback"] }).notNull(),
+    /** The body the record's own API accepts. */
+    body: jsonb().$type<Record<string, string | null>>().notNull(),
+    status: text({ enum: ["pending", "approved", "dismissed"] })
+      .default("pending")
+      .notNull(),
+    ...timestamps(),
+  },
+  (table) => [index("closeout_items_closeout_idx").on(table.closeoutId)],
+);
+
 // A single row of workspace overrides; empty fields follow the environment.
 export const aiSettings = pgTable("ai_settings", {
   id: integer().primaryKey(),

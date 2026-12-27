@@ -10,6 +10,8 @@ import {
   SttForm,
   TranscriptPanel,
 } from "./app";
+import { CloseoutPanel } from "./closeout";
+import { AnswerView, isQueryShortcut } from "./query-bar";
 import { bridge, errorText, type Invoke } from "./bridge";
 
 describe("desktop overlay UI", () => {
@@ -132,12 +134,52 @@ describe("desktop overlay UI", () => {
     expect(markup).toContain('aria-label="Dismiss new"');
   });
 
+  it("recognises the query shortcut for each platform", () => {
+    const press = { code: "Space", shiftKey: true };
+    const meta = { ...press, metaKey: true, ctrlKey: false };
+    const ctrl = { ...press, metaKey: false, ctrlKey: true };
+    expect(isQueryShortcut(meta, true)).toBe(true);
+    expect(isQueryShortcut(ctrl, true)).toBe(false);
+    expect(isQueryShortcut(ctrl, false)).toBe(true);
+    expect(isQueryShortcut({ ...ctrl, shiftKey: false }, false)).toBe(false);
+  });
+
+  it("shows a cited answer and the state of a write-up", () => {
+    const answer = renderToStaticMarkup(
+      <AnswerView
+        answer={{
+          answer: "Production uses PrivateLink [1].",
+          citations: [
+            { number: 1, sourceType: "deployment", excerpt: "PrivateLink" },
+          ],
+        }}
+      />,
+    );
+    expect(answer).toContain("PrivateLink [1].");
+    expect(answer).toContain("[1] PrivateLink");
+    const panel = (state: Parameters<typeof CloseoutPanel>[0]["state"]) =>
+      renderToStaticMarkup(
+        <CloseoutPanel
+          state={state}
+          server="https://rigour.example"
+          onRetry={() => {}}
+        />,
+      );
+    expect(panel({ status: "idle" })).toBe("");
+    expect(panel({ status: "ready", items: 3 })).toContain("/closeouts");
+    expect(panel({ status: "failed", error: "Offline." })).toContain(
+      "Retry closeout",
+    );
+  });
+
   it("maps calls to Tauri commands", async () => {
     const invoke = vi.fn().mockResolvedValue(null);
     const api = bridge(invoke as Invoke);
     await api.login("https://rigour.test", "a@b.test", "secret");
     await api.startCapture({ provider: "deepgram" });
     await api.activeCall("event");
+    await api.quickQuery("retry limit?");
+    await api.closeOut();
     await api.contextCards(true);
     await api.queueAsk({ title: "SCIM" });
     expect(invoke.mock.calls).toEqual([
@@ -151,6 +193,8 @@ describe("desktop overlay UI", () => {
       ],
       ["start_capture", { settings: { provider: "deepgram" } }],
       ["active_call", { pick: "event" }],
+      ["quick_query", { question: "retry limit?" }],
+      ["close_out"],
       ["context_cards", { model: true }],
       ["queue_ask", { ask: { title: "SCIM" } }],
     ]);

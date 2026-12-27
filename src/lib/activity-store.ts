@@ -58,8 +58,12 @@ export type ActivityDetails = Awaited<
 
 export class InvalidActivity extends Error {}
 
-export function createActivity(fields: ActivityCreate, authorId: string) {
-  return database().transaction(async (tx) => {
+export function createActivity(
+  fields: ActivityCreate,
+  authorId: string,
+  db: Pick<ReturnType<typeof database>, "transaction"> = database(),
+) {
+  return db.transaction(async (tx) => {
     const occurredAt = fields.occurredAt
       ? sql`${fields.occurredAt.toISOString()}::timestamptz`
       : sql`now()`;

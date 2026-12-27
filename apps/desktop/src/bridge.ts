@@ -50,6 +50,12 @@ export type Card = {
 };
 export type CallCards = { callId: string; cards: Card[] };
 
+export type Answer = {
+  answer: string;
+  citations: { number: number; sourceType: string; excerpt: string }[];
+};
+export type Closeout = { items: number; left: number };
+
 export type Invoke = <T>(
   command: string,
   args?: Record<string, unknown>,
@@ -67,6 +73,9 @@ export function bridge(invoke: Invoke) {
     captureStatus: () => invoke<CaptureStatus>("capture_status"),
     sttDefaults: () => invoke<SttDefaults>("stt_defaults"),
     transcript: () => invoke<Transcript>("transcript"),
+    quickQuery: (question: string) =>
+      invoke<Answer>("quick_query", { question }),
+    closeOut: () => invoke<Closeout | null>("close_out"),
     contextCards: (model: boolean) =>
       invoke<CallCards | null>("context_cards", { model }),
     queueAsk: (ask: NonNullable<Card["ask"]>) =>

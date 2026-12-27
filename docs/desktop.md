@@ -82,6 +82,32 @@ Matching happens twice:
 
 Cards are suggestions: both can miss things and raise false alarms. Status is what Rigour last synced from Linear or GitHub, and Slack decisions are those logged as **Slack Decision** activities or indexed messages that mention a decision.
 
+## Quick question
+
+Press **Cmd+Shift+Space** (**Ctrl+Shift+Space** off macOS), type a question and press Enter. The window comes to the front even when another app has focus; **Esc** closes the bar. `POST /api/live/query` answers through the Context Agent, scoped to the current call's account, or the whole workspace when no call is selected. The answer is cut to two sentences or about 240 characters, with up to three cited sources. It never drafts or writes anything.
+
+Speed depends on the configured model. With local Ollama on a CPU-only machine an answer can take tens of seconds, too slow to use mid-call.
+
+On Linux, window managers may open the bar but leave keyboard focus in the other app (KDE does), so click the window before typing. If another app already owns the shortcut, or your desktop (for example Wayland) doesn't allow global shortcuts, it works only while the Rigour Live window has focus.
+
+## Call closeout
+
+A call ends when you press **Stop listening**, or when the selected call changes. The app then sends everything said on it to `POST /api/live/closeouts`, and the workspace's configured model drafts a `Call` activity, Asks (with who they wait on), Follow-ups (with a due date, three days out if none was said) and Product Feedback. With `LLM_PROVIDER=mock`, fixed phrase rules stand in for the model.
+
+Nothing reaches the account until you approve it under **Call Closeouts** (`/closeouts`) in Rigour. Each item is approved or dismissed once:
+
+| Item             | Approving it adds                                      |
+| ---------------- | ------------------------------------------------------ |
+| Call activity    | a `Call` on the account timeline                       |
+| Follow-up        | a `Follow-up` with its due date                        |
+| Ask              | an open Ask, and a `Note` on the timeline linking it   |
+| Product feedback | a `Product Feedback` Ask, and a `Note` on the timeline |
+
+- Only calls matched to an account are written up. Stopping and starting again during one call produces two closeouts.
+- A failed write-up stays in the app with **Retry closeout**. It is lost if you sign out or quit first.
+- The app keeps up to about 250,000 characters of a call; beyond that the oldest lines are dropped.
+- Other tools can trigger a closeout by posting `{ "key": "<uuid>", "accountId": "…", "title": "…", "lines": [{ "speaker": "them", "text": "…" }] }` (optionally `useCaseId`, and `endedAt` in milliseconds if the call ended earlier) with a session cookie. Repeating a `key` does not draft the call twice.
+
 ## Screen sharing
 
 The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on macOS. **Do not assume this hides the window from your meeting app.** On macOS 15 and later, apps that capture the screen with ScreenCaptureKit can include it anyway. Before relying on it, share your screen in a test Zoom or Meet call and check what the other side sees.
@@ -90,7 +116,8 @@ The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on ma
 
 - Audio is captured only after you press **Start listening**, and stops on **Stop listening**, **Sign out** or quit.
 - Audio is held in memory only until it is transcribed, and is never written to disk. It leaves this computer only if you choose Deepgram or point Whisper at another server.
-- The transcript is kept in the app's memory for 10 minutes and discarded on sign out or quit.
+- The transcript on screen covers the last 10 minutes. The whole call is also kept in memory until it is written up, and both are discarded on sign out or quit.
+- When a call ends, its transcript is sent to the workspace and passed to the configured model. The workspace saves the drafts, which can quote what was said, not the transcript.
 - While a call is selected, recent transcript lines are sent to the workspace for context cards. The workspace does not store them, but passes them to its configured model: if that is Anthropic or OpenAI, the text leaves your infrastructure. The text of a queued ask, including the line that raised it, is saved.
 - macOS asks for microphone and system audio recording permission on first use. If a meter stays flat, check System Settings → Privacy & Security.
 - If the default output device also has a microphone (some headsets), system audio is refused for it. Choose another output.
@@ -99,7 +126,7 @@ The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on ma
 
 ## Sign-in
 
-The app calls `POST /api/auth/login` and `GET /api/auth/me`, the same endpoints as the web app, `GET /api/calendar/active`, `POST /api/live/context` and `POST /api/asks`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
+The app calls `POST /api/auth/login` and `GET /api/auth/me`, the same endpoints as the web app, `GET /api/calendar/active`, `POST /api/live/context`, `POST /api/live/query`, `POST /api/live/closeouts` and `POST /api/asks`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
 
 ## Tests
 
