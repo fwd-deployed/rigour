@@ -19,6 +19,21 @@ function render(theme: Theme = "light") {
   );
 }
 
+it("shows complete account details inside the menu even for long identities", () => {
+  const name = "Alexandra Montgomery-Wellington Field Lead";
+  const email = "alexandra.montgomery-wellington@example.com";
+  const markup = renderToStaticMarkup(
+    <WorkspaceSidebar
+      user={{ id: "user-1", name, email }}
+      initialTheme="light"
+    />,
+  );
+  const menu = markup.slice(markup.indexOf('popover="auto"'));
+  expect(menu).toContain(`>${name}</p>`);
+  expect(menu).toContain(`>${email}</p>`);
+  expect(menu).not.toContain("truncate");
+});
+
 it("places the sole sign-out button inside a popover named by the account holder's name and email", () => {
   const markup = render();
   const target = markup.match(

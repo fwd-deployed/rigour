@@ -87,6 +87,10 @@ export function SidebarAccount({
         aria-label="Account actions"
         className="fixed inset-auto mb-2 w-60 rounded-lg border border-input bg-card p-1.5 text-foreground shadow-lg [position-area:top_span-right] [position-try-fallbacks:flip-block] not-supports-[position-area:top_span-right]:start-4 not-supports-[position-area:top_span-right]:bottom-16"
       >
+        <div className="mb-1 border-b border-border px-2 py-1.5 [overflow-wrap:anywhere]">
+          <p className="text-sm font-semibold">{user.name}</p>
+          <p className="text-xs text-muted-foreground">{user.email}</p>
+        </div>
         <button
           type="button"
           data-tooltip={switchLabel}
