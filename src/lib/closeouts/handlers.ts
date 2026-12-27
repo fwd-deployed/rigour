@@ -54,7 +54,7 @@ export function postCloseout(request: NextRequest) {
   return authenticated(
     request,
     "No closeout: check that the configured AI provider is running.",
-    async ({ key, accountId, useCaseId = null, title, lines }) => {
+    async ({ key, accountId, useCaseId = null, title, lines, endedAt }) => {
       const parsed = parseLines(lines);
       const name =
         typeof title === "string"
@@ -69,7 +69,13 @@ export function postCloseout(request: NextRequest) {
       if (!scope) return json({ error: "Account or use case not found." }, 404);
       const existing = await findCloseout(key);
       if (existing) return json(existing);
-      const endedAt = new Date();
+      // A retry says when the call really ended.
+      const now = Date.now();
+      const ended = new Date(
+        typeof endedAt === "number" && endedAt > 0 && endedAt < now
+          ? endedAt
+          : now,
+      );
       return json(
         await saveCloseout(
           {
@@ -77,9 +83,9 @@ export function postCloseout(request: NextRequest) {
             key,
             title: name,
             userId: await userId(request),
-            endedAt,
+            endedAt: ended,
           },
-          await extractCall(parsed, endedAt),
+          await extractCall(parsed, ended),
         ),
         201,
       );

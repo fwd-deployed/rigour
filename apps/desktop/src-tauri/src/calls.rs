@@ -36,16 +36,19 @@ pub struct PendingCloseout {
     pub account_id: String,
     pub use_case_id: Option<String>,
     pub title: String,
+    /// Milliseconds since 1970, so that a retry keeps the call's date.
+    pub ended_at: u64,
     pub lines: Vec<Said>,
 }
 
 impl PendingCloseout {
-    pub fn new(call: &Call, lines: Vec<Said>) -> Self {
+    pub fn new(call: &Call, ended_at: u64, lines: Vec<Said>) -> Self {
         Self {
             key: uuid::Uuid::new_v4().to_string(),
             account_id: call.account.id.clone(),
             use_case_id: call.use_case.as_ref().map(|item| item.id.clone()),
             title: call.title.clone(),
+            ended_at,
             lines,
         }
     }

@@ -192,6 +192,15 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     expect((await review(pending.items[0].id, "approve")).status).toBe(200);
   });
 
+  it("dates a retried call by when it ended", async () => {
+    await closeout({ endedAt: Date.parse("2026-03-02T10:00:00Z") });
+    const [pending] = await pendingCloseouts();
+    const [call] = pending.items;
+    const followUp = pending.items.find((item) => item.type === "follow_up")!;
+    expect(call.body.occurredAt).toBe("2026-03-02T10:00:00.000Z");
+    expect(followUp.body.dueAt).toBe("2026-03-05");
+  });
+
   it("records approved feedback as a Product Feedback ask", async () => {
     await closeout();
     const [pending] = await pendingCloseouts();

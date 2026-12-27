@@ -41,7 +41,7 @@ fn end_call(app: &App, call: &Call) {
         app.closeouts
             .lock()
             .unwrap()
-            .push(PendingCloseout::new(call, lines));
+            .push(PendingCloseout::new(call, stt::now_ms(), lines));
     }
 }
 
@@ -359,6 +359,7 @@ mod tests {
             account_id: "account".into(),
             use_case_id: None,
             title: "Call".into(),
+            ended_at: 0,
             lines: Vec::new(),
         };
         let mut queue = vec![pending("one"), pending("two")];

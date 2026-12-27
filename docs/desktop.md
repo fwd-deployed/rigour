@@ -106,7 +106,7 @@ Nothing reaches the account until you approve it under **Call Closeouts** (`/clo
 - Only calls matched to an account are written up. Stopping and starting again during one call produces two closeouts.
 - A failed write-up stays in the app with **Retry closeout**. It is lost if you sign out or quit first.
 - The app keeps up to about 250,000 characters of a call; beyond that the oldest lines are dropped.
-- Other tools can trigger a closeout by posting `{ "key": "<uuid>", "accountId": "…", "title": "…", "lines": [{ "speaker": "them", "text": "…" }] }` (optionally `useCaseId`) with a session cookie. Repeating a `key` does not draft the call twice.
+- Other tools can trigger a closeout by posting `{ "key": "<uuid>", "accountId": "…", "title": "…", "lines": [{ "speaker": "them", "text": "…" }] }` (optionally `useCaseId`, and `endedAt` in milliseconds if the call ended earlier) with a session cookie. Repeating a `key` does not draft the call twice.
 
 ## Screen sharing
 
