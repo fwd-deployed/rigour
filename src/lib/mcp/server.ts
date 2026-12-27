@@ -64,6 +64,8 @@ function pick<T extends { id: string }>(
   names: (item: T) => (string | null)[],
 ) {
   const wanted = reference.trim().toLowerCase();
+  if (!wanted)
+    throw new ToolError(`The ${kind} is blank. Name one, or leave it out.`);
   const found = items.filter(
     (item) =>
       item.id === wanted ||
@@ -89,7 +91,7 @@ async function findAccount(reference: string) {
 }
 
 async function findUseCase(accountId: string, reference: string | undefined) {
-  if (!reference) return null;
+  if (reference === undefined) return null;
   const items = await database()
     .select({ id: useCases.id, title: useCases.title })
     .from(useCases)
@@ -218,7 +220,8 @@ async function topologyOf(reference: string, environment?: string) {
 }
 
 async function search(query: string, reference: string | undefined) {
-  const account = reference ? await findAccount(reference) : undefined;
+  const account =
+    reference === undefined ? undefined : await findAccount(reference);
   const [chunks, records] = await Promise.all([
     retrieveContext({
       accountId: account?.id,

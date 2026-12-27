@@ -182,6 +182,24 @@ describe.skipIf(!connectionString)("MCP server", () => {
     expect(await db.select().from(schema.asks)).toHaveLength(before.length);
   });
 
+  it("refuses a blank account or use case instead of widening scope", async () => {
+    const before = await db.select().from(schema.asks);
+    for (const blank of ["", "  "]) {
+      const found = await call("search_context", {
+        query: "safety",
+        account: blank,
+      });
+      expect(found.error).toContain("account is blank");
+      const made = await call("create_ask", {
+        account: "Northstar Health",
+        useCase: blank,
+        title: "x",
+      });
+      expect(made.error).toContain("use case is blank");
+    }
+    expect(await db.select().from(schema.asks)).toHaveLength(before.length);
+  });
+
   it("refuses unknown, foreign-origin, and revoked credentials", async () => {
     const post = (headers: Record<string, string>) =>
       postMcp(new NextRequest(url, { method: "POST", headers, body: "{}" }));
