@@ -85,8 +85,13 @@ export async function getConnectionTokens(id: string) {
   };
 }
 
-export async function setSyncCursor(id: string, key: string, cursor: string) {
-  const [record] = await database()
+export async function setSyncCursor(
+  id: string,
+  key: string,
+  cursor: string,
+  db: Pick<ReturnType<typeof database>, "update"> = database(),
+) {
+  const [record] = await db
     .update(integrationConnections)
     .set({
       syncCursors: sql`${integrationConnections.syncCursors} || jsonb_build_object(${key}::text, ${cursor}::text)`,

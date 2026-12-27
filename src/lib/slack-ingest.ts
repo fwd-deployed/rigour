@@ -1,7 +1,6 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
 import { embedTexts } from "./embeddings";
-import { setSyncCursor } from "./integration-store";
 import {
   renderMessage,
   slackApi,
@@ -13,6 +12,7 @@ import {
 import {
   findChannelMapping,
   getSlackConnection,
+  saveChannelCursor,
   slackDatabase,
 } from "./slack-store";
 
@@ -203,7 +203,5 @@ export async function syncChannel(mappingId: string) {
     await ingestThread(target, message.thread_ts ?? message.ts);
     if (Number(activeAt) > Number(cursor)) cursor = activeAt;
   }
-  // Unmapping during the sync must not leave a cursor behind.
-  if (await findChannelMapping({ id: mappingId }))
-    await setSyncCursor(connection.id, channelId, cursor);
+  await saveChannelCursor(mappingId, cursor);
 }

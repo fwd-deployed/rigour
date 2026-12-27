@@ -13,6 +13,7 @@ import {
   deleteChannelMapping,
   listChannelMappings,
   listSlackConnections,
+  saveChannelCursor,
 } from "@/lib/slack-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
@@ -346,5 +347,16 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     expect(await listChannelMappings()).not.toContainEqual(
       expect.objectContaining({ id: mappingId }),
     );
+  });
+
+  it("leaves no cursor for a removed mapping", async () => {
+    const { mappingId } = await setup("CCURSOR");
+    await Promise.all([
+      saveChannelCursor(mappingId, "2"),
+      deleteChannelMapping(mappingId),
+    ]);
+    await saveChannelCursor(mappingId, "3");
+    const [connection] = await listSlackConnections();
+    expect(connection.syncCursors).not.toHaveProperty("CCURSOR");
   });
 });

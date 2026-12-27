@@ -7,7 +7,7 @@ import {
   slackCaptures,
   slackChannels,
 } from "@/db/schema";
-import { getConnectionTokens } from "./integration-store";
+import { getConnectionTokens, setSyncCursor } from "./integration-store";
 
 export function slackDatabase() {
   const db = getDb();
@@ -155,6 +155,19 @@ export function renameChannel(connectionId: string, from: string, to: string) {
           sql`jsonb_exists(${cursors}, ${from})`,
         ),
       );
+  });
+}
+
+// The share lock makes a concurrent removal wait, then clear this cursor.
+export function saveChannelCursor(mappingId: string, cursor: string) {
+  return slackDatabase().transaction(async (tx) => {
+    const [mapping] = await tx
+      .select()
+      .from(slackChannels)
+      .where(eq(slackChannels.id, mappingId))
+      .for("share");
+    if (mapping)
+      await setSyncCursor(mapping.connectionId, mapping.channelId, cursor, tx);
   });
 }
 
