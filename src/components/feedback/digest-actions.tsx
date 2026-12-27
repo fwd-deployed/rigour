@@ -3,9 +3,10 @@
 import { Check, Clipboard, Download, FileText } from "lucide-react";
 import { useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { tooltip } from "@/lib/tooltip";
 
 const button =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-primary hover:bg-secondary";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-semibold text-link hover:bg-secondary";
 
 export function DigestActions({
   markdown,
@@ -43,22 +44,33 @@ export function DigestActions({
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Markdown digest</h2>
+          <h2 className="font-semibold">Markdown Digest</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Share the current filtered results with the product team
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={() => void copy()}>
+          <button
+            type="button"
+            {...tooltip(
+              status === "copied" ? "Copied" : "Copy Markdown Digest",
+            )}
+            className={button}
+            onClick={() => void copy()}
+          >
             {status === "copied" ? (
               <Check aria-hidden className="size-4" />
             ) : (
               <Clipboard aria-hidden className="size-4" />
             )}
-            {status === "copied" ? "Copied" : "Copy Markdown Digest"}
           </button>
-          <button type="button" className={button} onClick={download}>
-            <Download aria-hidden className="size-4" /> Download .md
+          <button
+            type="button"
+            {...tooltip("Download .md")}
+            className={button}
+            onClick={download}
+          >
+            <Download aria-hidden className="size-4" />
           </button>
         </div>
       </div>
@@ -73,7 +85,7 @@ export function DigestActions({
         </p>
       )}
       <details ref={details} className="border-t border-border pt-3">
-        <summary className="w-fit cursor-pointer text-sm font-semibold text-primary hover:underline">
+        <summary className="w-fit cursor-pointer text-sm font-semibold text-link hover:underline">
           <FileText
             aria-hidden
             className="mr-1.5 inline size-4 align-text-bottom"

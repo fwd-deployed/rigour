@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { metadataBase } from "@/lib/metadata-base";
+import { currentTheme } from "@/lib/theme-server";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -45,9 +46,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0F3D33" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const theme = await currentTheme();
   return (
-    <html lang="en">
+    <html lang="en" className={theme === "dark" ? "dark" : undefined}>
       <body className={`${inter.variable} ${plusJakarta.variable} font-sans`}>
         {children}
       </body>

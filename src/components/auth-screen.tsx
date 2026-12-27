@@ -2,7 +2,6 @@ import Link from "next/link";
 import { AccountsIcon, DeploymentsIcon, ProductFeedbackIcon } from "./icons";
 import { BrandLogo } from "./brand";
 import { AuthForm } from "./auth-form";
-import { Badge } from "./ui/badge";
 
 const focus = [
   {
@@ -34,21 +33,15 @@ export function AuthScreen({
     <main className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col p-5 sm:p-8">
       <header className="mb-5 flex items-center justify-between gap-3">
         <BrandLogo />
-        <Badge variant="outline" className="bg-card">
-          Internal workspace
-        </Badge>
       </header>
-      <div className="grid flex-1 overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:grid-cols-[1fr_1.15fr]">
+      <div className="grid flex-1 overflow-hidden frame rounded-xl border bg-card md:grid-cols-[1fr_1.15fr]">
         <div className="flex items-center justify-center px-6 py-12 sm:px-10">
           <section aria-labelledby="auth-title" className="w-full max-w-sm">
-            <p className="mb-3 text-xs font-semibold tracking-[.16em] text-primary uppercase">
-              Workspace access
-            </p>
             <h1
               id="auth-title"
               className="font-display text-4xl font-semibold sm:text-5xl"
             >
-              {signup ? "Set up Rigour" : "Sign in to Rigour"}
+              {signup ? "Set Up Rigour" : "Sign In to Rigour"}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               {signup
@@ -66,7 +59,7 @@ export function AuthScreen({
                 <>
                   Already have an account?{" "}
                   <Link
-                    className="font-semibold text-primary underline underline-offset-4"
+                    className="font-semibold text-link underline underline-offset-4"
                     href="/login"
                   >
                     Sign in
@@ -76,7 +69,7 @@ export function AuthScreen({
                 <>
                   Setting up Rigour?{" "}
                   <Link
-                    className="font-semibold text-primary underline underline-offset-4"
+                    className="font-semibold text-link underline underline-offset-4"
                     href="/signup"
                   >
                     Create the first account
@@ -93,9 +86,6 @@ export function AuthScreen({
             className="hero-grid pointer-events-none absolute inset-0 -z-10"
             aria-hidden="true"
           />
-          <p className="mb-4 text-xs font-semibold tracking-[.16em] text-primary uppercase">
-            Built for Forward Deployed Engineers
-          </p>
           <p className="max-w-md font-display text-4xl leading-[1.06] font-semibold lg:text-5xl">
             Customer context and deployment work in one place.
           </p>
@@ -105,7 +95,7 @@ export function AuthScreen({
                 key={title}
                 className="flex items-start gap-3 rounded-xl border border-border bg-card/75 p-3.5"
               >
-                <span className="rounded-md bg-secondary p-2 text-primary">
+                <span className="rounded-md bg-secondary p-2 text-link">
                   <Icon aria-hidden className="size-4" />
                 </span>
                 <div>

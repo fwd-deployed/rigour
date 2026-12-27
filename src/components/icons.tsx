@@ -21,16 +21,6 @@ function Icon({ children, ...props }: IconProps & { children: ReactNode }) {
   );
 }
 
-export function CommandCenterIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="4" />
-      <path d="M3 9h18M8 9v11M12 16l2.5-2.5 2 1.5 1.5-2" />
-      <circle cx="7" cy="6.5" r=".8" fill="currentColor" stroke="none" />
-    </Icon>
-  );
-}
-
 export function AccountsIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -87,3 +77,40 @@ export function ProductFeedbackIcon(props: IconProps) {
     </Icon>
   );
 }
+
+function pixelIcon(path: string) {
+  return function PixelIcon(props: IconProps) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        shapeRendering="crispEdges"
+        {...props}
+      >
+        <path d={path} fillRule="evenodd" />
+      </svg>
+    );
+  };
+}
+
+export const CommandCenterPixelIcon = pixelIcon(
+  "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+);
+export const AccountsPixelIcon = pixelIcon(
+  "M4 10h2V8h2V6h2V4h4v2h2v2h2v2h2v10h-6v-6h-4v6H4zM10 8h4V6h-4zM6 12h2v6H6zM16 12h2v6h-2z",
+);
+export const ProductFeedbackPixelIcon = pixelIcon(
+  "M6 4h12v16H6zM8 8h8V6H8zM8 12h8v-2H8zM8 16h6v-2H8z",
+);
+export const DeploymentsPixelIcon = pixelIcon(
+  "M10 2h4v2h2v14H8V4h2zM10 7h4v4h-4zM6 12h2v6H4v-4h2zM16 12h2v2h2v4h-4zM10 19h4v2h-1v2h-2v-2h-1z",
+);
+export const WatchPixelIcon = pixelIcon(
+  "M8 4h8v2h2v2h2v8h-2v2h-2v2H8v-2H6v-2H4V8h2V6h2zM8 8H6v8h2v2h8v-2h2V8h-2V6H8zM10 8h2v4h4v2h-6z",
+);
+export const SearchPixelIcon = pixelIcon(
+  "M8 4h6v2h2v2h2v6h-2v2h-2v2H8v-2H6v-2H4V8h2V6h2zM8 8h6v6H8zM16 16h2v2h-2zM18 18h2v2h-2z",
+);

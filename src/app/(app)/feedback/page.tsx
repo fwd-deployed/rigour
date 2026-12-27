@@ -28,12 +28,13 @@ import {
 } from "@/lib/feedback";
 import { toSearchParams } from "@/lib/filter-query";
 import { currentUser } from "@/lib/session";
+import { tooltip } from "@/lib/tooltip";
 
 const priorityVariants = {
   P0: "danger",
   P1: "warning",
 } as const;
-const recordLink = "font-medium text-primary hover:underline";
+const recordLink = "font-medium text-link hover:underline";
 
 function trackerLabel(url: string) {
   const hostname = new URL(url).hostname;
@@ -64,10 +65,10 @@ export default async function Feedback({
   const generatedAt = new Date();
   const digest = generateFeedbackDigestMarkdown(items, filters, generatedAt);
   const metrics = [
-    { label: "Open feedback", value: stats.open, icon: MessageSquare },
-    { label: "Affected accounts", value: stats.accounts, icon: Layers3 },
+    { label: "Open Feedback", value: stats.open, icon: MessageSquare },
+    { label: "Affected Accounts", value: stats.accounts, icon: Layers3 },
     { label: "Urgent (P0/P1)", value: stats.urgent, icon: Flag },
-    { label: "Unlinked to tracker", value: stats.unlinked, icon: Link2Off },
+    { label: "Unlinked to Tracker", value: stats.unlinked, icon: Link2Off },
   ];
   const facets = [
     {
@@ -100,7 +101,7 @@ export default async function Feedback({
     },
     {
       name: "linked",
-      label: "Issue link",
+      label: "Issue Link",
       icon: Link2Off,
       value: filters.linked,
       options: Object.entries(issueLinkOptions).map(([value, label]) => ({
@@ -130,7 +131,7 @@ export default async function Feedback({
                 {value}
               </dd>
             </div>
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-primary">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-secondary text-link">
               <Icon aria-hidden className="size-4" />
             </span>
           </Card>
@@ -148,9 +149,9 @@ export default async function Feedback({
             {items.length} {items.length === 1 ? "ask" : "asks"}
           </span>
         </div>
-        <Card className="overflow-hidden">
+        <Card className="frame overflow-hidden">
           {items.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="rows divide-y divide-border">
               {items.map((item) => {
                 const issue = accountLinkOut(item.externalUrl);
                 const priorityVariant =
@@ -221,12 +222,12 @@ export default async function Feedback({
                     </div>
                     {issue && (
                       <a
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-primary hover:bg-secondary"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold text-link hover:bg-secondary"
                         href={issue}
+                        {...tooltip(trackerLabel(issue))}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {trackerLabel(issue)}{" "}
                         <ArrowUpRight aria-hidden className="size-3.5" />
                       </a>
                     )}

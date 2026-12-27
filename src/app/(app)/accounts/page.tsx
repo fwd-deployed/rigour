@@ -20,9 +20,9 @@ const columns = [
   "Account",
   "Tier",
   "Health",
-  "FDE owner",
+  "FDE Owner",
   "ARR",
-  "Last activity",
+  "Last Activity",
   "Actions",
 ];
 
@@ -62,7 +62,7 @@ export default async function Accounts({
     },
     {
       name: "owner",
-      label: "FDE owner",
+      label: "FDE Owner",
       icon: User,
       value: filters.owner,
       options: owners.map(({ id, name }) => ({ value: id, label: name })),
@@ -96,7 +96,7 @@ export default async function Accounts({
         </p>
         <p>Quiet: No activity in over 7 days</p>
       </div>
-      <Card className="overflow-hidden">
+      <Card className="frame overflow-hidden">
         {accounts.length ? (
           <div className="min-w-0 max-w-full overflow-x-auto">
             <table
@@ -116,7 +116,7 @@ export default async function Accounts({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="rows divide-y divide-border">
                 {accounts.map((account) => (
                   <tr
                     key={account.id}
@@ -124,7 +124,7 @@ export default async function Accounts({
                   >
                     <th scope="row" className="px-3 py-3 ps-4 font-normal">
                       <Link
-                        className="block font-semibold text-foreground hover:text-primary hover:underline"
+                        className="block font-semibold text-foreground hover:text-link hover:underline"
                         href={`/accounts/${account.id}`}
                       >
                         {account.name}
@@ -163,7 +163,7 @@ export default async function Accounts({
           <div className="px-5 py-12 text-center">
             <AccountsIcon
               aria-hidden
-              className="mx-auto mb-3 size-6 text-primary"
+              className="mx-auto mb-3 size-6 text-link"
             />
             <h2 className="font-semibold">
               {filtered ? "No accounts match these filters" : "No accounts yet"}

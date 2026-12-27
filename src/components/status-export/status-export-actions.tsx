@@ -3,9 +3,10 @@
 import { Check, Clipboard, Download, FileText, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { loadStatusExport } from "@/lib/status-export-action";
+import { tooltip } from "@/lib/tooltip";
 
 const button =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-primary hover:bg-secondary disabled:opacity-50";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-link hover:bg-secondary disabled:opacity-50";
 
 export function StatusExportActions({
   kind,
@@ -61,11 +62,12 @@ export function StatusExportActions({
     <>
       <button
         type="button"
+        {...tooltip("Export Status")}
         className={button}
         disabled={loading}
         onClick={() => void preview()}
       >
-        <FileText aria-hidden className="size-4" /> Export Status
+        <FileText aria-hidden className="size-4" />
       </button>
       <dialog
         ref={dialog}
@@ -75,7 +77,7 @@ export function StatusExportActions({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id={titleId} className="font-display text-xl font-semibold">
-              Markdown status export
+              Markdown Status Export
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Preview the exact Markdown before sharing it with your team.
@@ -84,7 +86,7 @@ export function StatusExportActions({
           <form method="dialog">
             <button
               type="submit"
-              aria-label="Close preview"
+              {...tooltip("Close", "Close preview")}
               className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
             >
               <X aria-hidden className="size-4" />
@@ -108,20 +110,23 @@ export function StatusExportActions({
                 type="button"
                 className={button}
                 onClick={() => void copy(report.markdown)}
+                {...tooltip(
+                  copyStatus === "copied" ? "Copied" : "Copy Markdown",
+                )}
               >
                 {copyStatus === "copied" ? (
                   <Check aria-hidden className="size-4" />
                 ) : (
                   <Clipboard aria-hidden className="size-4" />
                 )}
-                {copyStatus === "copied" ? "Copied" : "Copy Markdown"}
               </button>
               <button
                 type="button"
                 className={button}
                 onClick={() => download(report.markdown, report.filename)}
+                {...tooltip("Download .md")}
               >
-                <Download aria-hidden className="size-4" /> Download .md
+                <Download aria-hidden className="size-4" />
               </button>
             </div>
             {copyStatus === "copied" && (

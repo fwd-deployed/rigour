@@ -8,6 +8,8 @@ import {
   Check,
   Flag,
   MoonStar,
+  Plus,
+  User,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +20,8 @@ import {
   DeploymentLink,
   GoLiveDate,
 } from "@/components/deployments/deployment-display";
-import { SegmentedNav } from "@/components/segmented-nav";
+import { newFollowUpEvent } from "@/components/command-palette/quick-add";
+import { CommandCenterPixelIcon, WatchPixelIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -26,13 +29,16 @@ import {
   accountMarkdownUrl,
   describeActivity,
 } from "@/lib/accounts";
+import { goLiveHorizon } from "@/lib/deployments";
 import type { CommandCenterData, TriageScope } from "@/lib/command-center";
+import { tooltip } from "@/lib/tooltip";
+import { cn } from "@/lib/utils";
 
-const link = "font-medium text-primary hover:underline";
+const link = "font-medium text-link hover:underline";
 const muted = "text-xs text-muted-foreground";
 const metadata = `flex flex-wrap items-center gap-x-4 gap-y-1 ${muted}`;
 const button =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-secondary";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-link [box-shadow:var(--bevel)] hover:bg-secondary";
 const priorities = { P0: "danger", P1: "warning" } as const;
 const dueDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -42,25 +48,25 @@ const dueDate = new Intl.DateTimeFormat("en-US", {
 const queues = [
   {
     id: "followups",
-    title: "Overdue & upcoming follow-ups",
+    title: "Overdue & Upcoming Follow-Ups",
     icon: AlarmClock,
     empty: "No open follow-ups.",
   },
   {
     id: "blockers",
-    title: "Active blockers",
+    title: "Active Blockers",
     icon: Flag,
     empty: "No active blockers.",
   },
   {
     id: "quietAccounts",
-    title: "Quiet accounts",
+    title: "Quiet Accounts",
     icon: MoonStar,
     empty: "No quiet accounts with active deployments.",
   },
   {
     id: "goLives",
-    title: "Upcoming go-lives",
+    title: "Upcoming Go-Lives",
     icon: CalendarDays,
     empty: "No active deployments with a go-live date.",
   },
@@ -69,73 +75,66 @@ const queues = [
 function Queue({
   queue,
   count,
-  monitoring = false,
   children,
 }: {
   queue: (typeof queues)[number];
   count: number;
-  monitoring?: boolean;
   children: ReactNode;
 }) {
   const { id, title, icon: Icon, empty } = queue;
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-4">
-      <Card className="overflow-hidden">
-        <div
-          className={`flex items-center gap-3 border-b border-border px-4 py-3 ${monitoring ? "" : "bg-secondary/60"}`}
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-4 border-t border-border"
+    >
+      <div className="flex items-center gap-2.5 px-4 py-3">
+        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <h3
+          id={`${id}-title`}
+          className="flex-1 font-display text-sm font-semibold"
         >
-          <span
-            className={`grid shrink-0 place-items-center text-primary ${monitoring ? "size-6" : "size-8 rounded-md border border-border bg-card"}`}
-          >
-            <Icon aria-hidden className="size-4" />
-          </span>
-          <h3
-            id={`${id}-title`}
-            className={`flex-1 font-display font-semibold ${monitoring ? "text-sm" : "text-base"}`}
-          >
-            {title}
-          </h3>
-          <span className={muted}>{count}</span>
-        </div>
-        {count ? (
-          <ul className="divide-y divide-border">{children}</ul>
-        ) : (
-          <p className="px-4 py-5 text-sm text-muted-foreground">{empty}</p>
-        )}
-      </Card>
+          {title}
+        </h3>
+        <span className={muted}>{count}</span>
+      </div>
+      {count ? (
+        <ul className="rows divide-y divide-border border-t border-border">
+          {children}
+        </ul>
+      ) : (
+        <p className="border-t border-border px-4 py-5 text-sm text-muted-foreground">
+          {empty}
+        </p>
+      )}
     </section>
   );
 }
 
 function QueueGroup({
   title,
-  count,
-  monitoring = false,
+  description,
+  icon: Icon,
+  primary = false,
   children,
 }: {
   title: string;
-  count: number;
-  monitoring?: boolean;
+  description: string;
+  icon: typeof WatchPixelIcon;
+  primary?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div
-      className={`min-w-0 space-y-3 ${monitoring ? "rounded-xl border border-border bg-secondary/35 p-3" : ""}`}
-    >
-      <header>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2
-            className={`font-display font-semibold ${monitoring ? "text-sm" : "text-lg"}`}
-          >
-            {title}
-          </h2>
-          <span className={muted}>
-            {count} {count === 1 ? "item" : "items"}
-          </span>
-        </div>
+    <Card className={`min-w-0 overflow-hidden ${primary ? "frame" : ""}`}>
+      <header className="px-4 py-3.5">
+        <h2 className="flex items-center gap-2 font-display text-base font-semibold">
+          <Icon aria-hidden className="size-4.5 text-muted-foreground" />
+          {title}
+        </h2>
+        <p className="ps-6.5 text-xs text-muted-foreground">{description}</p>
       </header>
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -173,6 +172,25 @@ export function TriageDashboard({
     goLives: goLives.length,
   };
 
+  const overdueFollowups = followups.filter(({ overdue }) => overdue).length;
+  const criticalBlockers = blockers.filter(
+    ({ priority }) => priority === "P0",
+  ).length;
+  const overdueGoLives = goLives.filter(
+    ({ targetGoLiveDate }) =>
+      targetGoLiveDate && goLiveHorizon(targetGoLiveDate, data.now).overdue,
+  ).length;
+  const stats = [
+    { queue: queues[1], note: `${criticalBlockers} critical` },
+    {
+      queue: queues[0],
+      label: "Open Follow-Ups",
+      note: `${overdueFollowups} overdue`,
+    },
+    { queue: queues[2], note: "Over 7 days without a touch" },
+    { queue: queues[3], note: `${overdueGoLives} overdue` },
+  ];
+
   async function dismiss(queue: "followups" | "blockers", id: string) {
     const followup = queue === "followups";
     const key = `${queue}:${id}`;
@@ -208,26 +226,49 @@ export function TriageDashboard({
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="relative flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
+        <svg
+          aria-hidden
+          viewBox="0 0 460 113"
+          preserveAspectRatio="xMaxYMax meet"
+          fill="none"
+          className="pointer-events-none absolute inset-y-0 end-0 hidden h-full w-2/5 max-w-115 stroke-input opacity-50 md:block"
+        >
+          <path d="M31 112h156l54-54h219M198 112l65-65h197M309 112l42-42h109" />
+        </svg>
         <div>
-          <h1 className="font-display text-2xl font-semibold sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold sm:text-4xl">
             Command Center
           </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             Follow-ups, blockers, and go-lives
           </p>
         </div>
-        <SegmentedNav
-          label="Triage scope"
-          items={[
-            { href: "/", label: "All", active: scope === "all" },
-            {
-              href: "/?scope=mine",
-              label: "My Accounts",
-              active: scope === "mine",
-            },
-          ]}
-        />
+        <div className="relative flex flex-wrap items-center gap-2">
+          <nav aria-label="Triage scope">
+            <Link
+              href={scope === "mine" ? "/" : "/?scope=mine"}
+              {...(scope === "mine"
+                ? tooltip("All Accounts", "All")
+                : tooltip("My Accounts"))}
+              className={cn(
+                "grid size-9 place-items-center rounded-md border",
+                scope === "mine"
+                  ? "border-input bg-secondary text-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              <User aria-hidden className="size-4" />
+            </Link>
+          </nav>
+          <button
+            type="button"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-110"
+            onClick={() => window.dispatchEvent(new Event(newFollowUpEvent))}
+          >
+            <Plus aria-hidden className="size-4" /> New follow-up
+          </button>
+        </div>
       </header>
       {Object.entries(errors).map(
         ([queue, error]) =>
@@ -241,10 +282,33 @@ export function TriageDashboard({
             </p>
           ),
       )}
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+      <ul
+        aria-label="Key indicators"
+        className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border [box-shadow:var(--bevel)] lg:grid-cols-4"
+      >
+        {stats.map(({ queue, label = queue.title, note }) => (
+          <li key={queue.id} className="bg-stats">
+            <a
+              href={`#${queue.id}`}
+              className="flex h-full flex-col gap-1 px-4 py-4 hover:bg-secondary"
+            >
+              <span className="text-xs font-medium text-muted-foreground">
+                {label}
+              </span>
+              <span className="font-display text-3xl leading-none font-semibold">
+                {counts[queue.id]}
+              </span>
+              <span className="text-[11px] text-muted-foreground">{note}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <QueueGroup
-          title="Action required"
-          count={counts.followups + counts.blockers}
+          title="Triage Queue"
+          description="Review by impact and due date"
+          icon={CommandCenterPixelIcon}
+          primary
         >
           <Queue queue={queues[0]} count={counts.followups}>
             {followups.map((item) => (
@@ -278,10 +342,11 @@ export function TriageDashboard({
                 </div>
                 <button
                   type="button"
+                  {...tooltip("Mark Done")}
                   className={button}
                   onClick={() => void dismiss("followups", item.id)}
                 >
-                  <Check aria-hidden className="size-3.5" /> Mark Done
+                  <Check aria-hidden className="size-3.5" />
                 </button>
               </li>
             ))}
@@ -315,13 +380,13 @@ export function TriageDashboard({
                     )}
                     {accountLinkOut(item.externalUrl) && (
                       <a
-                        className={`inline-flex items-center gap-1 ${link}`}
+                        {...tooltip("External link")}
+                        className={`inline-flex items-center ${link}`}
                         href={accountLinkOut(item.externalUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        External link{" "}
-                        <ArrowUpRight aria-hidden className="size-3" />
+                        <ArrowUpRight aria-hidden className="size-3.5" />
                       </a>
                     )}
                     <span>Waiting on {item.waitingOn}</span>
@@ -329,10 +394,11 @@ export function TriageDashboard({
                 </div>
                 <button
                   type="button"
+                  {...tooltip("Resolve")}
                   className={button}
                   onClick={() => void dismiss("blockers", item.id)}
                 >
-                  <Check aria-hidden className="size-3.5" /> Resolve
+                  <Check aria-hidden className="size-3.5" />
                 </button>
               </li>
             ))}
@@ -340,10 +406,10 @@ export function TriageDashboard({
         </QueueGroup>
         <QueueGroup
           title="Watchlist"
-          count={counts.quietAccounts + counts.goLives}
-          monitoring
+          description="Quiet accounts and launch dates"
+          icon={WatchPixelIcon}
         >
-          <Queue queue={queues[2]} count={counts.quietAccounts} monitoring>
+          <Queue queue={queues[2]} count={counts.quietAccounts}>
             {quietAccounts.map((item) => (
               <li
                 key={item.id}
@@ -364,15 +430,15 @@ export function TriageDashboard({
                 </div>
                 <Link
                   href={`/accounts/${item.id}`}
-                  aria-label={`Open ${item.name}`}
+                  {...tooltip("Open account", `Open ${item.name}`)}
                   className={button}
                 >
-                  Open account <ArrowRight aria-hidden className="size-3.5" />
+                  <ArrowRight aria-hidden className="size-3.5" />
                 </Link>
               </li>
             ))}
           </Queue>
-          <Queue queue={queues[3]} count={counts.goLives} monitoring>
+          <Queue queue={queues[3]} count={counts.goLives}>
             {goLives.map((item) => (
               <li
                 key={item.id}

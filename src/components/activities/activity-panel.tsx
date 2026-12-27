@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
 import type { ActivityDetails } from "@/lib/activity-store";
+import { tooltip } from "@/lib/tooltip";
 
 const input =
   "min-h-9 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-normal";
@@ -19,7 +20,7 @@ const secondary =
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50";
 const pill =
-  "inline-flex flex-wrap items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-primary hover:bg-secondary";
+  "inline-flex flex-wrap items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-link hover:bg-secondary";
 const dateTime = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -169,7 +170,7 @@ export function ActivityPanel({
             id="open-followups-heading"
             className="font-display text-lg font-semibold"
           >
-            Open follow-ups
+            Open Follow-Ups
           </h2>
           <span className="text-sm text-muted-foreground">
             {openFollowups.length}
@@ -182,7 +183,7 @@ export function ActivityPanel({
             </p>
           )}
           {openFollowups.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="rows divide-y divide-border">
               {openFollowups.map((followup) => {
                 const overdue =
                   followup.dueAt !== null && +followup.dueAt < now;
@@ -208,9 +209,9 @@ export function ActivityPanel({
                       className={secondary}
                       type="button"
                       onClick={() => void complete(followup.id)}
+                      {...tooltip("Mark follow-up done")}
                     >
-                      <Check aria-hidden className="size-4" /> Mark follow-up
-                      done
+                      <Check aria-hidden className="size-4" />
                     </button>
                   </li>
                 );
@@ -233,7 +234,7 @@ export function ActivityPanel({
         </div>
         <Card className="overflow-hidden">
           {timeline.length ? (
-            <ol className="divide-y divide-border">
+            <ol className="rows divide-y divide-border">
               {timeline.map((entry) => {
                 const done =
                   entry.completedAt !== null || doneIds.includes(entry.id);
@@ -244,7 +245,7 @@ export function ActivityPanel({
                   <li key={entry.id} className="relative flex gap-3 px-5 py-4">
                     <span
                       aria-hidden
-                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary/75 ring-4 ring-secondary"
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full bg-muted-foreground ring-4 ring-secondary"
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <Summary content={entry.summary} />
@@ -308,7 +309,7 @@ export function ActivityPanel({
               id="activity-dialog-heading"
               className="font-display text-2xl font-semibold"
             >
-              Log activity
+              Log Activity
             </h2>
             <Field label="Kind">
               <select

@@ -22,7 +22,7 @@ export function DetailTabs({
   return (
     <nav
       aria-label="Detail sections"
-      className="mt-6 flex gap-5 border-b border-border"
+      className="mt-6 flex gap-1 border-b border-border pb-2"
     >
       {tabs.map(({ value, label }) => (
         <Link
@@ -31,8 +31,8 @@ export function DetailTabs({
           aria-current={value === current ? "page" : undefined}
           className={
             value === current
-              ? "-mb-px border-b-2 border-primary px-1 pb-2 text-sm font-semibold text-primary"
-              : "-mb-px border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground hover:text-primary"
+              ? "rounded-md border border-border bg-secondary px-3 py-1 text-sm font-semibold text-foreground"
+              : "rounded-md border border-transparent px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
           }
         >
           {label}

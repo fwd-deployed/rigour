@@ -1,29 +1,36 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { tooltip } from "@/lib/tooltip";
 
 export function SegmentedNav({
   label,
   items,
 }: {
   label: string;
-  items: { href: string; label: ReactNode; active: boolean }[];
+  items: {
+    href: string;
+    name: string;
+    label: ReactNode;
+    active: boolean;
+  }[];
 }) {
   return (
     <nav
       aria-label={label}
-      className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1"
+      className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-0.75"
     >
-      {items.map(({ href, label, active }) => (
+      {items.map(({ href, name, label, active }) => (
         <Link
           key={href}
           href={href}
+          {...tooltip(name)}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium",
+            "inline-flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-1.5 text-xs font-semibold",
             active
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:bg-secondary",
+              ? "border-border bg-card text-foreground"
+              : "text-muted-foreground hover:bg-card",
           )}
         >
           {label}

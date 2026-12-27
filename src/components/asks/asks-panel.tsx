@@ -18,6 +18,7 @@ import {
   askWaitingOnOptions,
   type AskFilters,
 } from "@/lib/asks";
+import { tooltip } from "@/lib/tooltip";
 
 const input =
   "min-h-9 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-normal";
@@ -158,7 +159,7 @@ export function AsksPanel({
           </p>
         )}
         {asks.length ? (
-          <ul className="divide-y divide-border">
+          <ul className="rows divide-y divide-border">
             {asks.map((ask) => {
               const href = accountLinkOut(ask.externalUrl);
               const priorityVariant =
@@ -201,29 +202,29 @@ export function AsksPanel({
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
+                        {...tooltip("External link")}
                         className={secondary}
                       >
-                        <ExternalLink aria-hidden className="size-4" /> External
-                        link
+                        <ExternalLink aria-hidden className="size-4" />
                       </a>
                     )}
                     {ask.status !== "Done" && (
                       <button
                         type="button"
                         disabled={pending}
-                        aria-label={`Resolve ${ask.title}`}
+                        {...tooltip("Resolve", `Resolve ${ask.title}`)}
                         className={secondary}
                         onClick={() =>
                           void mutate("PATCH", ask.id, { status: "Done" })
                         }
                       >
-                        <Check aria-hidden className="size-4" /> Resolve
+                        <Check aria-hidden className="size-4" />
                       </button>
                     )}
                     <button
                       type="button"
                       disabled={pending}
-                      aria-label={`Edit ${ask.title}`}
+                      {...tooltip("Edit", `Edit ${ask.title}`)}
                       className={secondary}
                       onClick={() => open({ type: "edit", ask })}
                     >
@@ -232,7 +233,7 @@ export function AsksPanel({
                     <button
                       type="button"
                       disabled={pending}
-                      aria-label={`Delete ${ask.title}`}
+                      {...tooltip("Delete", `Delete ${ask.title}`)}
                       className={secondary}
                       onClick={() => open({ type: "delete", ask })}
                     >
@@ -268,10 +269,10 @@ export function AsksPanel({
               className="font-display text-2xl font-semibold"
             >
               {mode.type === "create"
-                ? "New ask"
+                ? "New Ask"
                 : mode.type === "edit"
-                  ? "Edit ask"
-                  : "Delete ask"}
+                  ? "Edit Ask"
+                  : "Delete Ask"}
             </h2>
             {mode.type === "delete" ? (
               <p className="text-sm text-muted-foreground">

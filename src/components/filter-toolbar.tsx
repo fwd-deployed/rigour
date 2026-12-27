@@ -1,6 +1,7 @@
-import { Search, type LucideIcon } from "lucide-react";
+import { ArrowRight, Search, type LucideIcon } from "lucide-react";
 import { FilterMenu } from "@/components/filter-menu";
 import { queryHref, withoutFilters } from "@/lib/filter-query";
+import { tooltip } from "@/lib/tooltip";
 
 const control = "h-9 rounded-md border border-input bg-card px-2.5 text-sm";
 
@@ -81,9 +82,9 @@ export function FilterToolbar({
           <button
             type="submit"
             className={`${control} font-medium whitespace-nowrap hover:bg-secondary`}
-            aria-label="Apply filters"
+            {...tooltip("Search", "Apply filters")}
           >
-            Search
+            <ArrowRight aria-hidden className="size-4" />
           </button>
         </form>
       )}

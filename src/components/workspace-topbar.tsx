@@ -1,0 +1,20 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { isWithin, workspaceLinks } from "./workspace-sidebar";
+
+export function WorkspaceTopbar() {
+  const pathname = usePathname();
+  const section = workspaceLinks.find(({ href }) => isWithin(pathname, href));
+
+  return (
+    <header className="flex h-12 items-center border-b border-border px-5 sm:px-8 md:h-16 lg:px-9">
+      <p className="flex min-w-0 items-center gap-2.5 text-xs font-medium">
+        <span className="text-muted-foreground">Workspace</span>
+        <ChevronRight aria-hidden className="size-3.5" />
+        <span className="truncate">{section?.label}</span>
+      </p>
+    </header>
+  );
+}

@@ -123,7 +123,7 @@ export async function searchWorkspace(query: string): Promise<SearchResults> {
     contacts: contactRows.map(({ id, label, subtitle, role, accountId }) => ({
       id,
       label,
-      subtitle: role ? `${subtitle} · ${role}` : subtitle,
+      subtitle: role ? `${subtitle}, ${role}` : subtitle,
       href: `/accounts/${accountId}#contact-${id}`,
     })),
     asks: askRows.map(({ id, label, subtitle, accountId, deploymentId }) => ({

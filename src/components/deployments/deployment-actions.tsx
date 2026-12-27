@@ -8,6 +8,7 @@ import {
   deploymentStages,
   type DeploymentFields,
 } from "@/lib/deployments";
+import { tooltip } from "@/lib/tooltip";
 
 type Option = { id: string; name: string };
 type EditableDeployment = DeploymentFields & { id: string };
@@ -47,10 +48,10 @@ export function DeploymentActions({
   const [error, setError] = useState("");
   const title =
     mode === "delete"
-      ? "Delete deployment?"
+      ? "Delete Deployment?"
       : initial
-        ? "Edit deployment"
-        : "Deployment kickoff";
+        ? "Edit Deployment"
+        : "Deployment Kickoff";
 
   function open(next: "edit" | "delete") {
     setInitial(deployment);
@@ -106,15 +107,17 @@ export function DeploymentActions({
             type="button"
             className={`${button} border border-border bg-card hover:bg-secondary`}
             onClick={() => open("edit")}
+            {...tooltip("Edit")}
           >
-            <Pencil aria-hidden className="size-4" /> Edit
+            <Pencil aria-hidden className="size-4" />
           </button>
           <button
             type="button"
             className={`${button} border border-border bg-card hover:bg-secondary`}
             onClick={() => open("delete")}
+            {...tooltip("Delete")}
           >
-            <Trash2 aria-hidden className="size-4" /> Delete
+            <Trash2 aria-hidden className="size-4" />
           </button>
         </>
       ) : (
@@ -142,7 +145,7 @@ export function DeploymentActions({
               <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
               <button
                 type="button"
-                aria-label="Close dialog"
+                {...tooltip("Close", "Close dialog")}
                 disabled={busy}
                 onClick={() => dialog.current?.close()}
                 className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
