@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -117,6 +118,27 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     expect(prompt.match(/<\s*\/?\s*source/gi)).toEqual(["<source", "</source"]);
     expect(prompt).toContain('&lt; SOURCE id="9">');
     vi.unstubAllGlobals();
+  });
+
+  it("labels vectors stored before providers existed", async () => {
+    await db.insert(schema.contextChunks).values({
+      accountId,
+      source: "slack",
+      sourceId: "legacy",
+      chunkIndex: 0,
+      content: "legacy",
+      embeddingModel: "text-embedding-3-small",
+    });
+    const migration = readFileSync("drizzle/0010_ai_settings.sql", "utf8");
+    await pool.query(migration.split("--> statement-breakpoint").at(-1)!);
+    const [row] = await db
+      .select()
+      .from(schema.contextChunks)
+      .where(eq(schema.contextChunks.sourceId, "legacy"));
+    expect(row.embeddingModel).toBe("openai:text-embedding-3-small");
+    await db
+      .delete(schema.contextChunks)
+      .where(eq(schema.contextChunks.sourceId, "legacy"));
   });
 
   it("re-embeds with the new model and never mixes models", async () => {
