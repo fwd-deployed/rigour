@@ -57,6 +57,28 @@ describe("Google Calendar adapter", () => {
     });
   });
 
+  it("leaves out attendees who declined", async () => {
+    const [first] = mockFeed(from).items;
+    const adapter = createGoogleCalendarAdapter(() => ({
+      fetch: async () =>
+        Response.json({
+          items: [
+            {
+              ...first,
+              attendees: [
+                { email: "yes@acme.example", responseStatus: "accepted" },
+                { email: "no@acme.example", responseStatus: "declined" },
+              ],
+            },
+          ],
+        }),
+      token: "token",
+    }));
+    expect(await adapter.listEvents(from, to)).toMatchObject([
+      { attendeeEmails: ["yes@acme.example"] },
+    ]);
+  });
+
   it("fails on an API error", async () => {
     const adapter = createGoogleCalendarAdapter(() => ({
       fetch: async () => new Response("", { status: 401 }),

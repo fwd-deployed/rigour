@@ -28,7 +28,11 @@ export type GoogleEvent = {
   hangoutLink?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
-  attendees?: { email?: string; resource?: boolean }[];
+  attendees?: {
+    email?: string;
+    resource?: boolean;
+    responseStatus?: "needsAction" | "declined" | "tentative" | "accepted";
+  }[];
 };
 
 function toEvent(event: GoogleEvent): CalendarEvent | null {
@@ -46,8 +50,11 @@ function toEvent(event: GoogleEvent): CalendarEvent | null {
     meetingUrl: event.hangoutLink ?? null,
     attendeeEmails: [
       ...new Set(
-        (event.attendees ?? []).flatMap(({ email, resource }) =>
-          email && !resource ? [email.toLowerCase()] : [],
+        (event.attendees ?? []).flatMap(
+          ({ email, resource, responseStatus }) =>
+            email && !resource && responseStatus !== "declined"
+              ? [email.toLowerCase()]
+              : [],
         ),
       ),
     ],
