@@ -5,25 +5,38 @@ import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
 import {
   formatGoLive,
-  stageVariants,
+  goLiveHorizon,
   type DeploymentStage,
 } from "@/lib/deployments";
-
-export function StageBadge({ stage }: { stage: DeploymentStage }) {
-  return <Badge variant={stageVariants[stage]}>{stage}</Badge>;
-}
 
 export function GoLiveDate({
   date,
   empty = "Not set",
+  now = new Date(),
+  showHorizon = false,
+  stage,
 }: {
   date: string | null;
   empty?: string;
+  now?: Date;
+  showHorizon?: boolean;
+  stage?: DeploymentStage;
 }) {
-  return date ? (
-    <time dateTime={date}>{formatGoLive(date)}</time>
-  ) : (
-    <>{empty}</>
+  if (!date && !stage) return <>{empty}</>;
+  const horizon = date ? goLiveHorizon(date, now) : null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+      {horizon?.overdue && <Badge variant="danger">{horizon.text}</Badge>}
+      {stage && <span>{stage}</span>}
+      {date ? (
+        <time dateTime={date}>{formatGoLive(date)}</time>
+      ) : (
+        <span>{empty}</span>
+      )}
+      {showHorizon && horizon && !horizon.overdue && (
+        <span className="text-muted-foreground">{horizon.text}</span>
+      )}
+    </span>
   );
 }
 

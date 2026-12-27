@@ -1,6 +1,5 @@
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import type { ComponentType, SVGProps } from "react";
+import { Breadcrumb } from "./breadcrumb";
 import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
 
@@ -13,13 +12,10 @@ export function WorkspaceHeading({
 }) {
   return (
     <header>
-      <p className="mb-2 text-xs font-semibold tracking-[.16em] text-primary uppercase">
-        Workspace
-      </p>
-      <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+      <h1 className="font-display text-2xl font-semibold sm:text-3xl">
         {title}
       </h1>
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+      <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
         {description}
       </p>
     </header>
@@ -41,7 +37,13 @@ export function ComingSoon({
 }) {
   return (
     <>
-      <WorkspaceHeading title={title} description={description} />
+      <Breadcrumb
+        parent={{ href: "/", label: "Command Center" }}
+        current={title}
+      />
+      <div className="mt-3">
+        <WorkspaceHeading title={title} description={description} />
+      </div>
       <Card className="mt-7 max-w-2xl p-6 sm:p-8">
         <div className="mb-5 flex items-center justify-between gap-3">
           <span className="rounded-lg bg-accent p-3 text-primary">
@@ -55,12 +57,6 @@ export function ComingSoon({
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <Link
-          href="/"
-          className="mt-6 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-primary underline underline-offset-4"
-        >
-          Back to Command Center <ArrowRight aria-hidden className="size-4" />
-        </Link>
       </Card>
     </>
   );

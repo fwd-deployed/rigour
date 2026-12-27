@@ -31,8 +31,8 @@ export function DetailTabs({
           aria-current={value === current ? "page" : undefined}
           className={
             value === current
-              ? "border-b-2 border-primary px-1 pb-2 text-sm font-semibold text-primary"
-              : "px-1 pb-2 text-sm font-medium text-muted-foreground hover:text-primary"
+              ? "-mb-px border-b-2 border-primary px-1 pb-2 text-sm font-semibold text-primary"
+              : "-mb-px border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground hover:text-primary"
           }
         >
           {label}

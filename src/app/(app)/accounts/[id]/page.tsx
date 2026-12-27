@@ -1,24 +1,22 @@
-import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
-import Link from "next/link";
+import { BookOpen, ExternalLink } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
 import { DeploymentsIcon } from "@/components/icons";
 import { AccountActions } from "@/components/accounts/account-actions";
 import {
   AccountActivity,
-  HealthBadge,
+  HealthStatus,
 } from "@/components/accounts/account-display";
 import { ContactsPanel } from "@/components/accounts/contacts-panel";
 import { ScopedActivity } from "@/components/activities/scoped-activity";
-import { askTabFilters, ScopedAsks } from "@/components/asks/ask-tabs";
+import { ScopedAsks } from "@/components/asks/ask-tabs";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { DetailTabs, type DetailSearch } from "@/components/detail-tabs";
 import {
   DeploymentLink,
   GoLiveDate,
-  StageBadge,
 } from "@/components/deployments/deployment-display";
 import { StatusExportActions } from "@/components/status-export/status-export-actions";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
 import {
@@ -66,26 +64,19 @@ export default async function AccountDetail({
 
   const heading = (
     <>
-      <Link
-        href="/accounts"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden className="size-4" /> All accounts
-      </Link>
-      <header className="mt-5 flex flex-wrap items-start justify-between gap-4">
+      <Breadcrumb
+        parent={{ href: "/accounts", label: "Accounts" }}
+        current={account.name}
+      />
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <HealthBadge health={account.health} />
-            <Badge variant="outline">{account.tier}</Badge>
-          </div>
-          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight break-words sm:text-5xl">
+          <h1 className="font-display text-2xl font-semibold break-words sm:text-3xl">
             {account.name}
           </h1>
-          {(account.industry || account.domain) && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {[account.industry, account.domain].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <HealthStatus health={account.health} />
+            <span className="text-muted-foreground">{account.tier}</span>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusExportActions kind="account" id={account.id} />
@@ -99,18 +90,14 @@ export default async function AccountDetail({
     return (
       <>
         {heading}
-        <ScopedAsks accountId={id} path={path} filters={askTabFilters(query)} />
+        <ScopedAsks accountId={id} path={path} query={query} />
       </>
     );
   if (showingActivity)
     return (
       <>
         {heading}
-        <ScopedActivity
-          accountId={account.id}
-          path={path}
-          rawKind={query.kind}
-        />
+        <ScopedActivity accountId={account.id} path={path} query={query} />
       </>
     );
 
@@ -144,7 +131,10 @@ export default async function AccountDetail({
               Last activity
             </dt>
             <dd className="text-sm font-semibold">
-              <AccountActivity value={account.lastActivityAt} />
+              <AccountActivity
+                value={account.lastActivityAt}
+                emphasizeQuiet={account.health === "Green"}
+              />
             </dd>
           </div>
         </dl>
@@ -215,14 +205,16 @@ export default async function AccountDetail({
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
                 >
                   <DeploymentLink id={deployment.id} title={deployment.title} />
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="text-xs text-muted-foreground">
                       <GoLiveDate
                         date={deployment.targetGoLiveDate}
                         empty="No go-live date"
                       />
                     </span>
-                    <StageBadge stage={deployment.stage} />
+                    <span className="text-xs text-muted-foreground">
+                      {deployment.stage}
+                    </span>
                   </div>
                 </li>
               ))}

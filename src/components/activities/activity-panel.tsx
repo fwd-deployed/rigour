@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarClock, Check, Clock3, Plus } from "lucide-react";
+import { ArrowUpRight, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -12,13 +12,6 @@ import { accountMarkdownUrl } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
 import type { ActivityDetails } from "@/lib/activity-store";
 
-const variants = {
-  Call: "secondary",
-  "Slack Decision": "default",
-  Milestone: "success",
-  Note: "outline",
-  "Follow-up": "warning",
-} as const;
 const input =
   "min-h-9 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-normal";
 const secondary =
@@ -60,7 +53,7 @@ type Option = { id: string; title: string };
 type Props = {
   accountId: string;
   deploymentId?: string;
-  path: string;
+  toolbar: ReactNode;
   kind?: ActivityDetails["kind"];
   now: number;
   timeline: ActivityDetails[];
@@ -72,7 +65,7 @@ type Props = {
 export function ActivityPanel({
   accountId,
   deploymentId,
-  path,
+  toolbar,
   kind,
   now,
   timeline,
@@ -171,17 +164,18 @@ export function ActivityPanel({
   return (
     <div className="mt-5 space-y-5">
       <section aria-labelledby="open-followups-heading">
+        <div className="mb-2 flex items-center gap-2">
+          <h2
+            id="open-followups-heading"
+            className="font-display text-lg font-semibold"
+          >
+            Open follow-ups
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            {openFollowups.length}
+          </span>
+        </div>
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/60 px-5 py-4">
-            <CalendarClock aria-hidden className="size-5 text-primary" />
-            <h2
-              id="open-followups-heading"
-              className="font-display text-lg font-semibold"
-            >
-              Open follow-ups
-            </h2>
-            <Badge variant="secondary">{openFollowups.length}</Badge>
-          </div>
           {queueError && (
             <p role="alert" className="px-5 py-2 text-sm text-destructive">
               {queueError}
@@ -199,7 +193,7 @@ export function ActivityPanel({
                   >
                     <div className="min-w-0 flex-1 basis-56 space-y-1.5">
                       <Summary content={followup.summary} />
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         {overdue && <Badge variant="danger">Overdue</Badge>}
                         {followup.dueAt ? (
                           <time dateTime={followup.dueAt.toISOString()}>
@@ -230,50 +224,14 @@ export function ActivityPanel({
         </Card>
       </section>
 
-      <section aria-labelledby="activity-timeline-heading">
+      <section aria-label="Activity timeline">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {toolbar}
+          <button className={primary} type="button" onClick={open}>
+            <Plus aria-hidden className="size-4" /> Log activity
+          </button>
+        </div>
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <div>
-              <h2
-                id="activity-timeline-heading"
-                className="flex items-center gap-2 font-display text-xl font-semibold"
-              >
-                <Clock3 aria-hidden className="size-5 text-primary" /> Activity
-                timeline
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Calls, decisions, milestones, notes, and follow-ups.
-              </p>
-            </div>
-            <button className={primary} type="button" onClick={open}>
-              <Plus aria-hidden className="size-4" /> Log activity
-            </button>
-          </div>
-          <form
-            key={kind ?? ""}
-            action={path}
-            method="get"
-            className="flex flex-wrap items-end gap-3 border-y border-border bg-muted/35 px-5 py-3"
-          >
-            <input type="hidden" name="tab" value="activity" />
-            <Field label="Activity kind">
-              <select className={input} name="kind" defaultValue={kind ?? ""}>
-                <option value="">All kinds</option>
-                {activityKinds.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </Field>
-            <button className={secondary}>Apply filter</button>
-            {kind && (
-              <Link
-                href={`${path}?tab=activity`}
-                className="px-2 py-2 text-sm font-medium text-primary hover:underline"
-              >
-                Clear filter
-              </Link>
-            )}
-          </form>
           {timeline.length ? (
             <ol className="divide-y divide-border">
               {timeline.map((entry) => {
@@ -289,19 +247,15 @@ export function ActivityPanel({
                       className="mt-1.5 size-2.5 shrink-0 rounded-full bg-primary/75 ring-4 ring-secondary"
                     />
                     <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={variants[entry.kind]}>
-                          {entry.kind}
-                        </Badge>
-                        {done && <Badge variant="success">Done</Badge>}
-                        <span className="text-xs text-muted-foreground">
-                          {entry.author.name} ·{" "}
-                          <time dateTime={entry.occurredAt.toISOString()}>
-                            {dateTime.format(entry.occurredAt)} UTC
-                          </time>
-                        </span>
-                      </div>
                       <Summary content={entry.summary} />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>{entry.kind}</span>
+                        {done && <span>Done</span>}
+                        <span>{entry.author.name}</span>
+                        <time dateTime={entry.occurredAt.toISOString()}>
+                          {dateTime.format(entry.occurredAt)} UTC
+                        </time>
+                      </div>
                       {(entry.deployment || entry.ask) && (
                         <div className="flex flex-wrap gap-2">
                           {entry.deployment && (

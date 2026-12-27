@@ -10,8 +10,16 @@ test("filter Product Feedback, download its digest, and preview deployment statu
   await expect(
     page.getByRole("heading", { name: "Product Feedback" }),
   ).toBeVisible();
-  await page.getByLabel("Issue link").selectOption("linked");
   await page.getByRole("button", { name: "Apply filters" }).click();
+  await page
+    .getByRole("region", { name: "Filter by", exact: true })
+    .getByRole("button", { name: "Issue link", exact: true })
+    .click();
+  await page
+    .getByRole("region", { name: "Filter by Issue link", exact: true })
+    .getByRole("link", { name: "Linked to issue", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/feedback\?linked=linked$/);
   const ask = page.getByRole("link", {
     name: "Support audit log export",
     exact: true,
