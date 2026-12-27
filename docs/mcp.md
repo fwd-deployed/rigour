@@ -14,13 +14,13 @@ Rigour is a [Model Context Protocol](https://modelcontextprotocol.io) server, so
 
 `account` takes a name, domain, or ID, and `useCase` a title or ID. When a reference matches nothing, or more than one record, the error lists the choices. Archived accounts are not available.
 
-Search reads the newest 200 open asks and 30 activities in scope, plus whatever is [indexed](self-hosting.md#docs-and-repo-context). Indexed matches by meaning use the configured embeddings provider.
+Search checks current CRM records, including up to 200 open asks and 30 activities in scope, and returns up to eight matches from [indexed context](self-hosting.md#docs-and-repo-context). It reads deployment topology from live records rather than from its indexed copy. Indexed matches by meaning use the configured embeddings provider.
 
 `create_ask` and `log_milestone` write immediately. Rigour has no approval step of its own for them, so keep your client's tool approval on. The other three tools are marked read-only.
 
 ## Create a token
 
-Sign in, open **Integrations**, and under **Coding agents (MCP)** create a token. It is shown once. It acts as you and can read every account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash. Tokens do not expire.
+Sign in, open **Integrations** (`/integrations`), and under **Coding agents (MCP)** name the token and select **Create token**. It is shown once. It acts as you and can read every active account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash. Tokens do not expire, and a missing or revoked token returns HTTP 401.
 
 Keep tokens out of files you commit.
 
@@ -52,7 +52,7 @@ Devin: add a custom MCP server with the HTTP transport, the same URL, and the sa
 
 ## Connect over stdio
 
-For a client that only starts local processes, `mcp/stdio.mjs` forwards stdio to the HTTP endpoint. It needs a checkout of this repository with `npm ci` run, and no database access.
+For a client that only starts local processes, [`mcp/stdio.mjs`](../mcp/stdio.mjs) forwards stdio to the HTTP endpoint. It needs Node.js 24 and a checkout of this repository with `npm ci` run, but no database access.
 
 | Variable           | Value                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------- |

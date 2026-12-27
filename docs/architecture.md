@@ -8,7 +8,7 @@ Rigour is a single Next.js application. Next.js serves the workspace, sign-in pa
 flowchart LR
     Browser["Browser: workspace UI and command palette"]
     subgraph Next["Next.js App Router"]
-        Pages["Protected pages: Command Center, Accounts, Use Cases, Deployments, Product Feedback"]
+        Pages["Protected workspace pages"]
         Access["Signup, login, and auth routes"]
         Api["Protected record and search APIs"]
         Export["Status export server action"]
@@ -16,7 +16,7 @@ flowchart LR
         Queries["Record stores and read models"]
         Health["GET /api/health — Node.js route"]
         Db["Drizzle ORM and pg connection pool"]
-        subgraph Context["Server-side integration groundwork (no workspace route)"]
+        subgraph Context["Integration ingestion and context retrieval"]
             Connections["Integration store"]
             Tokens["Token encryption"]
             Search["Hybrid context search"]
@@ -27,7 +27,8 @@ flowchart LR
     Browser --> Pages
     Browser -->|"Search, create, update, delete"| Api
     Browser -->|"Export Status"| Export
-    Browser -->|"SystemStatus"| Health
+    Browser -->|"Direct health probe"| Health
+    Api --> Search
     Access --> Session
     Access --> Db
     Pages --> Session
@@ -50,12 +51,16 @@ The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session 
 | Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                                                               |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                 | The [Command Center](../src/lib/command-center.ts) reads open follow-ups, unresolved blockers, quiet accounts with active use cases, and go-live targets for use cases in Scoping, Validation, or Building. `?scope=mine` filters by FDE ownership. Completing a follow-up or resolving a blocker updates the underlying record via its API. |
-| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage account details and contacts, and view related use cases. Account detail has Overview, Asks, Activity, and Deployments tabs.                                                                                                                                                                              |
+| `/accounts`, `/accounts/[id]`       | Search and filter accounts, manage details and contacts, and view related use cases. Account detail has Overview, Asks, Activity, Deployments, and Context tabs.                                                                                                                                                                             |
 | `/use-cases`, `/use-cases/[id]`     | Browse the stage board or list, create a use case, and manage its details. Use Case detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that use case.                                                                                                                                                       |
 | `/deployments`, `/deployments/[id]` | Filter and manage per-account infrastructure, networking, connectors and private links, and see which use cases run there.                                                                                                                                                                                                                   |
-| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) reads Product Feedback asks on active accounts, applies the selected filters, and generates a Markdown digest from those results. Feedback is not a separate table or a tracker sync.                                                                                                             |
+| `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) filters Product Feedback asks on active accounts and generates a Markdown digest. It does not read directly from an issue tracker.                                                                                                                                                                |
+| `/integrations`                     | Connect and map Slack, sync the calendar, index context, configure AI, and manage MCP tokens.                                                                                                                                                                                                                                                |
+| `/briefs`                           | Open a pre-call brief from Upcoming Calls or send it to your Slack DM.                                                                                                                                                                                                                                                                       |
+| `/patterns`                         | Group similar Product Feedback and Blocker asks across active accounts.                                                                                                                                                                                                                                                                      |
+| `/closeouts`                        | Review drafts produced by Rigour Live before writing to the CRM.                                                                                                                                                                                                                                                                             |
 
-The [command palette](../src/components/command-palette/command-palette.tsx) is mounted in the workspace sidebar. Cmd+K or Ctrl+K opens it; results from the search API link to account, use case, contact, and ask records. Quick-add actions use the same record APIs as the detail views.
+The [workspace sidebar](../src/components/workspace-sidebar.tsx) hosts the [command palette](../src/components/command-palette/command-palette.tsx), context agent, navigation, and account menu. Select **Search** or press Cmd+K / Ctrl+K to open the palette; results link to accounts, use cases, deployments, contacts, and asks. Quick-add actions use the same record APIs as the detail views.
 
 Accounts, Use Cases, and Product Feedback share a [filter toolbar](../src/components/filter-toolbar.tsx). It stores search and filter selections in the URL query string and shows removable chips for active selections.
 
@@ -81,7 +86,7 @@ Account DELETE archives rather than deleting the row. Activity entries can link 
 
 ### Health check
 
-The Command Center's client component [`SystemStatus`](../src/components/system-status.tsx) fetches the public health route on mount and when you select **Refresh status**. The [route handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process.
+The public [`GET /api/health` handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process. The production Compose app healthcheck calls the route directly.
 
 | `DATABASE_URL` and probe result | HTTP  | JSON `status` | JSON `database`  |
 | ------------------------------- | ----- | ------------- | ---------------- |
@@ -204,12 +209,12 @@ erDiagram
         text source_url "nullable"
         integer chunk_index
         text content
-        vector embedding "1536 dimensions, required"
+        vector embedding "1536 dimensions, nullable"
         tsvector search_vector "generated English full-text vector"
     }
 ```
 
-All account links are required and use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, context chunks, Slack channel mappings, synced calendar events, and context sources. Optional links use `ON DELETE SET NULL`: deleting a deployment unlinks its use cases, deleting a use case clears `asks.use_case_id` and `activities.use_case_id`, and deleting an ask clears `activities.ask_id`. `context_chunks.use_case_id` and `context_chunks.connection_id` follow the same rule. The required owner and author links to users use `NO ACTION`.
+The diagram shows the core delivery and context relationships; see the [Drizzle schema](../src/db/schema.ts) for all tables. Required account links use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, context chunks, Slack channel mappings, synced calendar events, context sources, and call closeouts (which in turn delete their draft items). Deleting a deployment unlinks its use cases, deleting a use case clears its optional links in asks, activities, calendar events, and context chunks, and deleting an ask clears `activities.ask_id`. Deleting an integration connection clears `context_chunks.connection_id`. The required owner and author links to users use `NO ACTION`.
 
 Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and remains unique when set. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
 
@@ -234,7 +239,7 @@ An `integration_connections` row is workspace-wide, not tied to a CRM account, a
 
 Each `context_chunks` row holds source metadata, text, and an optional embedding (up to 1536 dimensions, zero-padded) with the model that made it. [`context-search.ts`](../src/lib/context-search.ts) takes query text, an optional embedding, and its model. It searches one non-archived account, or all of them, optionally narrowed to one use case. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
 
-Chunks without an embedding are found by keyword only. The workspace command palette uses the separate CRM record search, not the hybrid context helper.
+Chunks without an embedding are found by keyword only. The account **Context** tab uses `GET /api/accounts/[id]/context` to search indexed context; `POST` and `DELETE` on the same route manage sources. The workspace command palette uses separate CRM record search.
 
 ## Slack
 
@@ -257,11 +262,11 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 
 ## Calendar sync
 
-[`GoogleCalendarAdapter`](../src/lib/calendar/index.ts) returns Calendar API v3 events from an in-process mock feed (default) or the real API. [`calendar/store.ts`](../src/lib/calendar/store.ts) [matches](../src/lib/calendar/match.ts) them and replaces `calendar_events`, a cache that the Command Center reads. Contact names are joined at read time.
+[`GoogleCalendarAdapter`](../src/lib/calendar/index.ts) returns Calendar API v3 events from an in-process mock feed (default) or the real API. [`calendar/store.ts`](../src/lib/calendar/store.ts) [matches](../src/lib/calendar/match.ts) them and replaces `calendar_events`, a cache that the Command Center reads. Contact names are joined at read time. `POST /api/calendar/sync` refreshes the cache; `DELETE` clears it. The optional [brief schedule](self-hosting.md#rigour-bot-and-briefs) can also refresh a live calendar.
 
 ## Docs and repo indexing
 
-[`context-index`](../src/lib/context-index/store.ts) loads GitHub and Markdown documents through [adapters](../src/lib/context-index/adapters.ts) (mock fixtures by default), renders deployment records as text, and writes them to `context_chunks` with `source`, `source_id`, and `source_url`. Unchanged documents are not rewritten or re-embedded. [`instrumentation.ts`](../src/instrumentation.ts) runs the optional schedule.
+[`context-index`](../src/lib/context-index/store.ts) loads GitHub and Markdown documents through [adapters](../src/lib/context-index/adapters.ts) (mock fixtures by default), renders deployment records as text, and writes them to `context_chunks` with `source`, `source_id`, and `source_url`. Unchanged documents are not rewritten; their chunks are re-embedded if embeddings are missing or use a different model. `POST /api/context/index` runs indexing on demand. [`instrumentation.ts`](../src/instrumentation.ts) starts optional indexing, pattern clustering, and brief schedules.
 
 ## AI providers and cited answers
 
@@ -277,6 +282,12 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 
 [`apps/desktop`](../apps/desktop/) is a Tauri app: a React window over Rust commands. [`auth.rs`](../apps/desktop/src-tauri/src/auth.rs) signs in to the web API and keeps the session cookie in memory. [`audio.rs`](../apps/desktop/src-tauri/src/audio.rs) captures the microphone and system audio as 16 kHz mono. [`stt.rs`](../apps/desktop/src-tauri/src/stt.rs) streams it to local Whisper, Deepgram or a test double, and [`transcript.rs`](../apps/desktop/src-tauri/src/transcript.rs) keeps a rolling in-memory transcript. [`calls.rs`](../apps/desktop/src-tauri/src/calls.rs) binds it to the current call from `GET /api/calendar/active` ([`active.ts`](../src/lib/calendar/active.ts)). `POST /api/live/context` ([`src/lib/live/`](../src/lib/live/)) matches recent lines against the account's records, by rules and optionally through the model. `POST /api/live/query` is a two-line form of the Context Agent. When a call ends, `POST /api/live/closeouts` ([`src/lib/closeouts/`](../src/lib/closeouts/)) stores drafts in `call_closeouts` and `closeout_items` ([`0012_call_closeouts.sql`](../drizzle/0012_call_closeouts.sql)); approving an item on `/closeouts` writes the record through the same stores as the web forms. See [Rigour Live](desktop.md).
 
+## MCP and patterns
+
+The [MCP server](mcp.md) exposes five tools through `POST /api/mcp`. It authenticates with a bearer token, not a browser session. Tokens are issued and revoked from Integrations via `POST /api/settings/tokens` and `DELETE /api/settings/tokens/[id]`; `api_tokens` stores each token's hash and owner.
+
+[`src/lib/patterns/`](../src/lib/patterns/) groups similar asks using embeddings or a keyword fallback. `pattern_runs` records the most recent grouping; the [Patterns page](self-hosting.md#cross-account-patterns) reads current account and ask data when displaying it.
+
 ## Schema changes and fixtures
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.
@@ -284,6 +295,8 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 [`0001_account_archive.sql`](../drizzle/0001_account_archive.sql) makes account domains optional and adds the archive timestamp. [`0002_account_industry.sql`](../drizzle/0002_account_industry.sql) adds an optional industry.
 
 [`0003_pgvector_context_chunks.sql`](../drizzle/0003_pgvector_context_chunks.sql) enables the `vector` extension and creates the integration connection and context chunk tables.
+
+[`0004_rename_delivery_to_use_cases.sql`](../drizzle/0004_rename_delivery_to_use_cases.sql) renames the original delivery records and their references to use cases. [`0005_infrastructure_deployments.sql`](../drizzle/0005_infrastructure_deployments.sql) creates a separate infrastructure deployment table and adds an optional deployment link to each use case.
 
 `npm run db:seed` invokes [`src/db/seed-cli.ts`](../src/db/seed-cli.ts). [`src/db/seed.ts`](../src/db/seed.ts) inserts [demo fixtures](../src/db/seed-data.ts) in foreign-key order in one transaction. The fixtures use stable IDs; inserts skip rows with those IDs, so rerunning the seed does not duplicate or overwrite them. A conflict on a different unique key can still fail and roll back the transaction.
 
@@ -300,7 +313,7 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 
 Vitest covers authentication, record API handlers, health, search helpers, feedback filters and Markdown, status Markdown, schema metadata, token encryption, and seed fixtures without PostgreSQL. The [database suite](../src/db/database.test.ts) exercises migrations, repeatable seeding, and foreign-key deletion behavior. The [integration context suite](../src/db/context.test.ts) covers encrypted credentials, sync cursors, hybrid ranking and scoping, and chunk reassignment when a use case moves. Both suites use disposable PostgreSQL databases with pgvector. See [Local setup](local-setup.md#checks-and-tests) for both test commands.
 
-[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, triage, linked delivery records, command palette search and quick-add, feedback and status exports, and responsive layouts.
+[Playwright](../playwright.config.ts) runs Chromium workflows against a production Next.js build. Its [test server](../e2e/start-server.ts) migrates and seeds a separate database and drops it at shutdown. The [browser tests](../e2e/) cover first-user signup, linked delivery records, [infrastructure deployments](../e2e/deployments.spec.ts), command palette search and quick-add, [feedback and status exports](../e2e/exports.spec.ts), and responsive layouts. The [triage workflow](../e2e/triage.spec.ts) checks scope switching and tooltips. The [theme workflow](../e2e/theme.spec.ts) checks account details, both theme switches, reload persistence, no horizontal overflow in Night Stone, and the mobile Command Center follow-up dialog.
 
 ## Deployment
 
@@ -321,6 +334,10 @@ flowchart LR
 
 ## Branding and scope
 
-The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). The [root layout](../src/app/layout.tsx) loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
+The 01 Loop identity lives in the [shared logo component](../src/components/brand.tsx), [static brand assets](../public/brand/), [global styles](../src/app/globals.css), and [README banners](brand/readme-banners/). Mist Parchment (Light) and Night Stone (Dark) share typography but use separate surface and accent tokens. The logo swaps with the theme.
 
-Rigour is a single-workspace internal CRM. Slack channels can be ingested and Linear and GitHub status synced as described above. Nothing in the app UI searches ingested context yet. There is no customer portal or user-facing AI feature.
+[`theme.ts`](../src/lib/theme.ts) defines the theme names and the `rigour-theme` cookie. The [root layout](../src/app/layout.tsx) reads the preference on the server and sets the initial `dark` class on `<html>` before hydration; the workspace layout initializes the account menu with the same preference. Switching themes updates the class immediately and writes a site-wide cookie that lasts one year, separate from the sign-in session. Without a valid dark preference, the app is Light.
+
+The root layout also loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
+
+Rigour is a single-workspace internal CRM, not a customer portal.

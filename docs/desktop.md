@@ -4,7 +4,7 @@ Rigour Live is a small always-on-top window for use during calls, built with [Ta
 
 ## Run it
 
-You need Node 24, a stable [Rust toolchain](https://rustup.rs) (1.85 or later), and the Xcode command line tools on macOS (`xcode-select --install`). Capturing system audio needs macOS 14.6 or later.
+You need macOS 14.6 or later, Node.js 24, a stable [Rust toolchain](https://rustup.rs) (1.85 or later), and the Xcode command line tools (`xcode-select --install`). Complete the [workspace setup](local-setup.md) first if you do not already have a workspace.
 
 ```sh
 npm ci
@@ -12,7 +12,7 @@ npm run dev          # the workspace, in one terminal
 npm run desktop:dev  # Rigour Live, in another
 ```
 
-Sign in with your workspace URL, email and password. The URL must use HTTPS unless the workspace runs on this computer.
+Sign in with your workspace URL, email and password. Use HTTPS except for a loopback workspace such as `http://localhost:3000`. The app sends the sign-in request directly and does not follow proxy redirects or complete browser-based sign-in. For a private deployment, use a route the app can reach, such as a VPN.
 
 `npm run desktop:build` creates an unsigned `.app` and `.dmg` under `apps/desktop/src-tauri/target/release/bundle`. Signing and notarisation are not set up.
 
@@ -52,13 +52,13 @@ Choose **Deepgram** in the window and paste an API key, or start the app with `D
 
 ## Current call
 
-Every 15 seconds the app asks the workspace (`GET /api/calendar/active`) for calendar events that matched an account and are running or start within 5 minutes. See [calendar sync](local-setup.md) for how events are matched.
+Every 15 seconds the app asks the workspace (`GET /api/calendar/active`) for calendar events that matched an account and are running or start within 5 minutes. See [calendar sync](self-hosting.md#google-calendar) for how events are matched.
 
 - A call you are invited to is selected automatically, with its account and use case. Other people's calls are listed under **Switch call** for you to pick.
 - A call that runs over its end time stays selected while you are listening.
 - When the selected call changes, the earlier call's transcript is discarded.
 
-The app reads what the workspace has already synced, so sync the calendar (or enable the brief schedule) before the call. To try this with the mock calendar, start the workspace with `CALENDAR_MOCK_LIVE_CALL=true`, sign in as an attendee such as `maya@rigour.example`, and sync.
+The app reads what the workspace has already synced. Sync the calendar before the call, or enable the brief schedule with live calendar sync. To try this with the [mock calendar](local-setup.md#mock-google-calendar), seed demo data, start the workspace with `CALENDAR_MOCK_LIVE_CALL=true`, select **Sync calendar** on Integrations, then pick the active mock call under **Switch call** in Rigour Live. Use the account you created at `/signup`; seed users cannot sign in.
 
 ## Context cards
 

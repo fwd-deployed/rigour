@@ -18,7 +18,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 - **Manage use cases** (`/use-cases`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.
 - **Track infrastructure deployments** (`/deployments`): document cloud and region, network topology, connectors and private links, and which use cases run on each environment.
 - **Track asks and activity**: use the Asks and Activity tabs on account and use case detail pages to track delivery work, blockers, feedback, and integration promises, log what happened, and complete follow-ups.
-- **Search or add records from anywhere in the signed-in workspace**: press Cmd+K (macOS) or Ctrl+K to find accounts, use cases, contacts, and asks, or to log an activity, create an ask, or add an account.
+- **Search or add records from anywhere in the signed-in workspace**: select **Search** in the sidebar or press Cmd+K (macOS) or Ctrl+K to find accounts, use cases, deployments, contacts, and asks, or to log an activity, create an ask, or add an account.
 - **Turn field feedback into a product digest** (`/feedback`): filter Product Feedback asks by account, theme, status, priority, or issue-link status, then copy or download a Markdown digest.
 - **Spot cross-account patterns** (`/patterns`): [group similar Product Feedback and Blocker asks](docs/self-hosting.md#cross-account-patterns) with the ARR and accounts behind each theme, and past workarounds.
 - **Ask and act with the context agent** (Cmd+J / Ctrl+J): cited answers, and drafts that are only saved when you approve them. It runs on [local Ollama by default](docs/self-hosting.md#ai-providers).
@@ -28,9 +28,9 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 Slack channels can optionally be [ingested into accounts](docs/self-hosting.md#slack), with emoji reactions that create asks and follow-ups. An ask that links to a Linear issue or GitHub pull request is [marked Done when that work completes](docs/self-hosting.md#linear-and-github).
 
-Rigour has backend support for encrypted integration credentials and account-scoped [hybrid context search](docs/architecture.md#integration-context). Ingested Slack content is stored there, and the command palette searches CRM records, not context chunks.
+The account **Context** tab uses [hybrid context search](docs/architecture.md#integration-context) for indexed Slack threads, docs, and deployment topology. The context agent combines indexed text with current CRM records. The command palette searches CRM records, not indexed text.
 
-Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app and repository use Rigour’s 01 Loop visual identity.
+Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app pairs Rigour’s 01 Loop visual identity with two Old School RuneScape-inspired themes: **Mist Parchment** (Light, the default) and **Night Stone** (Dark). Open the account menu in the sidebar footer to switch themes. Rigour remembers the choice in a browser cookie.
 
 ## Quick start
 
@@ -59,11 +59,10 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 - [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
 - [MCP server](docs/mcp.md) — use Rigour from Cursor, Claude Code, and Devin.
 - [Going live](docs/self-hosting.md#going-live) — replace the mocked integrations with real ones.
-- [v2 release checklist](docs/v2-release-checklist.md).
+- [v2 release checklist](docs/v2-release-checklist.md) — verify core workflows, integrations, and release readiness.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 - [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
-- [v1 release checklist](docs/v1-release-checklist.md) — verify workflows and release readiness.
 
 ## Repository layout
 
@@ -91,6 +90,8 @@ E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e
 ```
 
 On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
+
+The [theme workflow](e2e/theme.spec.ts) checks both theme switches, reload persistence, and the Command Center follow-up dialog at a mobile viewport.
 
 ## License
 
