@@ -47,6 +47,40 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     UCUST: { id: "UCUST", team_id: "T2", real_name: "Casey" },
   };
 
+  async function setup(channelId: string) {
+    const [owner] = await db.select().from(schema.users).limit(1);
+    const [account] = await db
+      .insert(schema.accounts)
+      .values({ name: channelId, tier: "Startup", fdeOwnerId: owner.id })
+      .returning();
+    const connectionId = await saveConnection({
+      provider: "slack",
+      externalAccountId: "T1",
+      authType: "api_token",
+      accessToken: "xoxb-test",
+    });
+    const mapping = await createChannelMapping({
+      connectionId,
+      channelId,
+      name: channelId,
+      accountId: account.id,
+    });
+    if (typeof mapping === "string") throw new Error(mapping);
+    return { account, connectionId, mappingId: mapping.id };
+  }
+
+  const post = (channel: string, ts = root) =>
+    handleSlackEvent({
+      team_id: "T1",
+      event: { type: "message", channel, ts },
+    });
+
+  const chunksFor = (accountId: string) =>
+    db
+      .select()
+      .from(schema.contextChunks)
+      .where(eq(schema.contextChunks.accountId, accountId));
+
   async function slack(url: string | URL, init?: RequestInit) {
     const method = String(url).split("/api/")[1];
     const params = Object.fromEntries(init!.body as URLSearchParams);
@@ -233,5 +267,19 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     expect(await chunks()).toEqual([]);
     expect((await listSlackConnections())[0].syncCursors).toEqual({});
     expect(await db.$count(schema.asks)).toBe(1);
+  });
+
+  it("keeps another account's retained copy of a shared thread", async () => {
+    const { account } = await setup("CSHARED");
+    const other = await setup("COTHER");
+    await db.insert(schema.contextChunks).values({
+      accountId: other.account.id,
+      source: "slack",
+      sourceId: `CSHARED:${root}`,
+      content: "retained",
+    });
+    await post("CSHARED");
+    expect(await chunksFor(account.id)).toHaveLength(1);
+    expect(await chunksFor(other.account.id)).toHaveLength(1);
   });
 });

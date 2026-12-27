@@ -133,14 +133,18 @@ export function ingestThread(
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${sourceId}, 0))`,
       );
-      // A null connection is content kept from a disconnected workspace.
+      // A null connection is content kept from a disconnected workspace; only
+      // this account's copy is superseded.
       await tx
         .delete(contextChunks)
         .where(
           and(
             or(
               eq(contextChunks.connectionId, connectionId),
-              isNull(contextChunks.connectionId),
+              and(
+                isNull(contextChunks.connectionId),
+                eq(contextChunks.accountId, mapping.accountId),
+              ),
             ),
             eq(contextChunks.source, "slack"),
             eq(contextChunks.sourceId, sourceId),
