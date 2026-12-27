@@ -11,6 +11,7 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 
 ## What you can do
 
+- **See upcoming customer calls**: [sync a calendar](docs/self-hosting.md#google-calendar) to match meetings to accounts, use cases, and contacts.
 - **Triage work in the Command Center** (`/`): review open follow-ups, blockers, quiet accounts, and go-live targets for use cases in Scoping, Validation, or Building. Switch between **All** and **My Accounts**, and complete follow-ups or mark blockers done from the dashboard.
 - **Manage accounts and contacts** (`/accounts`): search and filter accounts, track health and ownership, add customer contacts, and archive accounts without deleting their history.
 - **Manage use cases** (`/use-cases`): kick off a project, switch between stage board and list views, and track go-live dates, success criteria, promised integrations, and compliance notes.

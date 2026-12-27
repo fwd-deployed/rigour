@@ -113,6 +113,10 @@ npm run tracker:mock -- https://github.com/acme/app/pull/42 "Add SSO"
 
 The ask becomes Done and gets a Milestone activity. Changing that ask's status in Rigour logs the outbound request (`[mock linear]` or `[mock github]`) in the app's terminal. The script posts to `APP_URL`, or `http://127.0.0.1:3000`.
 
+### Mock Google Calendar
+
+No Google account is needed. With the [demo data](#try-the-workspace-with-demo-data) loaded, open **Integrations** and select **Sync calendar**. The built-in feed has upcoming calls with demo contacts, which appear under **Upcoming Calls** in the Command Center. Event times are relative to when you sync.
+
 ## Try the workspace with demo data
 
 After seeding and signing in:

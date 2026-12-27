@@ -254,6 +254,32 @@ export const activities = pgTable(
   ],
 );
 
+// A cache of upcoming events that matched an account; each sync replaces it.
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    externalId: text("external_id").notNull().unique(),
+    title: text().notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    url: text(),
+    meetingUrl: text("meeting_url"),
+    attendeeEmails: text("attendee_emails").array().notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    useCaseId: uuid("use_case_id").references(() => useCases.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    index("calendar_events_account_idx").on(table.accountId),
+    index("calendar_events_starts_idx").on(table.startsAt),
+  ],
+);
+
 export const integrationConnections = pgTable(
   "integration_connections",
   {

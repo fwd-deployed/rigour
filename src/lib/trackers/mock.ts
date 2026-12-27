@@ -1,4 +1,4 @@
-import type { Transport } from "./adapter";
+import type { Transport } from "../integration-adapter";
 
 const states = ["unstarted", "started", "completed", "canceled"].map(
   (type, position) => ({ id: `mock-state-${type}`, type, position }),

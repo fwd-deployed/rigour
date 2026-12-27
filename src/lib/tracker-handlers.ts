@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { readLimited } from "./read-limited";
 import { completeLinkedAsks } from "./tracker-store";
 import { trackerAdapter, trackerWebhookSecrets } from "./trackers";
-import type { IntegrationAdapter } from "./trackers/adapter";
+import type { TrackerAdapter } from "./trackers/adapter";
 
 const maxWebhookBytes = 1024 * 1024;
 
@@ -17,7 +17,7 @@ function json(body: object, status = 200) {
 // records and can redeliver.
 export async function postTrackerWebhook(
   request: NextRequest,
-  provider: IntegrationAdapter["provider"],
+  provider: TrackerAdapter["provider"],
 ) {
   const secret = process.env[trackerWebhookSecrets[provider]];
   if (!secret) return json({ error: "Webhook is not configured." }, 503);

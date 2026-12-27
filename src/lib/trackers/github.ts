@@ -1,10 +1,5 @@
-import {
-  type IntegrationAdapter,
-  parseLink,
-  readJson,
-  type Transport,
-  validDate,
-} from "./adapter";
+import { readJson, type Transport } from "../integration-adapter";
+import { type TrackerAdapter, parseLink, validDate } from "./adapter";
 import { matchesSignature } from "./signature";
 
 export type GitHubPullRequestPayload = {
@@ -31,7 +26,7 @@ function linkKey(url: string) {
   return item ? `${item.repository}#${item.number}`.toLowerCase() : null;
 }
 
-export function createGitHubAdapter(transport: Transport): IntegrationAdapter {
+export function createGitHubAdapter(transport: Transport): TrackerAdapter {
   return {
     provider: "github",
     linkKey,

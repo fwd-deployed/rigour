@@ -1,12 +1,12 @@
 import { and, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, activities, asks, users } from "@/db/schema";
-import type { CompletedItem, IntegrationAdapter } from "./trackers/adapter";
+import type { CompletedItem, TrackerAdapter } from "./trackers/adapter";
 
 const hosts = { linear: "linear.app", github: "github.com" };
 
 export function completeLinkedAsks(
-  adapter: IntegrationAdapter,
+  adapter: TrackerAdapter,
   item: CompletedItem,
 ) {
   const db = getDb();

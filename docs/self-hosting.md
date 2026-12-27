@@ -103,3 +103,13 @@ Outbound updates are off by default (`TRACKER_SYNC_MODE="mock"`), which only log
 - comments the new status on the GitHub issue or pull request, using `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
 
 Anyone who can edit asks can point one at any issue these credentials can write to, so scope them accordingly. Live mode has not been verified against the real services. Failed outbound updates are logged and not retried.
+
+## Google Calendar
+
+**Sync calendar** on the Integrations page reads events for the next 14 days and replaces the stored copy. It only reads the calendar, and there is no scheduled sync.
+
+An event is stored when an attendee matches an active account: by a contact's email, otherwise by the account's domain. Rigour users are ignored. If several accounts match, the one with the most matching contacts wins, then the one with the most matching attendees. It links a use case when the account has exactly one in Scoping, Validation, or Building (or only one at all), or when exactly one of them is owned by an attending Rigour user. All-day, canceled, and unmatched events are not stored.
+
+Everyone in the workspace sees matched events, including their titles, so choose a calendar that is safe to share.
+
+The default `CALENDAR_SYNC_MODE="mock"` reads a built-in demo feed. `live` calls the Google Calendar API for `GOOGLE_CALENDAR_ID` with `GOOGLE_CALENDAR_ACCESS_TOKEN` (scope `calendar.events.readonly`). Rigour has no Google OAuth flow or token refresh yet, and access tokens expire after about an hour. Live mode has not been verified against Google.
