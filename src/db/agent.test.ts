@@ -224,6 +224,25 @@ describe.skipIf(!connectionString)("Context agent", () => {
       expect(wantsDraft(message), message).toBe(false);
   });
 
+  it("finds the account from a named use case", async () => {
+    const [useCase] = await db
+      .select()
+      .from(schema.useCases)
+      .where(eq(schema.useCases.accountId, accountId));
+    const [draft] = await toDrafts(
+      [
+        {
+          name: "propose_ask",
+          input: { title: "SSO", use_case: useCase.title },
+        },
+      ],
+      { label: "Whole workspace" },
+      "Create an ask for SSO",
+    );
+    expect(draft.body).toMatchObject({ accountId, useCaseId: useCase.id });
+    expect(draft.accountOptions).toBeUndefined();
+  });
+
   it("validates requests and scopes", async () => {
     const body = { messages: [{ role: "user", content: "Hi" }] };
     expect(

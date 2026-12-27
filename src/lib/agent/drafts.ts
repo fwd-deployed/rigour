@@ -1,4 +1,4 @@
-import { eq, isNull } from "drizzle-orm";
+import { eq, inArray, isNull } from "drizzle-orm";
 import { accounts, useCases } from "@/db/schema";
 import { activityKinds } from "../activities";
 import { parseActivityCreate } from "../activity-validation";
@@ -145,30 +145,44 @@ export async function toDrafts(
     question.toLowerCase().includes(name.toLowerCase()),
   );
 
+  const allProjects = await db
+    .select({
+      id: useCases.id,
+      accountId: useCases.accountId,
+      title: useCases.title,
+      deploymentId: useCases.deploymentId,
+    })
+    .from(useCases)
+    .where(
+      inArray(
+        useCases.accountId,
+        active.map(({ id }) => id),
+      ),
+    );
+
   const drafts: Draft[] = [];
   for (const { name, input } of calls.slice(0, 3)) {
     if (!input || typeof input !== "object") continue;
     const args = input as Record<string, unknown>;
-    const account = scope.accountId
+    const wantedUseCase = string(args.use_case, 200);
+    let account = scope.accountId
       ? active.find(({ id }) => id === scope.accountId)
       : (matching(active, (item) => item.name, string(args.account, 200)) ??
         (mentioned.length === 1 ? mentioned[0] : undefined));
-    const projects = account
-      ? await db
-          .select({
-            id: useCases.id,
-            title: useCases.title,
-            deploymentId: useCases.deploymentId,
-          })
-          .from(useCases)
-          .where(eq(useCases.accountId, account.id))
-      : [];
+    // A use case title that is unique in the workspace identifies its account.
+    if (!account) {
+      const owner = matching(allProjects, (item) => item.title, wantedUseCase);
+      account = active.find(({ id }) => id === owner?.accountId);
+    }
+    const projects = allProjects.filter(
+      (item) => item.accountId === account?.id,
+    );
     const deployed = projects.filter(
       (item) => scope.deploymentId && item.deploymentId === scope.deploymentId,
     );
     const useCase = scope.useCaseId
       ? projects.find(({ id }) => id === scope.useCaseId)
-      : (matching(projects, (item) => item.title, string(args.use_case, 200)) ??
+      : (matching(projects, (item) => item.title, wantedUseCase) ??
         (deployed.length === 1 ? deployed[0] : undefined));
     const base = {
       accountId: account?.id ?? null,
