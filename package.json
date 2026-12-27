@@ -19,7 +19,10 @@
     "tracker:mock": "node --env-file-if-exists=.env --import tsx mock-trackers/send.ts",
     "slack:mock": "node --env-file-if-exists=.env --import tsx mock-slack/start.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx src/db/seed-cli.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "desktop:dev": "cd apps/desktop && tauri dev",
+    "desktop:build": "cd apps/desktop && tauri build",
+    "desktop:ui": "vite build apps/desktop"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -38,6 +41,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.0.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.0",
     "@types/react": "^19.0.0",

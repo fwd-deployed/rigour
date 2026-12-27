@@ -273,6 +273,10 @@ The sidebar's **Ask agent** button or `Cmd+J` / `Ctrl+J` opens a chat panel scop
 
 The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_activity`. They are offered only when the message asks for a record (for example "Create an ask…", "Log…", or "Remind me…"), because small local models otherwise call them to answer questions. A tool call only produces a draft. **Approve** sends it to the ordinary `POST /api/asks` or `POST /api/activities`; nothing is written before that. Indexed text can try to steer the model, so read a draft before approving it. The agent does not edit existing records.
 
+## Rigour Live
+
+[`apps/desktop`](../apps/desktop/) is a Tauri app: a React window over Rust commands. [`auth.rs`](../apps/desktop/src-tauri/src/auth.rs) signs in to the web API and keeps the session cookie in memory. [`audio.rs`](../apps/desktop/src-tauri/src/audio.rs) captures the microphone and system audio and keeps only a loudness level. See [Rigour Live](desktop.md).
+
 ## Schema changes and fixtures
 
 [`drizzle.config.ts`](../drizzle.config.ts) reads `.env` if present, uses `DATABASE_URL` for the connection, and points Drizzle Kit at the TypeScript schema and the [`drizzle/`](../drizzle/) migration directory. `npm run db:migrate` applies checked-in SQL, starting with [`0000_initial.sql`](../drizzle/0000_initial.sql). Migrations are separate from app startup.

@@ -52,6 +52,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 ## Documentation
 
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
+- [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 - [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
@@ -61,6 +62,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 
 | Path                                 | Purpose                                             |
 | ------------------------------------ | --------------------------------------------------- |
+| [`apps/desktop/`](apps/desktop/)     | Rigour Live, the Tauri desktop app                  |
 | [`src/app/`](src/app/)               | Next.js pages, API routes, and styles               |
 | [`src/components/`](src/components/) | Workspace, sign-in, and shared UI                   |
 | [`src/db/`](src/db/)                 | Database connection, schema, and demo seed          |

@@ -162,6 +162,8 @@ Use a local role with permission to create databases and enable `vector` within 
 
 CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests).
 
+The desktop app has [its own checks](desktop.md#tests).
+
 ## Stop or reset PostgreSQL
 
 Stop the Next.js dev server with Ctrl+C. To stop PostgreSQL and preserve the database volume, run `docker compose down`. On the next session, run `docker compose up -d postgres`, wait for it to be healthy, apply any new migrations with `npm run db:migrate`, and run `npm run dev`.
