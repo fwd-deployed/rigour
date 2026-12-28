@@ -117,13 +117,14 @@ async function runJob(job: Job): Promise<JobOutcome | void> {
     await handleSlackEvent(job.payload, job.workspaceId);
     return;
   }
+  if (job.kind === "slack_sync") {
+    if (typeof job.payload.mappingId !== "string")
+      throw new Error("Missing mapping ID.");
+    await syncChannel(job.payload.mappingId, job.workspaceId);
+    return;
+  }
   return withWorkspaceDb(job.workspaceId, async () => {
     switch (job.kind) {
-      case "slack_sync":
-        if (typeof job.payload.mappingId !== "string")
-          throw new Error("Missing mapping ID.");
-        await syncChannel(job.payload.mappingId);
-        return;
       case "calendar_sync": {
         const { events, matched } = await syncCalendar();
         return {
