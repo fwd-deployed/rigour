@@ -57,27 +57,41 @@ export function splitChunks(lines: string[], size = chunkSize) {
   return chunks;
 }
 
-async function withThreadLock(key: string, task: () => Promise<void>) {
+async function withThreadLock(
+  key: string,
+  task: (checkLock: () => void) => Promise<void>,
+) {
   const db = getDb();
   if (!db) throw new Error("Database unavailable.");
   const client = await db.$client.connect();
+  let connectionError: Error | undefined;
+  const onError = (error: Error) => {
+    connectionError ??= error;
+  };
+  const checkLock = () => {
+    if (connectionError) throw connectionError;
+  };
+  client.on("error", onError);
+  let discard = true;
   try {
     await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [
       key,
     ]);
     try {
-      await task();
+      checkLock();
+      await task(checkLock);
     } finally {
+      checkLock();
       await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [
         key,
       ]);
+      checkLock();
+      discard = false;
     }
-  } catch (cause) {
-    // Discard the connection if a timeout left a session lock behind.
-    client.release(true);
-    throw cause;
+  } finally {
+    client.off("error", onError);
+    client.release(discard);
   }
-  client.release();
 }
 
 async function fetchThread(token: string, channel: string, ts: string) {
@@ -119,7 +133,7 @@ export async function ingestThread(
   if (!scopedId) return;
   return withThreadLock(
     `slack-thread:${scopedId}:${connectionId}:${sourceId}`,
-    async () => {
+    async (checkLock) => {
       const messages = (await fetchThread(token, channelId, threadTs)).filter(
         // The bot's own answers are not customer context.
         ({ subtype, metadata }) =>
@@ -148,6 +162,7 @@ export async function ingestThread(
         : null;
 
       await withWorkspaceDb(scopedId, async (tx) => {
+        checkLock();
         // Re-read under lock: the channel may have been unmapped meanwhile.
         const [mapping] = await tx
           .select({
@@ -182,6 +197,7 @@ export async function ingestThread(
               eq(contextChunks.sourceId, sourceId),
             ),
           );
+        checkLock();
         if (!chunks.length) return;
         await tx.insert(contextChunks).values(
           chunks.map((content, chunkIndex) => ({
@@ -204,6 +220,7 @@ export async function ingestThread(
             lastActivityAt: sql`GREATEST(COALESCE(${accounts.lastActivityAt}, ${occurredAt}), ${occurredAt})`,
           })
           .where(eq(accounts.id, mapping.accountId));
+        checkLock();
       });
     },
   );
