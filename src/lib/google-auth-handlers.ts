@@ -41,9 +41,20 @@ export async function startGoogleSignIn(request: NextRequest) {
       nonce: createOpaqueToken(),
       verifier: createOpaqueToken(),
     };
-    const response = redirect(
-      authorizationUrl(config, redirectUri(request), flow),
-    );
+    const callback = redirectUri(request);
+    // The flow cookie must be set on the host that Google returns to. The marker
+    // stops a loop behind a proxy that rewrites Host.
+    const host = request.headers.get("host")?.toLowerCase();
+    if (
+      host &&
+      host !== new URL(callback).host &&
+      !request.nextUrl.searchParams.has("canonical")
+    ) {
+      const start = publicUrl(request, "/api/auth/google/start");
+      start.searchParams.set("canonical", "1");
+      return redirect(start);
+    }
+    const response = redirect(authorizationUrl(config, callback, flow));
     response.cookies.set(
       GOOGLE_FLOW_COOKIE,
       [flow.state, flow.nonce, flow.verifier].join("."),

@@ -321,6 +321,24 @@ describe.skipIf(!connectionString)("Google sign-in", () => {
     expect(await storedUsers()).toHaveLength(0);
   });
 
+  it("starts on the host that Google returns to", async () => {
+    const start = (query = "") =>
+      startGoogleSignIn(
+        new NextRequest(`${app}/api/auth/google/start${query}`, {
+          headers: { host: "alias.example.test" },
+        }),
+      );
+    const moved = await start();
+    expect(moved.headers.get("location")).toBe(
+      `${app}/api/auth/google/start?canonical=1`,
+    );
+    expect(moved.cookies.get(flowCookie)).toBeUndefined();
+
+    // A proxy that rewrites Host must not cause a redirect loop.
+    const proxied = await start("?canonical=1");
+    expect(proxied.cookies.get(flowCookie)).toBeDefined();
+  });
+
   it("reports cancellation and missing configuration", async () => {
     const request = await authorize({ email: "x@example.test" });
     request.nextUrl.searchParams.set("error", "access_denied");
