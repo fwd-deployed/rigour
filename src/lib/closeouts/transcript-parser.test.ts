@@ -36,6 +36,19 @@ describe("parseTranscript", () => {
     ]);
   });
 
+  it("accepts compact speaker labels without stripping URLs or timestamps", () => {
+    expect(
+      parseTranscript(
+        "You:We will send the plan.\nSpeaker 2:Thanks!\n\nhttps://example.com\n\n10:30 discussion",
+      ),
+    ).toEqual([
+      { speaker: "you", text: "We will send the plan." },
+      { speaker: "them", text: "Thanks!" },
+      { speaker: "them", text: "https://example.com" },
+      { speaker: "them", text: "10:30 discussion" },
+    ]);
+  });
+
   it("strips light Markdown formatting before classifying speakers", () => {
     expect(
       parseTranscript(
