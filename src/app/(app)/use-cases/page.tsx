@@ -8,6 +8,8 @@ import {
 import { StageSelect } from "@/components/use-cases/use-case-stage";
 import { FilterToolbar } from "@/components/filter-toolbar";
 import { SegmentedNav } from "@/components/segmented-nav";
+import { UseCasesPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listAccountOwners } from "@/lib/account-store";
@@ -112,18 +114,18 @@ export default async function UseCases({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <WorkspaceHeading
-          title="Use Cases"
-          description="Track stages and go-live dates"
-        />
-        <UseCaseActions
-          deployments={deployments}
-          accounts={accounts}
-          owners={owners}
-          defaultOwner={user.id}
-        />
-      </div>
+      <WorkspaceHeading
+        title="Use Cases"
+        description="Track stages and go-live dates"
+        actions={
+          <UseCaseActions
+            deployments={deployments}
+            accounts={accounts}
+            owners={owners}
+            defaultOwner={user.id}
+          />
+        }
+      />
       <div className="mt-6 mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           {useCases.length} {useCases.length === 1 ? "use case" : "use cases"}
@@ -155,13 +157,24 @@ export default async function UseCases({
         />
       </div>
       {!useCases.length && (
-        <p className="mb-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          {filtered
-            ? "No use cases match these filters."
-            : accounts.length
-              ? "No use cases yet."
-              : "Add an account first."}
-        </p>
+        <Card className="mb-4">
+          <EmptyState
+            compact
+            icon={UseCasesPixelIcon}
+            title={
+              filtered
+                ? "No use cases match these filters."
+                : accounts.length
+                  ? "No use cases yet."
+                  : "Add an account first."
+            }
+            description={
+              filtered
+                ? "Nothing on this launchpad. Loosen a filter."
+                : "Every rollout starts somewhere. Track one from discovery to production."
+            }
+          />
+        </Card>
       )}
       {view === "board" ? (
         <Card className="frame max-w-full min-w-0">

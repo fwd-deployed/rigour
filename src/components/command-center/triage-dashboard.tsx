@@ -25,6 +25,7 @@ import {
 import { newFollowUpEvent } from "@/components/command-palette/quick-add";
 import { CommandCenterPixelIcon, WatchPixelIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import {
   accountLinkOut,
@@ -53,24 +54,28 @@ const queues = [
     title: "Overdue & Upcoming Follow-Ups",
     icon: AlarmClock,
     empty: "No open follow-ups.",
+    hint: "You are all caught up. Go make something great.",
   },
   {
     id: "blockers",
     title: "Active Blockers",
     icon: Flag,
     empty: "No active blockers.",
+    hint: "Clear skies. Nothing is stuck right now.",
   },
   {
     id: "quietAccounts",
     title: "Quiet Accounts",
     icon: MoonStar,
     empty: "No quiet accounts with active use cases.",
+    hint: "Everyone has heard from you lately.",
   },
   {
     id: "goLives",
     title: "Upcoming Go-Lives",
     icon: CalendarDays,
     empty: "No active use cases with a go-live date.",
+    hint: "Set a target date and the countdown starts.",
   },
 ] as const;
 
@@ -83,7 +88,7 @@ function Queue({
   count: number;
   children: ReactNode;
 }) {
-  const { id, title, icon: Icon, empty } = queue;
+  const { id, title, icon: Icon, empty, hint } = queue;
   return (
     <section
       id={id}
@@ -105,9 +110,13 @@ function Queue({
           {children}
         </ul>
       ) : (
-        <p className="border-t border-border px-4 py-5 text-sm text-muted-foreground">
-          {empty}
-        </p>
+        <EmptyState
+          compact
+          icon={CommandCenterPixelIcon}
+          title={empty}
+          description={hint}
+          className="border-t border-border"
+        />
       )}
     </section>
   );

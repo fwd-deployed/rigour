@@ -50,7 +50,7 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
   }
 
   return (
-    <Card className="mt-6 p-5">
+    <Card className="p-5">
       <h2 className="font-semibold">Coding agents (MCP)</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Let Cursor, Claude Code, or Devin read your accounts, create asks, and
@@ -58,7 +58,10 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
         workspace with an access token. A token can read every account, so
         revoke any you no longer use.
       </p>
-      <form onSubmit={create} className="mt-3 flex items-end gap-3 text-sm">
+      <form
+        onSubmit={create}
+        className="mt-3 flex flex-wrap items-end gap-3 text-sm"
+      >
         <label>
           Token name
           <input

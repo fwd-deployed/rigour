@@ -6,6 +6,8 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
+import { ProductFeedbackPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { TagChips } from "@/components/ui/tag-chips";
 import type { Ask } from "@/db/schema";
@@ -245,9 +247,16 @@ export function AsksPanel({
             })}
           </ul>
         ) : (
-          <p className="p-5 text-sm text-muted-foreground">
-            {filtered ? "No asks match these filters." : "No asks yet."}
-          </p>
+          <EmptyState
+            compact
+            icon={ProductFeedbackPixelIcon}
+            title={filtered ? "No asks match these filters." : "No asks yet."}
+            description={
+              filtered
+                ? "Nothing by that description. Try fewer filters."
+                : "Log what the customer needs before it lives only in someone's head."
+            }
+          />
         )}
       </Card>
       <dialog

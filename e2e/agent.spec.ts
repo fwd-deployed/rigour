@@ -83,6 +83,24 @@ test("the send icon submits a message and re-enables it for retry on error", asy
   await expect(send).toBeEnabled();
 });
 
+test("clicking outside closes the command palette and the agent panel", async ({
+  page,
+}) => {
+  await signIn(page);
+  for (const [open, name] of [
+    ["Control+k", "Search and quick add"],
+    ["Control+j", "Context agent"],
+  ]) {
+    await page.keyboard.press(open);
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog).toBeVisible();
+    await dialog.click({ position: { x: 8, y: 200 } });
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(10, 300);
+    await expect(dialog).toBeHidden();
+  }
+});
+
 for (const [device, viewport] of [
   ["desktop", { width: 1280, height: 720 }],
   ["mobile", { width: 375, height: 667 }],

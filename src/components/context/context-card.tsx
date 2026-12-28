@@ -9,7 +9,7 @@ export function ContextCard({
   minutes: number;
 }) {
   return (
-    <Card className="mt-6 p-5">
+    <Card className="p-5">
       <h2 className="font-semibold">Docs and repo context</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Indexes repository docs, Markdown URLs, and deployment topology for

@@ -44,7 +44,7 @@ export function CalendarCard({
   }
 
   return (
-    <Card className="mt-6 p-5">
+    <Card className="p-5">
       <h2 className="font-semibold">Google Calendar</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Matches calls in the next 14 days to accounts by attendee.{" "}

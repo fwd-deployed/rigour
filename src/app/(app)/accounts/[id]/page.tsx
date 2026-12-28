@@ -1,7 +1,11 @@
 import { BookOpen, ExternalLink } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import Markdown from "react-markdown";
-import { UseCasesIcon } from "@/components/icons";
+import {
+  UseCasesIcon,
+  DeploymentsPixelIcon,
+  UseCasesPixelIcon,
+} from "@/components/icons";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import { DeploymentList } from "@/components/deployments/deployment-list";
 import { listDeployments } from "@/lib/deployment-store";
@@ -22,6 +26,7 @@ import {
   GoLiveDate,
 } from "@/components/use-cases/use-case-display";
 import { StatusExportActions } from "@/components/status-export/status-export-actions";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { getAccount, listAccountOwners } from "@/lib/account-store";
 import {
@@ -217,9 +222,12 @@ export default async function AccountDetail({
               </Markdown>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No environment notes yet.
-            </p>
+            <EmptyState
+              compact
+              icon={DeploymentsPixelIcon}
+              title="No environment notes yet."
+              description="VPNs, quirks, and tribal knowledge belong here."
+            />
           )}
         </Card>
       </section>
@@ -255,9 +263,13 @@ export default async function AccountDetail({
               ))}
             </ul>
           ) : (
-            <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground">
-              No use cases for this account yet.
-            </p>
+            <EmptyState
+              compact
+              icon={UseCasesPixelIcon}
+              title="No use cases for this account yet."
+              description="Add the first workflow you are helping them ship."
+              className="border-t border-border"
+            />
           )}
         </Card>
       </section>

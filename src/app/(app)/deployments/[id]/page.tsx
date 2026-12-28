@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DeploymentActions } from "@/components/deployments/deployment-actions";
 import type { DetailSearch } from "@/components/detail-tabs";
+import { IntegrationsPixelIcon, UseCasesPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import {
   UseCaseLink,
@@ -109,9 +111,12 @@ export default async function DeploymentDetail({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No connectors or private links.
-            </p>
+            <EmptyState
+              compact
+              icon={IntegrationsPixelIcon}
+              title="No connectors or private links."
+              description="Nothing is plugged in yet."
+            />
           )}
         </Card>
         <UseCaseNotes
@@ -135,9 +140,12 @@ export default async function DeploymentDetail({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No use cases linked yet.
-            </p>
+            <EmptyState
+              compact
+              icon={UseCasesPixelIcon}
+              title="No use cases linked yet."
+              description="Link a use case to see what runs on this deployment."
+            />
           )}
         </Card>
       </div>

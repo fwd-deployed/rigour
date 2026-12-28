@@ -41,13 +41,11 @@ export default async function DeploymentsPage({
   ]);
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <WorkspaceHeading
-          title="Deployments"
-          description="Track infrastructure topology, networking, and connectors"
-        />
-        <DeploymentActions accounts={accounts} />
-      </div>
+      <WorkspaceHeading
+        title="Deployments"
+        description="Track infrastructure topology, networking, and connectors"
+        actions={<DeploymentActions accounts={accounts} />}
+      />
       <div className="my-4">
         <FilterToolbar
           path="/deployments"

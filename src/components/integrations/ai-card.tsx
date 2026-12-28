@@ -85,7 +85,7 @@ export function AiCard({ settings }: { settings: Settings }) {
   );
 
   return (
-    <Card className="mt-6 p-5">
+    <Card className="p-5">
       <h2 className="font-semibold">AI provider</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Answers use {names[active.llm.provider]} ({active.llm.model}).

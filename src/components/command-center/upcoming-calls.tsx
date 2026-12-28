@@ -1,6 +1,8 @@
 import { CalendarClock } from "lucide-react";
 import Link from "next/link";
 import { UseCaseLink } from "@/components/use-cases/use-case-display";
+import { WatchPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { accountLinkOut } from "@/lib/accounts";
 import type { CommandCenterData } from "@/lib/command-center";
@@ -82,12 +84,20 @@ export function UpcomingCalls({
             })}
           </ul>
         ) : (
-          <p className="border-t border-border px-4 py-5 text-sm text-muted-foreground">
-            No upcoming customer calls.{" "}
-            <Link className={link} href="/integrations">
-              Sync a calendar
-            </Link>
-          </p>
+          <EmptyState
+            compact
+            icon={WatchPixelIcon}
+            title="No upcoming customer calls."
+            description={
+              <>
+                A rare open calendar.{" "}
+                <Link className={link} href="/integrations">
+                  Sync a calendar
+                </Link>
+              </>
+            }
+            className="border-t border-border"
+          />
         )}
       </Card>
     </section>

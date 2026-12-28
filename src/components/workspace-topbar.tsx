@@ -14,7 +14,9 @@ export function WorkspaceTopbar() {
       <p className="flex min-w-0 items-center gap-2.5 text-xs font-medium">
         <span className="text-muted-foreground">Workspace</span>
         <ChevronRight aria-hidden className="size-3.5" />
-        <span className="truncate">{section?.label}</span>
+        <span className="truncate">
+          {section?.label ?? (pathname === "/briefs" && "Pre-call briefs")}
+        </span>
       </p>
       <ContextAgent />
     </header>

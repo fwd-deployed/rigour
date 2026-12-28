@@ -14,6 +14,8 @@ import Markdown from "react-markdown";
 import { DigestActions } from "@/components/feedback/digest-actions";
 import { FilterToolbar } from "@/components/filter-toolbar";
 import { Badge } from "@/components/ui/badge";
+import { ProductFeedbackPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { TagChips } from "@/components/ui/tag-chips";
 import { WorkspaceHeading } from "@/components/workspace-view";
@@ -236,11 +238,19 @@ export default async function Feedback({
               })}
             </ul>
           ) : (
-            <p className="px-4 py-6 text-sm text-muted-foreground">
-              {filtered
-                ? "No feedback matches these filters."
-                : "No product feedback yet."}
-            </p>
+            <EmptyState
+              icon={ProductFeedbackPixelIcon}
+              title={
+                filtered
+                  ? "No feedback matches these filters."
+                  : "No product feedback yet."
+              }
+              description={
+                filtered
+                  ? "Crickets. Remove a chip and listen again."
+                  : "When a customer wishes the product did something, it shows up here."
+              }
+            />
           )}
         </Card>
       </section>

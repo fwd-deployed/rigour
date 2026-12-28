@@ -12,6 +12,11 @@ test("opens a pre-call brief and the Monday triage", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /^Pre-call brief:/ }),
   ).toBeVisible();
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByText("Pre-call brief")).toBeVisible();
+  await expect(
+    breadcrumb.getByRole("link", { name: "Command Center" }),
+  ).toBeVisible();
   for (const name of [
     "Attendees",
     "Use case",
@@ -31,5 +36,8 @@ test("opens a pre-call brief and the Monday triage", async ({ page }) => {
   await page.goto("/briefs");
   await expect(
     page.getByRole("heading", { name: /^Monday triage/ }),
+  ).toBeVisible();
+  await expect(
+    breadcrumb.getByText("Monday triage", { exact: true }),
   ).toBeVisible();
 });

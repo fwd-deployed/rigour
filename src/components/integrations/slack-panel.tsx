@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { IntegrationsPixelIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Workspace = {
   id: string;
@@ -90,7 +92,7 @@ export function SlackPanel({
   }
 
   return (
-    <section className="mt-6" aria-labelledby="slack-heading">
+    <section aria-labelledby="slack-heading">
       <Card className="p-5">
         <h2 id="slack-heading" className="font-semibold">
           Slack
@@ -180,7 +182,7 @@ export function SlackPanel({
                     ) : (
                       <Link
                         href={`/accounts/${mapping.accountId}`}
-                        className="text-primary hover:underline"
+                        className="text-link hover:underline"
                       >
                         {mapping.accountName}
                       </Link>
@@ -234,9 +236,12 @@ export function SlackPanel({
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No channels mapped yet.
-            </p>
+            <EmptyState
+              compact
+              icon={IntegrationsPixelIcon}
+              title="No channels mapped yet."
+              description="Pick a channel below to start pulling its conversation in."
+            />
           )}
           {workspace.channels ? (
             <form

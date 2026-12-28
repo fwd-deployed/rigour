@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FindPatterns } from "@/components/patterns/find-patterns";
+import { PatternsPixelIcon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listPatterns } from "@/lib/patterns/store";
 import { currentUser } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Patterns" };
 
 const link = "font-medium text-link hover:underline";
 const money = new Intl.NumberFormat("en-US", {
@@ -21,32 +27,44 @@ export default async function Patterns() {
       <WorkspaceHeading
         title="Patterns"
         description="Feedback and blockers that more than one account has hit"
+        actions={<FindPatterns />}
       />
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {ranAt
-            ? `Grouped ${ranAt.toISOString().slice(0, 16).replace("T", " ")} UTC by ${method}.`
-            : "Not grouped yet."}
-        </p>
-        <FindPatterns />
-      </div>
-      {ranAt && !themes.length && (
-        <p className="mt-4 text-sm text-muted-foreground">
-          No asks are shared between accounts.
-        </p>
+      <p className="mt-4 text-xs text-muted-foreground">
+        {ranAt
+          ? `Grouped ${ranAt.toISOString().slice(0, 16).replace("T", " ")} UTC by ${method}.`
+          : "Not grouped yet."}
+      </p>
+      {!themes.length && (
+        <Card className="mt-2">
+          <EmptyState
+            icon={PatternsPixelIcon}
+            title={
+              ranAt ? "No asks are shared between accounts." : "No patterns yet"
+            }
+            description={
+              ranAt
+                ? "Every customer is a snowflake for now. Check back as more asks arrive."
+                : "Select Find patterns and Rigour will connect the dots across accounts."
+            }
+          />
+        </Card>
       )}
       {themes.map((theme) => (
         <section
           key={theme.open[0]?.id ?? theme.resolved[0].id}
           aria-label={theme.title}
         >
-          <Card className="mt-4 p-5">
-            <h2 className="font-semibold wrap-anywhere">{theme.title}</h2>
-            <p className="mt-1 text-sm">
-              {theme.accountCount} accounts · {money.format(theme.arr)} ARR
-              {theme.accountsWithoutArr > 0 &&
-                ` (${theme.accountsWithoutArr} without ARR)`}
-            </p>
+          <Card className="mt-4 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h2 className="font-display text-sm font-semibold wrap-anywhere">
+                {theme.title}
+              </h2>
+              <Badge variant="secondary">
+                {theme.accountCount} accounts · {money.format(theme.arr)} ARR
+                {theme.accountsWithoutArr > 0 &&
+                  ` (${theme.accountsWithoutArr} without ARR)`}
+              </Badge>
+            </div>
             <p className="mt-1 flex flex-wrap gap-x-3 text-sm">
               {theme.accounts.map((account) => (
                 <Link
