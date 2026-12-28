@@ -11,6 +11,7 @@ function render(overrides: Partial<Settings>) {
     hosted: false,
     mode: "",
     activeMode: "ollama",
+    ollamaByDefault: { llm: true, embeddings: true },
     llmProvider: "",
     llmModel: "",
     llmBaseUrl: "",
@@ -132,7 +133,7 @@ it("drops the model when the provider changes outside Ollama mode", () => {
 it("drops a cloud default's model on the way to Ollama", () => {
   const { llm } = providerOptions("ollama", false);
   const saved = { provider: "", model: "gpt-4o" };
-  const switched = fitChoice(saved, "ollama", llm, false);
+  const switched = fitChoice(saved, "byok", "ollama", llm, false);
   expect(switched).toEqual({ provider: "", model: "" });
   expect(chooseProvider("ollama", switched, switched, "ollama").model).toBe("");
 });
@@ -140,5 +141,17 @@ it("drops a cloud default's model on the way to Ollama", () => {
 it("keeps the model when the environment default is already Ollama", () => {
   const { llm } = providerOptions("ollama", false);
   const saved = { provider: "", model: "qwen3" };
-  expect(fitChoice(saved, "ollama", llm, true)).toEqual(saved);
+  expect(fitChoice(saved, "byok", "ollama", llm, true)).toEqual(saved);
+});
+
+it("keeps a model typed for an Ollama default over a saved cloud choice", () => {
+  const { llm } = providerOptions("ollama", false);
+  const draft = { provider: "", model: "qwen3" };
+  expect(fitChoice(draft, "", "ollama", llm, true)).toEqual(draft);
+});
+
+it("drops a cloud model typed after leaving Ollama mode", () => {
+  const { llm } = providerOptions("ollama", false);
+  const draft = { provider: "", model: "gpt-4o" };
+  expect(fitChoice(draft, "", "ollama", llm, false).model).toBe("");
 });

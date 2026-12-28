@@ -122,6 +122,15 @@ function envProviders(hosted: boolean) {
   };
 }
 
+/** Whether a blank provider outside Ollama mode means Ollama. */
+export function ollamaByDefault() {
+  const env = envProviders(isHostedMode());
+  return {
+    llm: env.llm.provider === "ollama",
+    embeddings: env.embeddings.provider === "ollama",
+  };
+}
+
 export function decryptAiKey(
   value: string | null | undefined,
   workspaceId: string | undefined,

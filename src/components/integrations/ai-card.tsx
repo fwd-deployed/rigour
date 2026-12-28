@@ -54,9 +54,10 @@ type Choice = { provider: string; model: string };
 // A model name belongs to its provider, so both are dropped together.
 export function fitChoice(
   choice: Choice,
+  from: string,
   mode: string,
   options: (keyof typeof names)[],
-  blankIsOllama: boolean,
+  ollamaByDefault: boolean,
 ) {
   if (
     choice.provider &&
@@ -64,7 +65,11 @@ export function fitChoice(
   )
     return { provider: "", model: "" };
   // A blank provider may stand for a cloud default, along with its model.
-  const cloudModel = mode === "ollama" && !choice.provider && !blankIsOllama;
+  const cloudModel =
+    mode === "ollama" &&
+    from !== "ollama" &&
+    !choice.provider &&
+    !ollamaByDefault;
   return mode === "managed" || cloudModel ? { ...choice, model: "" } : choice;
 }
 
@@ -90,10 +95,6 @@ export function AiCard({ settings }: { settings: Settings }) {
   const [message, setMessage] = useState("");
   const { active, keys, hosted } = settings;
   const [mode, setMode] = useState<string>(settings.mode);
-  const llmBlankIsOllama =
-    settings.mode === "ollama" || active.llm.provider === "ollama";
-  const embeddingsBlankIsOllama =
-    settings.mode === "ollama" || active.embeddings.provider === "ollama";
   const savedLlm = {
     provider: settings.llmProvider,
     model: settings.llmModel,
@@ -102,31 +103,35 @@ export function AiCard({ settings }: { settings: Settings }) {
     provider: settings.embeddingsProvider,
     model: settings.embeddingsModel,
   };
-  const fitLlm = (choice: Choice, next: string) =>
+  const fitLlm = (choice: Choice, from: string, next: string) =>
     fitChoice(
       choice,
+      from,
       next,
       providerOptions(next, hosted).llm,
-      llmBlankIsOllama,
+      settings.ollamaByDefault.llm,
     );
-  const fitEmbeddings = (choice: Choice, next: string) =>
+  const fitEmbeddings = (choice: Choice, from: string, next: string) =>
     fitChoice(
       choice,
+      from,
       next,
       providerOptions(next, hosted).embeddings,
-      embeddingsBlankIsOllama,
+      settings.ollamaByDefault.embeddings,
     );
-  const [llm, setLlm] = useState(() => fitLlm(savedLlm, settings.mode));
+  const [llm, setLlm] = useState(() =>
+    fitLlm(savedLlm, settings.mode, settings.mode),
+  );
   const [embeddings, setEmbeddings] = useState(() =>
-    fitEmbeddings(savedEmbeddings, settings.mode),
+    fitEmbeddings(savedEmbeddings, settings.mode, settings.mode),
   );
   const options = providerOptions(mode, hosted);
   const managed = mode === "managed";
 
   function changeMode(next: string) {
     setMode(next);
-    setLlm((choice) => fitLlm(choice, next));
-    setEmbeddings((choice) => fitEmbeddings(choice, next));
+    setLlm((choice) => fitLlm(choice, mode, next));
+    setEmbeddings((choice) => fitEmbeddings(choice, mode, next));
   }
 
   async function save(body: object, form?: HTMLFormElement) {
@@ -260,7 +265,14 @@ export function AiCard({ settings }: { settings: Settings }) {
           "Chat provider",
           llm.provider,
           (provider) =>
-            setLlm(chooseProvider(mode, llm, fitLlm(savedLlm, mode), provider)),
+            setLlm(
+              chooseProvider(
+                mode,
+                llm,
+                fitLlm(savedLlm, settings.mode, mode),
+                provider,
+              ),
+            ),
           options.llm,
         )}
         <label>
@@ -283,7 +295,7 @@ export function AiCard({ settings }: { settings: Settings }) {
               chooseProvider(
                 mode,
                 embeddings,
-                fitEmbeddings(savedEmbeddings, mode),
+                fitEmbeddings(savedEmbeddings, settings.mode, mode),
                 provider,
               ),
             ),
