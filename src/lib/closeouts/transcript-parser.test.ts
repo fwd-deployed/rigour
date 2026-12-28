@@ -97,6 +97,12 @@ describe("parseTranscript", () => {
     ).toEqual([
       { speaker: "you", text: "Check retry_max_count and retry_min_count." },
     ]);
+    expect(parseTranscript("retry_max_count", "call.md")).toEqual([
+      { speaker: "them", text: "retry_max_count" },
+    ]);
+    expect(parseTranscript("_left retry_max_count _right_", "call.md")).toEqual(
+      [{ speaker: "them", text: "_left retry_max_count right" }],
+    );
   });
 
   it("extracts VTT voices and only retains spoken text", () => {
