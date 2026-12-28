@@ -55,4 +55,6 @@ import { getExtensions } from "@/lib/extensions/registry";
 const seat = await getExtensions().entitlements.checkSeatLimit(workspaceId);
 ```
 
+The workspace sidebar lists the `settingsNav` items in order and shows `/settings/audit` to admins and owners only. When the password login API answers `403` with a `signInUrl`, the sign-in page links to it.
+
 In tests, `registerExtensions()` installs a mock and `resetExtensions()` restores the defaults.

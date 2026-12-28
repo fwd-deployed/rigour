@@ -16,6 +16,7 @@ export function AuthForm({
   const signup = mode === "signup";
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const [ssoUrl, setSsoUrl] = useState("");
   const [verificationEmail, setVerificationEmail] = useState("");
   const [resendMessage, setResendMessage] = useState("");
   const inputClass =
@@ -25,6 +26,7 @@ export function AuthForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setError("");
+    setSsoUrl("");
     setWorking(true);
     try {
       const response = await fetch(`/api/auth/${mode}`, {
@@ -36,8 +38,12 @@ export function AuthForm({
         error?: string;
         verificationRequired?: boolean;
         verificationEmailSent?: boolean;
+        signInUrl?: string;
       };
-      if (
+      if (!signup && response.status === 403 && result.signInUrl) {
+        setSsoUrl(result.signInUrl);
+        setError(result.error ?? "Single sign-on is required.");
+      } else if (
         hosted &&
         (result.verificationRequired || (!signup && response.status === 403))
       ) {
@@ -193,6 +199,14 @@ export function AuthForm({
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
+      )}
+      {ssoUrl && (
+        <a
+          href={ssoUrl}
+          className="flex min-h-11 w-full items-center justify-center rounded-lg border border-input bg-card px-4 text-sm font-semibold shadow-xs hover:bg-muted"
+        >
+          Continue with single sign-on
+        </a>
       )}
       <button
         type="submit"

@@ -10,10 +10,21 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({}),
 }));
 
-function render(theme: Theme = "light") {
+const settingsItems = [
+  { label: "Integrations", href: "/settings/integrations" },
+  { label: "Team", href: "/settings/team" },
+  { label: "Audit", href: "/settings/audit" },
+];
+
+function render(
+  theme: Theme = "light",
+  { items = settingsItems, canViewAudit = false } = {},
+) {
   return renderToStaticMarkup(
     <WorkspaceSidebar
       canEdit
+      canViewAudit={canViewAudit}
+      settingsItems={items}
       user={{ id: "user-1", name: "Field Lead", email: "lead@example.com" }}
       initialTheme={theme}
     />,
@@ -26,6 +37,7 @@ it("shows complete account details inside the menu even for long identities", ()
   const markup = renderToStaticMarkup(
     <WorkspaceSidebar
       canEdit
+      settingsItems={settingsItems}
       user={{ id: "user-1", name, email }}
       initialTheme="light"
     />,
@@ -97,4 +109,35 @@ it("keeps Search as the only trigger above the navigation", () => {
   const markup = render();
   expect(markup).toContain("Search");
   expect(markup).not.toContain("Ask agent");
+});
+
+it("lists the settings pages the extension returns, in order", () => {
+  usePathname.mockReturnValue("/settings/billing");
+  const markup = render("light", {
+    items: [...settingsItems, { label: "Billing", href: "/settings/billing" }],
+    canViewAudit: true,
+  });
+  const nav = markup.match(/<nav[^>]+>.*?<\/nav>/)?.[0] ?? "";
+  const hrefs = [...nav.matchAll(/href="(\/settings\/[^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  expect(hrefs).toEqual([
+    "/settings/integrations",
+    "/settings/team",
+    "/settings/audit",
+    "/settings/billing",
+  ]);
+  const billing = nav.match(/<a [^>]*href="\/settings\/billing".*?<\/a>/)?.[0];
+  expect(billing).toContain('aria-current="page"');
+  expect(billing).toMatch(/<svg[^>]+aria-hidden="true"/);
+  expect(billing).toContain("Billing</a>");
+});
+
+it("hides Audit from those who cannot view it", () => {
+  expect(render()).not.toContain('href="/settings/audit"');
+});
+
+it("shows no settings pages that the extension leaves out", () => {
+  const markup = render("light", { items: [], canViewAudit: true });
+  expect(markup).not.toContain('href="/settings/');
 });

@@ -5,6 +5,14 @@ const mock = "http://127.0.0.1:3023";
 
 test("open Slack setup from the sidebar", async ({ page }) => {
   await signIn(page);
+  const nav = page.getByRole("navigation", { name: "Workspace navigation" });
+  await nav.getByRole("link", { name: "Audit" }).click();
+  await expect(page.getByRole("heading", { name: "Audit" })).toBeVisible();
+  await nav.getByRole("link", { name: "Team" }).click();
+  await expect(nav.getByRole("link", { name: "Team" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await page.getByRole("link", { name: "Integrations" }).click();
   await expect(
     page.getByRole("heading", { name: "Integrations" }),
