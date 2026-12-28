@@ -94,11 +94,7 @@ function modeValue(value: unknown, hosted: boolean): AiMode | null {
   return name as AiMode;
 }
 
-function provider(
-  value: unknown,
-  allowed: readonly string[],
-  hosted: boolean,
-) {
+function provider(value: unknown, allowed: readonly string[], hosted: boolean) {
   const name = text(value);
   // The mock is a test seam, chosen only through the environment.
   if (name && (name === "mock" || !allowed.includes(name)))
@@ -185,10 +181,7 @@ export async function saveAiSettings(
       embeddingsProviders,
       hosted,
     );
-    const llmBaseUrl = customBaseUrl(
-      input.llmBaseUrl ?? input.baseUrl,
-      hosted,
-    );
+    const llmBaseUrl = customBaseUrl(input.llmBaseUrl ?? input.baseUrl, hosted);
     const embeddingsBaseUrl = customBaseUrl(input.embeddingsBaseUrl, hosted);
     const anthropicKey = key(input.anthropicApiKey, workspaceId, "anthropic");
     const openaiKey = key(input.openaiApiKey, workspaceId, "openai");

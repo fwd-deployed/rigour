@@ -351,7 +351,12 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
       { embeddingsProvider: "ollama" },
     ]) {
       const res = await putSettings(
-        await workspaceAdminRequest(ws!.id, "ssrf-admin@example.com", "PUT", payload),
+        await workspaceAdminRequest(
+          ws!.id,
+          "ssrf-admin@example.com",
+          "PUT",
+          payload,
+        ),
       );
       expect(res.status).toBe(400);
     }

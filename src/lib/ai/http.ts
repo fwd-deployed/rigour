@@ -32,7 +32,9 @@ export function assertAllowedAiUrl(url: string) {
     parsed.username !== "" ||
     parsed.password !== ""
   ) {
-    throw new AiSecurityError("Custom AI base URLs are blocked in hosted mode.");
+    throw new AiSecurityError(
+      "Custom AI base URLs are blocked in hosted mode.",
+    );
   }
   return parsed;
 }

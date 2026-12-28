@@ -92,8 +92,7 @@ function envProviders(hosted: boolean) {
   if (hosted) {
     return {
       llm: {
-        provider:
-          envLlm && envLlm !== "ollama" ? envLlm : ("openai" as const),
+        provider: envLlm && envLlm !== "ollama" ? envLlm : ("openai" as const),
         model: envLlm && envLlm !== "ollama" ? env.LLM_MODEL : undefined,
       },
       embeddings: {
@@ -227,8 +226,7 @@ export async function aiConfig() {
         embeddingsProviders,
         embeddingModels,
         {
-          provider:
-            saved?.embeddingsProvider === "none" ? "none" : "ollama",
+          provider: saved?.embeddingsProvider === "none" ? "none" : "ollama",
           model: saved?.embeddingsModel,
         },
         env.embeddings,

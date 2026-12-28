@@ -4,12 +4,7 @@ import { getCurrentWorkspaceId } from "@/db/workspaces";
 import { isHostedMode } from "../deployment-mode";
 import { getExtensions } from "../extensions/registry";
 import { aiConfig, type AiConfig } from "./config";
-import {
-  AiSecurityError,
-  baseUrl,
-  officialEndpoints,
-  postJson,
-} from "./http";
+import { AiSecurityError, baseUrl, officialEndpoints, postJson } from "./http";
 
 const batch = 100;
 

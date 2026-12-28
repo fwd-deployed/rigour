@@ -171,9 +171,9 @@ describe("AI providers", () => {
     expect(() =>
       baseUrl("https://attacker.example/v1", officialEndpoints.openai),
     ).toThrow(AiSecurityError);
-    expect(
-      baseUrl(officialEndpoints.openai, officialEndpoints.openai),
-    ).toBe(officialEndpoints.openai);
+    expect(baseUrl(officialEndpoints.openai, officialEndpoints.openai)).toBe(
+      officialEndpoints.openai,
+    );
 
     // Dispatch with an overridden custom baseUrl must be rejected before fetch.
     const fetchSpy = vi.fn();
