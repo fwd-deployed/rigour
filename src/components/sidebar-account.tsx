@@ -4,7 +4,6 @@ import { LogOut, Moon, Sun } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { WorkspaceUser } from "@/lib/auth-store";
 import { themeCookie, themeNames, type Theme } from "@/lib/theme";
-import { tooltip } from "@/lib/tooltip";
 
 const menuItem =
   "flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm font-medium hover:bg-secondary disabled:opacity-60";
@@ -57,10 +56,7 @@ export function SidebarAccount({
     <div className="mt-4 border-t border-border pt-3 md:mt-auto">
       <button
         type="button"
-        {...tooltip(
-          "Account menu",
-          `Account menu for ${user.name}, ${user.email}`,
-        )}
+        aria-label={`Account menu for ${user.name}, ${user.email}`}
         popoverTarget={accountMenuId}
         className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-secondary"
       >
@@ -93,7 +89,6 @@ export function SidebarAccount({
         </div>
         <button
           type="button"
-          data-tooltip={switchLabel}
           onClick={() => {
             toggleTheme();
             menu.current?.hidePopover();

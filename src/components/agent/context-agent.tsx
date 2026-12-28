@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles, X } from "lucide-react";
+import { ArrowUp, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -254,33 +254,36 @@ function Conversation({
         )}
         <div ref={end} />
       </div>
-      <form onSubmit={send} className="flex gap-2 border-t border-border p-3">
-        <textarea
-          aria-label="Message the agent"
-          rows={2}
-          maxLength={2000}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              send();
-            }
-          }}
-          placeholder="Ask or request a draft…"
-          className="min-w-0 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm"
-        />
-        <button
-          type="submit"
-          disabled={busy || !value.trim()}
-          className="self-end rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-60"
-        >
-          Send
-        </button>
+      <form onSubmit={send} className="border-t border-border p-3">
+        <div className="flex items-end rounded-md border border-border bg-background has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ring">
+          <textarea
+            aria-label="Message the agent"
+            rows={2}
+            maxLength={2000}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                send();
+              }
+            }}
+            placeholder="Ask or request a draft…"
+            className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
+          />
+          <button
+            type="submit"
+            aria-label="Send"
+            disabled={busy || !value.trim()}
+            className="m-1.5 grid size-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground focus-visible:outline-offset-2 enabled:hover:bg-primary/90 disabled:opacity-60"
+          >
+            <ArrowUp aria-hidden className="size-4" />
+          </button>
+        </div>
       </form>
     </div>
   );

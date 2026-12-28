@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, Network, Plug, Server } from "lucide-react";
 import {
   AccountsPixelIcon,
+  CloseoutsPixelIcon,
   CommandCenterPixelIcon,
-  UseCasesPixelIcon,
+  DeploymentsPixelIcon,
+  IntegrationsPixelIcon,
+  PatternsPixelIcon,
   ProductFeedbackPixelIcon,
+  UseCasesPixelIcon,
 } from "./icons";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./brand";
@@ -20,15 +23,15 @@ export const workspaceLinks = [
   { href: "/", label: "Command Center", icon: CommandCenterPixelIcon },
   { href: "/accounts", label: "Accounts", icon: AccountsPixelIcon },
   { href: "/use-cases", label: "Use Cases", icon: UseCasesPixelIcon },
-  { href: "/deployments", label: "Deployments", icon: Server },
+  { href: "/deployments", label: "Deployments", icon: DeploymentsPixelIcon },
   {
     href: "/feedback",
     label: "Product Feedback",
     icon: ProductFeedbackPixelIcon,
   },
-  { href: "/patterns", label: "Patterns", icon: Network },
-  { href: "/closeouts", label: "Call Closeouts", icon: ClipboardCheck },
-  { href: "/integrations", label: "Integrations", icon: Plug },
+  { href: "/patterns", label: "Patterns", icon: PatternsPixelIcon },
+  { href: "/closeouts", label: "Call Closeouts", icon: CloseoutsPixelIcon },
+  { href: "/integrations", label: "Integrations", icon: IntegrationsPixelIcon },
 ];
 
 export function isWithin(pathname: string, href: string) {
