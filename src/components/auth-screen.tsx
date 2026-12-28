@@ -29,6 +29,7 @@ type AuthScreenProps =
       mode: "login" | "signup";
       signupOpen: boolean;
       google: boolean;
+      desktop?: boolean;
       error?: string;
     }
   | { mode: "invite"; children: ReactNode };
@@ -64,7 +65,9 @@ export function AuthScreen(props: AuthScreenProps) {
                     ? props.hosted
                       ? "Create a workspace and verify your email to get started."
                       : "Create the first sign-in account for this workspace."
-                    : "Sign in to your Forward Deployed Engineering workspace."}
+                    : props.desktop
+                      ? "Sign in to connect Rigour Live to your workspace."
+                      : "Sign in to your Forward Deployed Engineering workspace."}
                 </p>
                 {props.error && (
                   <p role="alert" className="mt-4 text-sm text-destructive">
@@ -73,7 +76,11 @@ export function AuthScreen(props: AuthScreenProps) {
                 )}
                 {(!signup || props.signupOpen) && (
                   <>
-                    <AuthForm hosted={props.hosted} mode={props.mode} />
+                    <AuthForm
+                      hosted={props.hosted}
+                      mode={props.mode}
+                      desktop={props.desktop}
+                    />
                     {props.google && (
                       <a
                         href="/api/auth/google/start"

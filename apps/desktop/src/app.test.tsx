@@ -20,9 +20,17 @@ describe("desktop overlay UI", () => {
       <App api={bridge(vi.fn() as unknown as Invoke)} />,
     );
     expect(markup).toContain("Workspace URL");
+    expect(markup).toContain("Sign in with browser (Google / SSO)");
     expect(markup).not.toContain("Start listening");
     expect(
-      renderToStaticMarkup(<LoginForm busy onSubmit={() => {}} />),
+      renderToStaticMarkup(
+        <LoginForm
+          busy
+          awaitingBrowser
+          onBrowserSignIn={() => {}}
+          onSubmit={() => {}}
+        />,
+      ),
     ).toContain('<button disabled="">Sign in</button>');
   });
 
@@ -176,6 +184,8 @@ describe("desktop overlay UI", () => {
     const invoke = vi.fn().mockResolvedValue(null);
     const api = bridge(invoke as Invoke);
     await api.login("https://rigour.test", "a@b.test", "secret");
+    await api.startBrowserLogin("https://rigour.test");
+    await api.completeBrowserLogin("rigour://auth/callback?code=abc&state=xyz");
     await api.startCapture({ provider: "deepgram" });
     await api.activeCall("event");
     await api.quickQuery("retry limit?");
@@ -190,6 +200,11 @@ describe("desktop overlay UI", () => {
           email: "a@b.test",
           password: "secret",
         },
+      ],
+      ["start_browser_login", { server: "https://rigour.test" }],
+      [
+        "complete_browser_login",
+        { callbackUrl: "rigour://auth/callback?code=abc&state=xyz" },
       ],
       ["start_capture", { settings: { provider: "deepgram" } }],
       ["active_call", { pick: "event" }],

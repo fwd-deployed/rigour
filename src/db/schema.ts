@@ -197,6 +197,26 @@ export const userIdentities = pgTable(
   ],
 );
 
+export const desktopAuthCodes = pgTable(
+  "desktop_auth_codes",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull().unique(),
+    codeChallenge: text("code_challenge").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    index("desktop_auth_codes_user_idx").on(table.userId),
+    index("desktop_auth_codes_expiry_idx").on(table.expiresAt),
+  ],
+);
+
 export const workspaceInvites = pgTable(
   "workspace_invites",
   {

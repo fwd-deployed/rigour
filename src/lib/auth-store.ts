@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import {
+  desktopAuthCodes,
   emailVerificationTokens,
   passwordResetTokens,
   sessions,
@@ -392,6 +393,12 @@ export async function revokeUserSessions(
     .update(sessions)
     .set({ revokedAt: now })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+  await db
+    .update(desktopAuthCodes)
+    .set({ usedAt: now })
+    .where(
+      and(eq(desktopAuthCodes.userId, userId), isNull(desktopAuthCodes.usedAt)),
+    );
 }
 
 export function revokeAllUserSessions(userId: string) {

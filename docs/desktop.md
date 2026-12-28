@@ -2,7 +2,35 @@
 
 Rigour Live is a small always-on-top window for use during calls, built with [Tauri 2](https://tauri.app) in `apps/desktop`. It is macOS-first. It signs in to your workspace, finds the call you are on, transcribes your microphone and system audio as you talk, and shows context cards about what is said.
 
-## Run it
+## Install (hosted download)
+
+Download the latest signed macOS disk image (`.dmg`) from the repository's [GitHub Releases](https://github.com/fwd-deployed/rigour/releases) page (or your hosted Rigour workspace's download link):
+
+1. Open the downloaded `.dmg` and drag **Rigour Live** into **Applications**.
+2. Optionally verify the checksum against `SHA256SUMS.txt` from the same release:
+
+   ```sh
+   shasum -a 256 -c SHA256SUMS.txt
+   ```
+
+3. Launch **Rigour Live** from Applications.
+
+### Gatekeeper and notarization
+
+Release builds cut by the **Desktop** GitHub Actions workflow when a GitHub Release is published are signed with an Apple **Developer ID Application** certificate (Hardened Runtime enabled), notarized with Apple's notary service (`xcrun notarytool`), and stapled to both the `.app` bundle and `.dmg` (`xcrun stapler`). macOS Gatekeeper opens them directly without a quarantine bypass.
+
+Unsigned local builds created with `npm run desktop:build` are for development only and are not notarized.
+
+For release maintainers configuring signing in GitHub Actions, set these repository secrets:
+
+- `APPLE_CERTIFICATE`: Base64-encoded `.p12` Developer ID Application certificate
+- `APPLE_CERTIFICATE_PASSWORD`: Password for the `.p12` archive
+- `APPLE_SIGNING_IDENTITY`: Full signing identity string (for example, `Developer ID Application: Example Inc (TEAMID)`)
+- Either App Store Connect API credentials (`APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8` base64-encoded `.p8` key) or Apple ID credentials (`APPLE_ID`, `APPLE_PASSWORD` app-specific password, `APPLE_TEAM_ID`) for `xcrun notarytool`
+
+When these secrets are not configured (such as on pull requests from forks), the workflow runs all Rust/UI checks and builds an unsigned `.app` bundle for CI verification.
+
+## Run from source
 
 You need macOS 14.6 or later, Node.js 24, a stable [Rust toolchain](https://rustup.rs) (1.85 or later), and the Xcode command line tools (`xcode-select --install`). Complete the [workspace setup](local-setup.md) first if you do not already have a workspace.
 
@@ -12,9 +40,14 @@ npm run dev          # the workspace, in one terminal
 npm run desktop:dev  # Rigour Live, in another
 ```
 
-Sign in with your workspace URL, email and password. Use HTTPS except for a loopback workspace such as `http://localhost:3000`. The app sends the sign-in request directly and does not follow proxy redirects or complete browser-based sign-in. For a private deployment, use a route the app can reach, such as a VPN.
+`npm run desktop:build` creates a local `.app` and `.dmg` under `apps/desktop/src-tauri/target/release/bundle`. Local builds are unsigned unless you export `APPLE_SIGNING_IDENTITY` and the notarization variables above.
 
-`npm run desktop:build` creates an unsigned `.app` and `.dmg` under `apps/desktop/src-tauri/target/release/bundle`. Signing and notarisation are not set up.
+### Signing in (Google, SSO, or password)
+
+Enter your workspace URL (use HTTPS except for a loopback workspace such as `http://localhost:3000`):
+
+- **Sign in with browser (Google / SSO)** _(recommended)_: Rigour Live generates a one-time RFC 7636 PKCE (`S256`) challenge and opens `{workspace}/api/auth/desktop/start` in your default browser. Sign in with Google, Enterprise SAML/OIDC SSO, or email and password (or skip the prompt if you are already signed in). The workspace redirects back to `rigour://auth/callback?code=...&state=...`, which macOS routes to Rigour Live. Rigour Live verifies `state` and exchanges the single-use code + `code_verifier` at `POST /api/auth/desktop/exchange` for a session cookie.
+- **Email and password**: Direct password login (`POST /api/auth/login`) remains available for self-hosted workspaces or accounts without SSO. Direct login does not follow proxy redirects; for a private deployment behind a proxy, use browser sign-in or a route the app can reach directly (such as a VPN).
 
 ### Test audio
 
@@ -126,14 +159,14 @@ The window sets Tauri's `contentProtected`, which is `NSWindowSharingNone` on ma
 
 ## Sign-in
 
-The app calls `POST /api/auth/login` and `GET /api/auth/me`, the same endpoints as the web app, `GET /api/calendar/active`, `POST /api/live/context`, `POST /api/live/query`, `POST /api/live/closeouts` and `POST /api/asks`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
+For browser sign-in (Google, Enterprise SSO, or password), the app opens `GET /api/auth/desktop/start` with an S256 PKCE `code_challenge` and `state`, receives a short-lived single-use authorization code via the `rigour://auth/callback` custom URL scheme, and exchanges it at `POST /api/auth/desktop/exchange` with `code_verifier`. Direct password sign-in calls `POST /api/auth/login`. After sign-in, the app calls `GET /api/auth/me`, `GET /api/calendar/active`, `POST /api/live/context`, `POST /api/live/query`, `POST /api/live/closeouts`, and `POST /api/asks`. The session cookie is kept in the app process, never in the webview or on disk, so quitting signs you out.
 
 ## Tests
 
 ```sh
-npm test                       # includes the desktop UI
+npm test                       # includes the desktop UI and desktop PKCE server tests
 npm run desktop:ui             # required once before the Rust checks
 cd apps/desktop/src-tauri && cargo test
 ```
 
-The **Desktop** workflow runs formatting, Clippy and tests on Linux and macOS, and builds the app bundle on macOS.
+The **Desktop** workflow runs formatting, Clippy, and tests on Linux and macOS, builds the macOS app/DMG bundle, signs and notarizes release builds when Apple Developer ID secrets are configured, and attaches artifacts to published GitHub Releases.

@@ -24,11 +24,20 @@ const labels = { microphone: "Microphone", system: "System audio" };
 
 export function LoginForm({
   busy,
+  awaitingBrowser,
+  onBrowserSignIn,
+  onCompleteBrowserSignIn,
   onSubmit,
 }: {
   busy: boolean;
+  awaitingBrowser?: boolean;
+  onBrowserSignIn?: (server: string) => void;
+  onCompleteBrowserSignIn?: (callbackUrl: string) => void;
   onSubmit: (server: string, email: string, password: string) => void;
 }) {
+  const [server, setServer] = useState("http://localhost:3000");
+  const [callbackUrl, setCallbackUrl] = useState("");
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -42,8 +51,61 @@ export function LoginForm({
     <form onSubmit={submit}>
       <label>
         Workspace URL
-        <input name="server" defaultValue="http://localhost:3000" required />
+        <input
+          name="server"
+          value={server}
+          onChange={(event) => setServer(event.target.value)}
+          required
+        />
       </label>
+      {onBrowserSignIn && (
+        <div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onBrowserSignIn(server)}
+          >
+            Sign in with browser (Google / SSO)
+          </button>
+          {awaitingBrowser && (
+            <div>
+              <p role="status">
+                Finish signing in in your browser. Rigour Live will open
+                automatically.
+              </p>
+              {onCompleteBrowserSignIn && (
+                <div>
+                  <label>
+                    Callback URL
+                    <input
+                      name="callbackUrl"
+                      placeholder="rigour://auth/callback?code=..."
+                      value={callbackUrl}
+                      onChange={(event) => setCallbackUrl(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          const trimmed = callbackUrl.trim();
+                          if (trimmed && !busy) {
+                            onCompleteBrowserSignIn(trimmed);
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy || !callbackUrl.trim()}
+                    onClick={() => onCompleteBrowserSignIn(callbackUrl.trim())}
+                  >
+                    Complete sign-in
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <label>
         Email
         <input name="email" type="email" required />
@@ -375,6 +437,7 @@ export function App({ api }: { api: Bridge }) {
   const [session, setSession] = useState<Session | null>(null);
   const [capture, setCapture] = useState(idle);
   const [busy, setBusy] = useState(false);
+  const [awaitingBrowser, setAwaitingBrowser] = useState(false);
   const [error, setError] = useState("");
   const [call, setCall] = useState(noCall);
   const [transcript, setTranscript] = useState(noTranscript);
@@ -400,6 +463,28 @@ export function App({ api }: { api: Bridge }) {
         setCapture(status);
       })
       .catch((cause) => setError(errorText(cause)));
+  }, [api]);
+
+  useEffect(() => {
+    const onAuthChanged = () => {
+      setAwaitingBrowser(false);
+      setError("");
+      api
+        .session()
+        .then(setSession)
+        .catch((cause) => setError(errorText(cause)));
+    };
+    const onAuthError = (event: Event) => {
+      setAwaitingBrowser(false);
+      const detail = (event as CustomEvent<unknown>).detail;
+      setError(errorText(detail));
+    };
+    window.addEventListener("rigour-auth-changed", onAuthChanged);
+    window.addEventListener("rigour-auth-error", onAuthError);
+    return () => {
+      window.removeEventListener("rigour-auth-changed", onAuthChanged);
+      window.removeEventListener("rigour-auth-error", onAuthError);
+    };
   }, [api]);
 
   useEffect(() => {
@@ -544,10 +629,25 @@ export function App({ api }: { api: Bridge }) {
       ) : (
         <LoginForm
           busy={busy}
+          awaitingBrowser={awaitingBrowser}
+          onBrowserSignIn={(server) =>
+            run(async () => {
+              await api.startBrowserLogin(server);
+              setAwaitingBrowser(true);
+            })
+          }
+          onCompleteBrowserSignIn={(callbackUrl) =>
+            run(async () => {
+              const next = await api.completeBrowserLogin(callbackUrl);
+              setAwaitingBrowser(false);
+              setSession(next);
+            })
+          }
           onSubmit={(server, email, password) =>
-            run(async () =>
-              setSession(await api.login(server, email, password)),
-            )
+            run(async () => {
+              setAwaitingBrowser(false);
+              setSession(await api.login(server, email, password));
+            })
           }
         />
       )}

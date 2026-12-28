@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createOpaqueToken, SESSION_COOKIE, SESSION_TTL } from "./auth";
 import { cookieOptions, publicUrl } from "./auth-handlers";
+import {
+  DESKTOP_FLOW_COOKIE,
+  parseDesktopFlowCookie,
+} from "./desktop-auth-handlers";
 import type { GoogleSignInError } from "./google-auth-errors";
 import { signInWithGoogle } from "./google-auth-store";
 import {
@@ -87,7 +91,12 @@ export async function googleCallback(request: NextRequest) {
     });
     const result = await signInWithGoogle(profile);
     if ("error" in result) return failure(request, result.error);
-    const response = redirect(publicUrl(request, "/"));
+    const desktopFlow = parseDesktopFlowCookie(
+      request.cookies.get(DESKTOP_FLOW_COOKIE)?.value,
+    );
+    const response = redirect(
+      publicUrl(request, desktopFlow ? "/api/auth/desktop/start" : "/"),
+    );
     response.cookies.set(
       SESSION_COOKIE,
       result.token,

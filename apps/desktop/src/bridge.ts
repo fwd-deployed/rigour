@@ -65,6 +65,10 @@ export function bridge(invoke: Invoke) {
   return {
     login: (server: string, email: string, password: string) =>
       invoke<Session>("login", { server, email, password }),
+    startBrowserLogin: (server: string) =>
+      invoke<string>("start_browser_login", { server }),
+    completeBrowserLogin: (callbackUrl: string) =>
+      invoke<Session>("complete_browser_login", { callbackUrl }),
     session: () => invoke<Session | null>("session"),
     logout: () => invoke<void>("logout"),
     startCapture: (settings: SttSettings) =>

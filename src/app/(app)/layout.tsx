@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { WorkspaceTopbar } from "@/components/workspace-topbar";
+import {
+  DESKTOP_FLOW_COOKIE,
+  parseDesktopFlowCookie,
+} from "@/lib/desktop-auth-handlers";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { currentTheme } from "@/lib/theme-server";
@@ -13,6 +18,11 @@ export default async function WorkspaceLayout({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  if (
+    parseDesktopFlowCookie((await cookies()).get(DESKTOP_FLOW_COOKIE)?.value)
+  ) {
+    redirect("/api/auth/desktop/start");
+  }
 
   const canEdit = hasWorkspaceRole(user.role, "member");
   const theme = await currentTheme();
