@@ -2,25 +2,35 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-const { getDb, getSystemDb, execute, systemExecute } = vi.hoisted(() => ({
+const {
+  getDb,
+  getSystemDb,
+  execute,
+  transaction,
+  migrationExecute,
+  workerExecute,
+} = vi.hoisted(() => ({
   getDb: vi.fn(),
   getSystemDb: vi.fn(),
   execute: vi.fn(),
-  systemExecute: vi.fn(),
+  transaction: vi.fn(),
+  migrationExecute: vi.fn(),
+  workerExecute: vi.fn(),
 }));
 vi.mock("@/db", () => ({ getDb, getSystemDb }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  getDb.mockReturnValue({ execute });
-  getSystemDb.mockReturnValue({ execute: systemExecute });
+  getDb.mockReturnValue({ execute, transaction });
+  transaction
+    .mockImplementationOnce((run) => run({ execute: migrationExecute }))
+    .mockImplementationOnce((run) => run({ execute: workerExecute }));
   execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValue({
     rows: [{ installed: true }],
   });
-  systemExecute
-    .mockResolvedValueOnce({ rows: [{ applied: true }] })
-    .mockResolvedValue({ rows: [{ fresh: true }] });
+  migrationExecute.mockResolvedValue({ rows: [{ applied: true }] });
+  workerExecute.mockResolvedValue({ rows: [{ fresh: true }] });
 });
 
 afterEach(() => {
@@ -39,10 +49,15 @@ describe("GET /api/ready", () => {
     expect(dialect.sqlToQuery(execute.mock.calls[1][0]).sql).toContain(
       "pg_extension",
     );
-    expect(dialect.sqlToQuery(systemExecute.mock.calls[0][0]).sql).toContain(
+    for (const run of [migrationExecute, workerExecute]) {
+      expect(dialect.sqlToQuery(run.mock.calls[0][0]).sql).toBe(
+        "SET LOCAL ROLE rigour_app",
+      );
+    }
+    expect(dialect.sqlToQuery(migrationExecute.mock.calls[1][0]).sql).toContain(
       "drizzle.__drizzle_migrations",
     );
-    expect(dialect.sqlToQuery(systemExecute.mock.calls[1][0])).toMatchObject({
+    expect(dialect.sqlToQuery(workerExecute.mock.calls[1][0])).toMatchObject({
       sql: expect.stringContaining('"worker_heartbeat"'),
       params: [60],
     });
@@ -99,7 +114,7 @@ describe("GET /api/ready", () => {
     ["missing", []],
     ["stale", [{ fresh: false }]],
   ])("returns 503 when the worker heartbeat is %s", async (worker, rows) => {
-    systemExecute.mockResolvedValue({ rows });
+    workerExecute.mockResolvedValue({ rows });
     const response = await GET();
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({
@@ -110,9 +125,9 @@ describe("GET /api/ready", () => {
 
   it("reports pgvector and migrations separately when they are not applied", async () => {
     execute.mockResolvedValue({ rows: [{ installed: false }] });
-    systemExecute
-      .mockReset()
-      .mockResolvedValueOnce({ rows: [{ applied: false }] })
+    migrationExecute.mockResolvedValue({ rows: [{ applied: false }] });
+    workerExecute
+      .mockResolvedValueOnce({})
       .mockRejectedValueOnce(new Error("Heartbeat table does not exist"));
     const response = await GET();
     expect(response.status).toBe(503);
@@ -124,5 +139,25 @@ describe("GET /api/ready", () => {
         worker: "error",
       },
     });
+  });
+
+  it("ignores migration records and heartbeats on a different system database", async () => {
+    getSystemDb.mockReturnValue({
+      execute: vi
+        .fn()
+        .mockResolvedValue({ rows: [{ applied: true, fresh: true }] }),
+    });
+    migrationExecute.mockResolvedValue({ rows: [{ applied: false }] });
+    workerExecute.mockResolvedValue({ rows: [] });
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      checks: {
+        database: "connected",
+        migrations: "pending",
+        worker: "missing",
+      },
+    });
+    expect(getSystemDb).not.toHaveBeenCalled();
   });
 });

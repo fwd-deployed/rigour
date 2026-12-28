@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { entries } from "../../../../drizzle/meta/_journal.json";
 import { version } from "../../../../package.json";
-import { getDb, getSystemDb } from "@/db";
+import { getDb } from "@/db";
 import { workerHeartbeat } from "@/db/schema";
 import type { ReadinessResponse } from "@/lib/health";
 import { logger } from "@/lib/logger";
@@ -19,6 +19,16 @@ async function probe<T>(check: () => Promise<T>) {
   } catch {
     return "error" as const;
   }
+}
+
+function readRuntimeMetadata<T extends Record<string, unknown>>(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  query: SQL,
+) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE rigour_app`);
+    return tx.execute<T>(query);
+  });
 }
 
 async function readinessChecks(): Promise<ReadinessResponse["checks"]> {
@@ -43,27 +53,29 @@ async function readinessChecks(): Promise<ReadinessResponse["checks"]> {
       return rows[0].installed ? ("installed" as const) : ("missing" as const);
     }),
     probe(async () => {
-      const systemDb = getSystemDb();
-      if (!systemDb) return "skipped" as const;
-      const { rows } = await systemDb.execute<{ applied: boolean }>(sql`
+      const { rows } = await readRuntimeMetadata<{ applied: boolean }>(
+        db,
+        sql`
         SELECT COUNT(DISTINCT created_at) = ${migrationTimes.length} AS applied
         FROM drizzle.__drizzle_migrations
         WHERE created_at IN (${sql.join(
           migrationTimes.map((when) => sql`${when}`),
           sql`, `,
         )})
-      `);
+      `,
+      );
       return rows[0].applied ? ("applied" as const) : ("pending" as const);
     }),
     probe(async () => {
-      const systemDb = getSystemDb();
-      if (!systemDb) return "skipped" as const;
-      const { rows } = await systemDb.execute<{ fresh: boolean }>(sql`
+      const { rows } = await readRuntimeMetadata<{ fresh: boolean }>(
+        db,
+        sql`
         SELECT EXTRACT(EPOCH FROM statement_timestamp() - seen_at) <=
           ${workerHeartbeatMaxAgeSeconds()} AS fresh
         FROM ${workerHeartbeat}
         WHERE id = 1
-      `);
+      `,
+      );
       if (!rows.length) return "missing" as const;
       return rows[0].fresh ? ("fresh" as const) : ("stale" as const);
     }),

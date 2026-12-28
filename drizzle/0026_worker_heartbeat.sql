@@ -5,3 +5,9 @@ CREATE TABLE "worker_heartbeat" (
 );
 --> statement-breakpoint
 REVOKE ALL ON TABLE "worker_heartbeat" FROM rigour_app;
+--> statement-breakpoint
+GRANT SELECT ON TABLE "worker_heartbeat" TO rigour_app;
+--> statement-breakpoint
+GRANT USAGE ON SCHEMA drizzle TO rigour_app;
+--> statement-breakpoint
+GRANT SELECT (created_at) ON TABLE drizzle.__drizzle_migrations TO rigour_app;

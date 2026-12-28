@@ -42,7 +42,7 @@ flowchart LR
     Connections -->|"Encrypt and decrypt tokens"| Tokens
     Connections -->|"Credentials and sync cursors"| Db
     Search -->|"Vector distance and full-text ranking"| Db
-    Ready -->|"Runtime and system pools"| Db
+    Ready -->|"Runtime pool"| Db
     Db -->|"Workspace transactions and system queries"| Postgres
 ```
 
@@ -86,7 +86,7 @@ Account DELETE archives rather than deleting the row. Activity entries can link 
 
 ### Health and readiness checks
 
-The production Compose healthcheck calls [`GET /api/health`](../src/app/api/health/route.ts) to check web process liveness without contacting PostgreSQL. [`GET /api/ready`](../src/app/api/ready/route.ts) uses the runtime connection for connectivity and pgvector, and the system pool for migration and worker checks. See [liveness and readiness probes](self-hosting.md#liveness-and-readiness-probes) for the response contract.
+The production Compose healthcheck calls [`GET /api/health`](../src/app/api/health/route.ts) to check web process liveness without contacting PostgreSQL. [`GET /api/ready`](../src/app/api/ready/route.ts) runs every check on the runtime connection. See [liveness and readiness probes](self-hosting.md#liveness-and-readiness-probes) for the response contract.
 
 ## Roles & Permissions
 
