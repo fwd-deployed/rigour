@@ -213,7 +213,7 @@ describe.skipIf(!connectionString)("GitHub App", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     await pool?.end();
-    await admin?.query(`DROP DATABASE "${database}" WITH (FORCE)`);
+    await admin?.query(`DROP DATABASE IF EXISTS "${database}"`);
     await admin?.end();
   });
 
