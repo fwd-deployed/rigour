@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AiCard } from "@/components/integrations/ai-card";
 import { ContextCard } from "@/components/context/context-card";
+import { GitHubAppCard } from "@/components/integrations/github-app-card";
 import { CalendarCard } from "@/components/integrations/calendar-card";
 import { McpCard } from "@/components/integrations/mcp-card";
 import { SlackPanel } from "@/components/integrations/slack-panel";
@@ -14,6 +15,11 @@ import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { listSyncHealth } from "@/lib/job-store";
 import { getExtensions } from "@/lib/extensions/registry";
+import {
+  githubApp,
+  installationAccount,
+  listInstallations,
+} from "@/lib/github-app";
 import { listLinearConnections } from "@/lib/linear-store";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
@@ -47,14 +53,19 @@ async function availableChannels(connectionId: string) {
 export default async function Integrations({
   searchParams,
 }: {
-  searchParams: Promise<{ slack?: string; linear?: string; calendar?: string }>;
+  searchParams: Promise<{
+    slack?: string;
+    linear?: string;
+    calendar?: string;
+    github?: string;
+  }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const canEdit = hasWorkspaceRole(user.role, "member");
   const canManageSettings = hasWorkspaceRole(user.role, "admin");
   const [
-    { slack, linear, calendar },
+    { slack, linear, calendar, github },
     connections,
     mappings,
     accounts,
@@ -84,6 +95,16 @@ export default async function Integrations({
     oauth.getConfig("linear"),
     calendarOAuthConfig(),
   ]);
+  const githubConfig = await getExtensions().oauth.getConfig("github");
+  const app = await githubApp();
+  const installations = canManageSettings
+    ? await Promise.all(
+        (await listInstallations()).map(async (item) => ({
+          ...item,
+          account: app && (await installationAccount(app, item.installationId)),
+        })),
+      )
+    : [];
   const health = new Map(runs.map((run) => [run.integrationKey, run]));
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
@@ -141,6 +162,13 @@ export default async function Integrations({
             : "Linear could not be connected. Try again."}
         </p>
       )}
+      {github && (
+        <p role="status" className="mt-4 text-sm">
+          {github === "connected"
+            ? "GitHub App connected."
+            : "GitHub App could not be connected. Try again."}
+        </p>
+      )}
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
         {canManageSettings && ai ? (
           <>
@@ -153,6 +181,12 @@ export default async function Integrations({
                   "INTEGRATION_ENCRYPTION_KEY",
                 !slackApp?.signingSecret && "SLACK_SIGNING_SECRET",
               ].filter((name) => name !== false)}
+            />
+            <GitHubAppCard
+              installations={installations}
+              installable={Boolean(
+                app?.appSlug && app.clientId && app.clientSecret,
+              )}
             />
             <AiCard settings={ai} />
             <McpCard tokens={tokens} />
@@ -193,7 +227,7 @@ export default async function Integrations({
             {
               name: "GitHub",
               path: "/api/github/webhook",
-              configured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+              configured: Boolean(githubConfig?.signingSecret),
             },
           ]}
           linearConnections={linearConnections.map(

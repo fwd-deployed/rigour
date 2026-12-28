@@ -12,7 +12,7 @@ import { embeddingIdentity, embedTexts } from "../ai/embeddings";
 import { getExtensions } from "../extensions/registry";
 import { repoKey, type SourceDocument } from "./adapters";
 import { chunkDocument, deploymentDocument } from "./documents";
-import { contextAdapters } from "./sources";
+import { contextAdapters, githubDocs, RepoNotInstalledError } from "./sources";
 
 export const indexedSources = ["github", "markdown", "deployment"];
 
@@ -24,6 +24,8 @@ type Unit = {
   source: "github" | "markdown" | "deployment";
   key: string;
   useCaseId: string | null;
+  /** The installation that a repository was read through. */
+  connectionId?: string | null;
   load: () => Promise<SourceDocument[]>;
 };
 
@@ -32,7 +34,10 @@ function unitId(source: string, sourceId: string) {
   return `${source} ${source === "github" ? sourceId.split(":")[0] : sourceId}`;
 }
 
-async function listUnits(db: Executor, account: { id: string; name: string }) {
+async function listUnits(
+  db: Executor,
+  account: { id: string; name: string; workspaceId: string },
+) {
   const sources = await db
     .select({ url: contextSources.url })
     .from(contextSources)
@@ -66,13 +71,22 @@ async function listUnits(db: Executor, account: { id: string; name: string }) {
         load: async () => [await adapters.markdown.getDocument(url)],
       });
   }
-  for (const [repo, linked] of repos)
-    add({
+  for (const [repo, linked] of repos) {
+    const unit: Unit = {
       source: "github",
       key: repo,
       useCaseId: linked.length === 1 ? linked[0] : null,
-      load: () => adapters.github.listDocs(repo),
-    });
+      load: async () => {
+        const { adapter, connectionId } = await githubDocs(
+          account.workspaceId,
+          repo,
+        );
+        unit.connectionId = connectionId;
+        return adapter.listDocs(repo);
+      },
+    };
+    add(unit);
+  }
   for (const deployment of topology)
     add({
       source: "deployment",
@@ -97,6 +111,7 @@ function listChunks(db: Executor, accountId: string) {
       sourceId: contextChunks.sourceId,
       sourceUrl: contextChunks.sourceUrl,
       useCaseId: contextChunks.useCaseId,
+      connectionId: contextChunks.connectionId,
       content: contextChunks.content,
     })
     .from(contextChunks)
@@ -126,7 +141,8 @@ function isCurrent(
       (row, index) =>
         row.content === chunks[index] &&
         row.sourceUrl === document.sourceUrl &&
-        row.useCaseId === unit.useCaseId,
+        row.useCaseId === unit.useCaseId &&
+        row.connectionId === (unit.connectionId ?? null),
     )
   );
 }
@@ -184,6 +200,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
 
     const existing = await listChunks(db, accountId);
     const loaded = new Set<string>();
+    const revoked = new Set<string>();
     const documents: Indexed[] = [];
     for (const [id, unit] of await listUnits(db, account)) {
       try {
@@ -203,7 +220,9 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
         }
         loaded.add(id);
       } catch (cause) {
-        // The previous copy of a source that fails to load is kept.
+        // The previous copy of a source that fails to load is kept, unless it
+        // was read through an installation that no longer includes it.
+        if (cause instanceof RepoNotInstalledError) revoked.add(id);
         result.errors.push({
           source: unit.key,
           message: cause instanceof Error ? cause.message : "Could not load.",
@@ -241,6 +260,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
             workspaceId: account.workspaceId,
             accountId,
             useCaseId: unit.useCaseId,
+            connectionId: unit.connectionId,
             source: unit.source,
             sourceId: document.sourceId,
             sourceUrl: document.sourceUrl,
@@ -255,7 +275,9 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
       }
       // Files that disappeared from a repository that loaded successfully.
       for (const row of rows)
-        if (
+        if (row.connectionId && revoked.has(unitId(row.source, row.sourceId)))
+          stale.add(row.id);
+        else if (
           loaded.has(unitId(row.source, row.sourceId)) &&
           !seen.has(`${row.source} ${row.sourceId}`)
         )
@@ -346,7 +368,11 @@ export async function removeContextSource(accountId: string, id: string) {
         .returning();
       if (!removed) return false;
       const [account] = await tx
-        .select({ id: accounts.id, name: accounts.name })
+        .select({
+          id: accounts.id,
+          name: accounts.name,
+          workspaceId: accounts.workspaceId,
+        })
         .from(accounts)
         .where(eq(accounts.id, accountId));
       const units = await listUnits(tx, account);

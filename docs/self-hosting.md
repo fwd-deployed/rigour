@@ -188,6 +188,8 @@ Outbound updates are off by default (`TRACKER_SYNC_MODE="mock"`), which only log
 - moves the Linear issue to a matching workflow state, using the workspace's Linear OAuth connection;
 - comments the new status on the GitHub issue or pull request, using `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
 
+A [GitHub App](integrations.md#github) replaces both the repository webhook and `GITHUB_TOKEN`, and limits writes and indexing to the repositories it is installed on.
+
 Anyone who can edit asks can point one at any issue these credentials can write to, so scope them accordingly. Live mode has not been verified against the real services. Failed outbound updates are logged and not retried.
 
 ## Google Calendar

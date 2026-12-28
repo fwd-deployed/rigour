@@ -10,16 +10,16 @@ Core owns the CRM, self-hosted mode, MCP, bring-your-own-key and local AI, and t
 
 The types are in [`types.ts`](../src/lib/extensions/types.ts) and the defaults in [`defaults.ts`](../src/lib/extensions/defaults.ts).
 
-| Key            | Interface               | Open-source default                                                      |
-| -------------- | ----------------------- | ------------------------------------------------------------------------ |
-| `entitlements` | `EntitlementsProvider`  | Every feature is enabled; seats and integrations are unlimited.          |
-| `auth`         | `AuthExtensionProvider` | No SSO and no email verification.                                        |
-| `ai`           | `AiProviderExtension`   | Leaves the AI configuration unchanged, with no caps or metering.         |
-| `oauth`        | `OAuthConfigProvider`   | Reads Slack and Google Sign-In credentials and webhook secrets from env. |
-| `audit`        | `AuditSink`             | Writes one JSON line per event to stdout.                                |
-| `settingsNav`  | `SettingsNavExtension`  | Lists the Integrations page.                                             |
+| Key            | Interface               | Open-source default                                                                   |
+| -------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| `entitlements` | `EntitlementsProvider`  | Every feature is enabled; seats and integrations are unlimited.                       |
+| `auth`         | `AuthExtensionProvider` | No SSO and no email verification.                                                     |
+| `ai`           | `AiProviderExtension`   | Leaves the AI configuration unchanged, with no caps or metering.                      |
+| `oauth`        | `OAuthConfigProvider`   | Reads Slack, GitHub App, and Google Sign-In credentials and webhook secrets from env. |
+| `audit`        | `AuditSink`             | Writes one JSON line per event to stdout.                                             |
+| `settingsNav`  | `SettingsNavExtension`  | Lists the Integrations page.                                                          |
 
-Registering an extension only affects features that read its hook; Slack reads its app credentials through `oauth`.
+Registering an extension only affects features that read its hook; Slack and GitHub read their app credentials through `oauth`.
 
 ## Writing a module
 

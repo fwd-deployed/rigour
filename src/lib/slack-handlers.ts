@@ -271,7 +271,7 @@ export function postSlackSync(request: NextRequest, context: Item) {
   );
 }
 
-function appOrigin(request: NextRequest) {
+export function appOrigin(request: NextRequest) {
   if (process.env.APP_URL) return new URL(process.env.APP_URL).origin;
   // nextUrl names the server's own host, which can differ from the browser's
   // and so from the one holding the session cookie.

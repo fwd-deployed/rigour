@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { withWorkspaceDb } from "@/db/workspaces";
+import { isHostedMode } from "./deployment-mode";
 import { getExtensions } from "./extensions/registry";
+import {
+  findInstallationWorkspace,
+  githubApp,
+  listInstallations,
+  removeInstallation,
+  removeRepositoryChunks,
+} from "./github-app";
 import { findLinearWorkspace } from "./linear-store";
 import { readLimited } from "./read-limited";
 import { completeLinkedAsks } from "./tracker-store";
@@ -16,6 +25,36 @@ function json(body: object, status = 200) {
   });
 }
 
+type InstallationPayload = {
+  action?: string;
+  installation?: { id?: number };
+  repositories_removed?: { full_name: string }[];
+};
+
+async function webhookSecret(provider: TrackerAdapter["provider"]) {
+  return (await getExtensions().oauth.getConfig(provider))?.signingSecret;
+}
+
+// Uninstalling, or deselecting a repository, revokes what was read through it.
+function revokeAccess(
+  workspaceId: string,
+  event: string | null,
+  installationId: string,
+  { action, repositories_removed = [] }: InstallationPayload,
+) {
+  return withWorkspaceDb(workspaceId, async () => {
+    if (event === "installation" && action === "deleted") {
+      for (const installation of await listInstallations())
+        if (installation.installationId === installationId)
+          await removeInstallation(installation.id);
+    } else if (event === "installation_repositories")
+      await removeRepositoryChunks(
+        installationId,
+        repositories_removed.map(({ full_name }) => full_name),
+      );
+  });
+}
+
 // Processed before responding, so a failure returns an error that the provider
 // records and can redeliver.
 export async function postTrackerWebhook(
@@ -23,10 +62,7 @@ export async function postTrackerWebhook(
   provider: TrackerAdapter["provider"],
 ) {
   try {
-    const secret =
-      provider === "linear"
-        ? (await getExtensions().oauth.getConfig("linear"))?.signingSecret
-        : process.env.GITHUB_WEBHOOK_SECRET;
+    const secret = await webhookSecret(provider);
     if (!secret) return json({ error: "Webhook is not configured." }, 503);
     const body = await readLimited(request, maxWebhookBytes);
     if (body === null) return json({ error: "Request is too large." }, 413);
@@ -53,6 +89,19 @@ export async function postTrackerWebhook(
       ) {
         return json({ completed: 0 });
       }
+    } else if (await githubApp()) {
+      const event = payload as InstallationPayload | null;
+      const installationId = event?.installation?.id;
+      if (installationId) {
+        workspaceId = await findInstallationWorkspace(String(installationId));
+        if (!workspaceId) return json({ completed: 0 });
+        await revokeAccess(
+          workspaceId,
+          request.headers.get("x-github-event"),
+          String(installationId),
+          event,
+        );
+      } else if (isHostedMode()) return json({ completed: 0 });
     }
     const deliveryHeader =
       provider === "linear" ? "linear-delivery" : "x-github-delivery";
