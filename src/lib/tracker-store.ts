@@ -1,22 +1,45 @@
 import { and, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { withActiveWorkspaceDb } from "@/db/workspaces";
+import { getSystemDb } from "@/db";
 import { accounts, activities, asks, users } from "@/db/schema";
+import {
+  getCurrentWorkspaceId,
+  withActiveWorkspaceDb,
+  withWorkspaceDb,
+  type WorkspaceDb,
+} from "@/db/workspaces";
 import type { CompletedItem, TrackerAdapter } from "./trackers/adapter";
 
 const hosts = { linear: "linear.app", github: "github.com" };
 
-export function completeLinkedAsks(
+async function matchingAsks(
+  db: Pick<WorkspaceDb, "select">,
+  adapter: TrackerAdapter,
+  key: string,
+) {
+  const candidates = await db
+    .select({
+      id: asks.id,
+      workspaceId: asks.workspaceId,
+      externalUrl: asks.externalUrl,
+    })
+    .from(asks)
+    .innerJoin(accounts, eq(accounts.id, asks.accountId))
+    .where(
+      and(
+        ilike(asks.externalUrl, `%${hosts[adapter.provider]}/%`),
+        ne(asks.status, "Done"),
+        isNull(accounts.archivedAt),
+      ),
+    );
+  return candidates.filter((ask) => adapter.linkKey(ask.externalUrl!) === key);
+}
+
+export async function completeLinkedAsks(
   adapter: TrackerAdapter,
   item: CompletedItem,
 ) {
-  return withActiveWorkspaceDb(async (db) => {
-    const candidates = await db
-      .select({ id: asks.id, externalUrl: asks.externalUrl })
-      .from(asks)
-      .where(ilike(asks.externalUrl, `%${hosts[adapter.provider]}/%`));
-    const ids = candidates
-      .filter((ask) => adapter.linkKey(ask.externalUrl!) === item.key)
-      .map((ask) => ask.id);
+  const complete = async (db: WorkspaceDb) => {
+    const ids = (await matchingAsks(db, adapter, item.key)).map(({ id }) => id);
     if (!ids.length) return 0;
     // Only asks that change here get a milestone, so redeliveries are no-ops.
     const completed = await db
@@ -63,5 +86,20 @@ export function completeLinkedAsks(
       });
     }
     return completed.length;
-  });
+  };
+
+  if (
+    getCurrentWorkspaceId() ||
+    (process.env.RIGOUR_DEPLOYMENT_MODE ?? "self_hosted") === "self_hosted"
+  )
+    return withActiveWorkspaceDb(complete);
+
+  const system = getSystemDb();
+  if (!system) throw new Error("Database unavailable");
+  const matches = await matchingAsks(system, adapter, item.key);
+  const workspaceIds = new Set(matches.map(({ workspaceId }) => workspaceId));
+  let count = 0;
+  for (const workspaceId of workspaceIds)
+    count += await withWorkspaceDb(workspaceId, complete);
+  return count;
 }
