@@ -13,8 +13,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'rigour_app must not have SUPERUSER or BYPASSRLS';
   END IF;
-  IF current_user <> 'rigour_app' AND NOT pg_has_role(current_user, 'rigour_app', 'MEMBER') THEN
-    GRANT rigour_app TO CURRENT_USER;
+  IF current_user <> 'rigour_app' AND NOT pg_has_role(current_user, 'rigour_app', 'SET') THEN
+    GRANT rigour_app TO CURRENT_USER WITH SET TRUE;
   END IF;
 END $$;
 --> statement-breakpoint
