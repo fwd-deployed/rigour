@@ -35,3 +35,10 @@ export function getSystemDb() {
     process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL,
   );
 }
+
+export async function closeDatabasePools() {
+  const { rigourPgPool, rigourSystemPgPool } = state;
+  delete state.rigourPgPool;
+  delete state.rigourSystemPgPool;
+  await Promise.all([rigourPgPool?.end(), rigourSystemPgPool?.end()]);
+}

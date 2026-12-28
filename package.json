@@ -6,9 +6,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --import tsx src/dev-cli.ts",
     "build": "next build",
     "start": "next start",
+    "worker": "node --env-file-if-exists=.env --import tsx src/worker-cli.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -26,6 +27,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@next/env": "^16.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.0",

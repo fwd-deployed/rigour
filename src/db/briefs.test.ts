@@ -8,6 +8,7 @@ import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { saveConnection } from "@/lib/integration-store";
+import { processNextJob } from "@/lib/job-worker";
 import { preCallBrief, triageBrief } from "@/lib/briefs/content";
 import {
   formatBrief,
@@ -37,7 +38,6 @@ async function listen(server: Server) {
 describe.skipIf(!connectionString)("Slack bot and briefs", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
   const signingSecret = "mock-signing-secret";
-  const processing: Promise<void>[] = [];
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -70,7 +70,6 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
           headers: request.headers as Record<string, string>,
           body: Buffer.concat(chunks).toString(),
         }),
-        (task) => processing.push(task()),
       );
       response.writeHead(result.status).end(await result.text());
     });
@@ -113,7 +112,7 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
     });
     const result = (await response.json()) as { ts: string; status: number };
     expect(result.status).toBe(200);
-    await Promise.all(processing);
+    await processNextJob(workspaceId);
     return result;
   }
 

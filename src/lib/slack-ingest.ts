@@ -1,4 +1,5 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { getDb } from "@/db";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
 import {
   getCurrentWorkspaceId,
@@ -56,17 +57,41 @@ export function splitChunks(lines: string[], size = chunkSize) {
   return chunks;
 }
 
-// Serialises work per thread so an older fetch cannot overwrite a newer one.
-const queues = new Map<string, Promise<unknown>>();
-
-function inOrder<T>(key: string, task: () => Promise<T>) {
-  const next = (queues.get(key) ?? Promise.resolve()).then(task, task);
-  queues.set(key, next);
-  const release = () => {
-    if (queues.get(key) === next) queues.delete(key);
+async function withThreadLock(
+  key: string,
+  task: (checkLock: () => void) => Promise<void>,
+) {
+  const db = getDb();
+  if (!db) throw new Error("Database unavailable.");
+  const client = await db.$client.connect();
+  let connectionError: Error | undefined;
+  const onError = (error: Error) => {
+    connectionError ??= error;
   };
-  next.then(release, release);
-  return next;
+  const checkLock = () => {
+    if (connectionError) throw connectionError;
+  };
+  client.on("error", onError);
+  let discard = true;
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [
+      key,
+    ]);
+    try {
+      checkLock();
+      await task(checkLock);
+    } finally {
+      checkLock();
+      await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [
+        key,
+      ]);
+      checkLock();
+      discard = false;
+    }
+  } finally {
+    client.off("error", onError);
+    client.release(discard);
+  }
 }
 
 async function fetchThread(token: string, channel: string, ts: string) {
@@ -91,122 +116,136 @@ type Target = {
   lookup: ReturnType<typeof userLookup>;
 };
 
-export function ingestThread(
+export async function ingestThread(
   target: Target,
   threadTs: string,
   workspaceId = getCurrentWorkspaceId(),
 ) {
   const { connectionId, channelId, token, lookup } = target;
   const sourceId = `${channelId}:${threadTs}`;
-  return inOrder(`${connectionId}:${sourceId}`, async () => {
-    const lookupWorkspace = async () =>
-      (await findChannelMapping({ connectionId, channelId }))
-        ? resolveWorkspaceId()
-        : undefined;
-    const scopedId = workspaceId
-      ? await withWorkspaceDb(workspaceId, lookupWorkspace)
-      : await withActiveWorkspaceDb(lookupWorkspace);
-    if (!scopedId) return;
-    // Fetched inside the queue: an earlier snapshot could drop newer replies.
-    const messages = (await fetchThread(token, channelId, threadTs)).filter(
-      // The bot's own answers are not customer context.
-      ({ subtype, metadata }) =>
-        ingestedSubtypes.has(subtype) &&
-        metadata?.event_type !== replyEventType,
-    );
-    const lines: string[] = [];
-    let latest = 0;
-    for (const message of messages) {
-      const { author, text } = await renderMessage(message, lookup);
-      if (!text) continue;
-      lines.push(`${author}: ${text}`);
-      latest = Math.max(latest, Number(message.ts));
-    }
-    const chunks = splitChunks(lines);
-    const { model, vectors } = await embedTexts(chunks, () =>
-      withWorkspaceDb(scopedId, aiConfig),
-    );
-    const sourceUrl = chunks.length
-      ? (
-          await slackApi<{ permalink: string }>("chat.getPermalink", token, {
-            channel: channelId,
-            message_ts: messages[0].ts,
-          })
-        ).permalink
-      : null;
+  const lookupWorkspace = async () =>
+    (await findChannelMapping({ connectionId, channelId }))
+      ? resolveWorkspaceId()
+      : undefined;
+  const scopedId = workspaceId
+    ? await withWorkspaceDb(workspaceId, lookupWorkspace)
+    : await withActiveWorkspaceDb(lookupWorkspace);
+  if (!scopedId) return;
+  return withThreadLock(
+    `slack-thread:${scopedId}:${connectionId}:${sourceId}`,
+    async (checkLock) => {
+      const messages = (await fetchThread(token, channelId, threadTs)).filter(
+        // The bot's own answers are not customer context.
+        ({ subtype, metadata }) =>
+          ingestedSubtypes.has(subtype) &&
+          metadata?.event_type !== replyEventType,
+      );
+      const lines: string[] = [];
+      let latest = 0;
+      for (const message of messages) {
+        const { author, text } = await renderMessage(message, lookup);
+        if (!text) continue;
+        lines.push(`${author}: ${text}`);
+        latest = Math.max(latest, Number(message.ts));
+      }
+      const chunks = splitChunks(lines);
+      const { model, vectors } = await embedTexts(chunks, () =>
+        withWorkspaceDb(scopedId, aiConfig),
+      );
+      const sourceUrl = chunks.length
+        ? (
+            await slackApi<{ permalink: string }>("chat.getPermalink", token, {
+              channel: channelId,
+              message_ts: messages[0].ts,
+            })
+          ).permalink
+        : null;
 
-    await withWorkspaceDb(scopedId, async (tx) => {
-      // Re-read under lock: the channel may have been unmapped meanwhile.
-      const [mapping] = await tx
-        .select({
-          accountId: slackChannels.accountId,
-          workspaceId: slackChannels.workspaceId,
-        })
-        .from(slackChannels)
-        .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
-        .where(
-          and(
-            eq(slackChannels.connectionId, connectionId),
-            eq(slackChannels.channelId, channelId),
-            isNull(accounts.archivedAt),
-          ),
-        )
-        .for("share", { of: slackChannels });
-      if (!mapping) return;
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${sourceId}, 0))`,
-      );
-      // A null connection is content kept from a disconnected workspace; only
-      // this account's copy is superseded.
-      await tx
-        .delete(contextChunks)
-        .where(
-          and(
-            or(
-              eq(contextChunks.connectionId, connectionId),
-              and(
-                isNull(contextChunks.connectionId),
-                eq(contextChunks.accountId, mapping.accountId),
-              ),
+      await withWorkspaceDb(scopedId, async (tx) => {
+        checkLock();
+        // Re-read under lock: the channel may have been unmapped meanwhile.
+        const [mapping] = await tx
+          .select({
+            accountId: slackChannels.accountId,
+            workspaceId: slackChannels.workspaceId,
+          })
+          .from(slackChannels)
+          .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
+          .where(
+            and(
+              eq(slackChannels.connectionId, connectionId),
+              eq(slackChannels.channelId, channelId),
+              isNull(accounts.archivedAt),
             ),
-            eq(contextChunks.source, "slack"),
-            eq(contextChunks.sourceId, sourceId),
-          ),
+          )
+          .for("share", { of: slackChannels });
+        if (!mapping) return;
+        // A null connection is content kept from a disconnected workspace; only
+        // this account's copy is superseded.
+        await tx
+          .delete(contextChunks)
+          .where(
+            and(
+              or(
+                eq(contextChunks.connectionId, connectionId),
+                and(
+                  isNull(contextChunks.connectionId),
+                  eq(contextChunks.accountId, mapping.accountId),
+                ),
+              ),
+              eq(contextChunks.source, "slack"),
+              eq(contextChunks.sourceId, sourceId),
+            ),
+          );
+        checkLock();
+        if (!chunks.length) return;
+        await tx.insert(contextChunks).values(
+          chunks.map((content, chunkIndex) => ({
+            workspaceId: mapping.workspaceId,
+            accountId: mapping.accountId,
+            connectionId,
+            source: "slack",
+            sourceId,
+            sourceUrl,
+            chunkIndex,
+            content,
+            embedding: vectors[chunkIndex],
+            embeddingModel: vectors[chunkIndex] ? model : null,
+          })),
         );
-      if (!chunks.length) return;
-      await tx.insert(contextChunks).values(
-        chunks.map((content, chunkIndex) => ({
-          workspaceId: mapping.workspaceId,
-          accountId: mapping.accountId,
-          connectionId,
-          source: "slack",
-          sourceId,
-          sourceUrl,
-          chunkIndex,
-          content,
-          embedding: vectors[chunkIndex],
-          embeddingModel: vectors[chunkIndex] ? model : null,
-        })),
-      );
-      const occurredAt = sql`${new Date(latest * 1000).toISOString()}::timestamptz`;
-      await tx
-        .update(accounts)
-        .set({
-          lastActivityAt: sql`GREATEST(COALESCE(${accounts.lastActivityAt}, ${occurredAt}), ${occurredAt})`,
-        })
-        .where(eq(accounts.id, mapping.accountId));
-    });
-  });
+        const occurredAt = sql`${new Date(latest * 1000).toISOString()}::timestamptz`;
+        await tx
+          .update(accounts)
+          .set({
+            lastActivityAt: sql`GREATEST(COALESCE(${accounts.lastActivityAt}, ${occurredAt}), ${occurredAt})`,
+          })
+          .where(eq(accounts.id, mapping.accountId));
+        checkLock();
+      });
+    },
+  );
 }
 
 // Backfills threads active since the channel's cursor. The history window is
 // kept open so missed replies to recent threads are picked up too.
-export async function syncChannel(mappingId: string) {
-  const mapping = await findChannelMapping({ id: mappingId });
-  if (!mapping) return;
-  const connection = await getSlackConnection({ id: mapping.connectionId });
-  if (!connection) return;
-  const { channelId } = mapping;
+export async function syncChannel(mappingId: string, workspaceId?: string) {
+  const lookup = async () => {
+    const mapping = await findChannelMapping({ id: mappingId });
+    if (!mapping) return;
+    const connection = await getSlackConnection({ id: mapping.connectionId });
+    return (
+      connection && {
+        connection,
+        channelId: mapping.channelId,
+        workspaceId: resolveWorkspaceId(),
+      }
+    );
+  };
+  const scope = workspaceId
+    ? await withWorkspaceDb(workspaceId, lookup)
+    : await withActiveWorkspaceDb(lookup);
+  if (!scope) return;
+  const { connection, channelId } = scope;
   const { token } = connection;
   const since = connection.syncCursors[channelId];
   const windowStart =
@@ -228,8 +267,14 @@ export async function syncChannel(mappingId: string) {
   for (const message of history.reverse()) {
     const activeAt = message.latest_reply ?? message.ts;
     if (since && Number(activeAt) <= Number(since)) continue;
-    await ingestThread(target, message.thread_ts ?? message.ts);
+    await ingestThread(
+      target,
+      message.thread_ts ?? message.ts,
+      scope.workspaceId,
+    );
     if (Number(activeAt) > Number(cursor)) cursor = activeAt;
   }
-  await saveChannelCursor(mappingId, channelId, cursor);
+  await withWorkspaceDb(scope.workspaceId, () =>
+    saveChannelCursor(mappingId, channelId, cursor),
+  );
 }

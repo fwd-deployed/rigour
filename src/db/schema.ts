@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
@@ -495,6 +496,105 @@ export const slackDeliveries = pgTable(
     createdAt: timestamps().createdAt,
   },
   (table) => [primaryKey({ columns: [table.workspaceId, table.key] })],
+);
+
+export const backgroundJobKind = pgEnum("background_job_kind", [
+  "slack_event",
+  "slack_sync",
+  "calendar_sync",
+  "context_index",
+  "pattern_clustering",
+  "pre_call_briefs",
+  "monday_triage",
+]);
+
+export const backgroundJobState = pgEnum("background_job_state", [
+  "queued",
+  "running",
+  "succeeded",
+  "dead_letter",
+]);
+
+export const backgroundJobs = pgTable(
+  "background_jobs",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    kind: backgroundJobKind().notNull(),
+    payload: jsonb().$type<Record<string, unknown>>().notNull(),
+    state: backgroundJobState().notNull().default("queued"),
+    attempts: integer().notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(5),
+    availableAt: timestamp("available_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    activeKey: text("active_key"),
+    scheduleKey: text("schedule_key"),
+    ...timestamps(),
+  },
+  (table) => [
+    unique().on(table.workspaceId, table.id),
+    unique().on(table.workspaceId, table.scheduleKey),
+    uniqueIndex("background_jobs_active_key_idx")
+      .on(table.workspaceId, table.activeKey)
+      .where(sql`${table.state} IN ('queued', 'running')`),
+    index("background_jobs_available_idx")
+      .on(table.workspaceId, table.availableAt, table.id)
+      .where(sql`${table.state} = 'queued'`),
+    index("background_jobs_lease_idx")
+      .on(table.workspaceId, table.lockedUntil)
+      .where(sql`${table.state} = 'running'`),
+    check(
+      "background_jobs_attempts_check",
+      sql`${table.attempts} BETWEEN 0 AND ${table.maxAttempts} AND ${table.maxAttempts} > 0`,
+    ),
+  ],
+);
+
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    workspaceId: workspaceIdColumn(),
+    provider: text().notNull(),
+    deliveryId: text("delivery_id").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.provider, table.deliveryId],
+    }),
+  ],
+);
+
+export const syncRuns = pgTable(
+  "sync_runs",
+  {
+    workspaceId: workspaceIdColumn(),
+    jobId: uuid("job_id").primaryKey(),
+    integrationKey: text("integration_key").notNull(),
+    summary: text(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "sync_runs_workspace_job_id_fk",
+      columns: [table.workspaceId, table.jobId],
+      foreignColumns: [backgroundJobs.workspaceId, backgroundJobs.id],
+    }).onDelete("cascade"),
+    index("sync_runs_integration_idx").on(
+      table.workspaceId,
+      table.integrationKey,
+      table.createdAt.desc(),
+      table.jobId,
+    ),
+  ],
 );
 
 // A cache of upcoming events that matched an account; each sync replaces it.

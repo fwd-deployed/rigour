@@ -6,7 +6,12 @@ import {
   users,
   workspaceMembers,
 } from "@/db/schema";
-import { resolveWorkspaceId, withActiveWorkspaceDb } from "@/db/workspaces";
+import {
+  runDetached,
+  resolveWorkspaceId,
+  withActiveWorkspaceDb,
+  withWorkspaceDb,
+} from "@/db/workspaces";
 import { appLink, slackAdapter, slackText } from "../slack-adapter";
 import { deliverOnce } from "../slack-deliveries";
 import { getSlackConnection, listSlackConnections } from "../slack-store";
@@ -59,9 +64,17 @@ export async function sendBrief(brief: Brief, email: string) {
 }
 
 async function sendOnce(key: string, email: string, brief: Brief) {
-  const send = await slackRecipient(email);
-  if (!send) return false;
-  return deliverOnce(key, () => send(formatBrief(brief)));
+  const workspaceId = await withActiveWorkspaceDb(async () =>
+    resolveWorkspaceId(),
+  );
+  // Commit each receipt independently so retries don't resend earlier briefs.
+  return runDetached(() =>
+    withWorkspaceDb(workspaceId, async () => {
+      const send = await slackRecipient(email);
+      if (!send) return false;
+      return deliverOnce(key, () => send(formatBrief(brief)));
+    }),
+  );
 }
 
 function workspaceTeam() {

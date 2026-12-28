@@ -346,6 +346,77 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     }
   });
 
+  it("waits for another PostgreSQL session before fetching the same thread", async () => {
+    const channel = "CLOCKED";
+    const { account } = await setup(channel);
+    const blocked = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const oldThread = thread;
+    let pause = true;
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+      if (pause && String(url).endsWith("/api/chat.getPermalink")) {
+        pause = false;
+        blocked.resolve();
+        await resume.promise;
+      }
+      return slack(url, init);
+    });
+    const first = post(channel);
+    let second: Promise<void> | undefined;
+    try {
+      await blocked.promise;
+      thread = [{ ...thread[0], text: "New snapshot" }];
+      second = post(channel);
+      await vi.waitFor(async () => {
+        const { rowCount } = await pool.query(
+          "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+        );
+        expect(rowCount).toBe(1);
+      });
+      resume.resolve();
+      await Promise.all([first, second]);
+      expect((await chunksFor(account.id))[0].content).toContain(
+        "New snapshot",
+      );
+    } finally {
+      resume.resolve();
+      await Promise.allSettled([first, second]);
+      thread = oldThread;
+      vi.stubGlobal("fetch", slack);
+    }
+  });
+
+  it("fails ingestion without writing if PostgreSQL drops the thread lock during fetch", async () => {
+    const channel = "CDROPPED";
+    const { account } = await setup(channel);
+    const blocked = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+      if (String(url).endsWith("/api/chat.getPermalink")) {
+        blocked.resolve();
+        await resume.promise;
+      }
+      return slack(url, init);
+    });
+    const pending = post(channel);
+    try {
+      await blocked.promise;
+      const connection = await pool.query<{ terminated: boolean }>(
+        "SELECT pg_terminate_backend(pid, 1000) AS terminated FROM pg_locks WHERE locktype = 'advisory' AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+      );
+      expect(connection.rows).toEqual([{ terminated: true }]);
+      resume.resolve();
+      await expect(pending).rejects.toThrow(/terminating connection/);
+      expect(await chunksFor(account.id)).toEqual([]);
+      await post(channel);
+      expect(await chunksFor(account.id)).toHaveLength(1);
+    } finally {
+      resume.resolve();
+      await Promise.allSettled([pending]);
+      vi.stubGlobal("fetch", slack);
+    }
+  });
+
   it("follows a channel that Slack gives a new ID", async () => {
     const { account, mappingId } = await setup("GOLD");
     await syncChannel(mappingId);

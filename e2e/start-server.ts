@@ -69,6 +69,7 @@ async function main() {
   const admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
   let created = false;
   let server: ChildProcess | undefined;
+  let worker: ChildProcess | undefined;
   const signingSecret = randomBytes(32).toString("hex");
   const slack = createSlackMock({
     appUrl: origin,
@@ -83,6 +84,7 @@ async function main() {
   function stop() {
     stopping = true;
     server?.kill("SIGTERM");
+    worker?.kill("SIGTERM");
   }
 
   process.on("SIGTERM", stop);
@@ -115,55 +117,68 @@ async function main() {
       mock.once("error", reject);
       mock.listen(mockPort, "127.0.0.1", resolve);
     });
-    const exitCode = await new Promise<number | null>((resolve, reject) => {
-      server = spawn(
-        process.execPath,
-        [
-          "node_modules/next/dist/bin/next",
-          "start",
-          "--hostname",
-          "127.0.0.1",
-          "--port",
-          String(port),
-        ],
-        {
-          stdio: hosted ? ["inherit", "pipe", "inherit"] : "inherit",
-          env: {
-            ...process.env,
-            DATABASE_URL: url.href,
-            DATABASE_MIGRATION_URL: url.href,
-            RIGOUR_DEPLOYMENT_MODE: hosted ? "hosted" : "self_hosted",
-            EMAIL_PROVIDER: "console",
-            APP_URL: origin,
-            LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",
-            GITHUB_WEBHOOK_SECRET: "e2e-github-secret",
-            TRACKER_SYNC_MODE: "mock",
-            CONTEXT_INDEX_MODE: "mock",
-            CALENDAR_SYNC_MODE: "mock",
-            SLACK_BASE_URL: "http://127.0.0.1:3023",
-            SLACK_SIGNING_SECRET: signingSecret,
-            SLACK_CLIENT_ID: "mock-client",
-            SLACK_CLIENT_SECRET: "mock-secret",
-            SLACK_ASK_EMOJI: "",
-            SLACK_FOLLOWUP_EMOJI: "",
-            GOOGLE_SIGNIN_BASE_URL: hosted ? "http://127.0.0.1:3025" : "",
-            GOOGLE_SIGNIN_CLIENT_ID: hosted ? "mock-google-client" : "",
-            GOOGLE_SIGNIN_CLIENT_SECRET: hosted ? "mock-google-secret" : "",
-            INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
-            EMBEDDINGS_API_KEY: "",
-            EMBEDDINGS_PROVIDER: "mock",
-            LLM_PROVIDER: "mock",
-          },
-        },
-      );
-      if (hosted)
-        server.stdout?.on("data", (chunk: Buffer) => {
-          appendFileSync(verificationLog, chunk);
-        });
-      server.once("error", reject);
-      server.once("close", resolve);
+    const env = {
+      ...process.env,
+      DATABASE_URL: url.href,
+      DATABASE_MIGRATION_URL: url.href,
+      RIGOUR_DEPLOYMENT_MODE: hosted ? "hosted" : "self_hosted",
+      EMAIL_PROVIDER: "console",
+      APP_URL: origin,
+      LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",
+      GITHUB_WEBHOOK_SECRET: "e2e-github-secret",
+      TRACKER_SYNC_MODE: "mock",
+      CONTEXT_INDEX_MODE: "mock",
+      CALENDAR_SYNC_MODE: "mock",
+      SLACK_BASE_URL: "http://127.0.0.1:3023",
+      SLACK_SIGNING_SECRET: signingSecret,
+      SLACK_CLIENT_ID: "mock-client",
+      SLACK_CLIENT_SECRET: "mock-secret",
+      SLACK_ASK_EMOJI: "",
+      SLACK_FOLLOWUP_EMOJI: "",
+      GOOGLE_SIGNIN_BASE_URL: hosted ? "http://127.0.0.1:3025" : "",
+      GOOGLE_SIGNIN_CLIENT_ID: hosted ? "mock-google-client" : "",
+      GOOGLE_SIGNIN_CLIENT_SECRET: hosted ? "mock-google-secret" : "",
+      INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+      EMBEDDINGS_API_KEY: "",
+      EMBEDDINGS_PROVIDER: "mock",
+      LLM_PROVIDER: "mock",
+    };
+    worker = spawn(process.execPath, ["--import", "tsx", "src/worker-cli.ts"], {
+      env,
+      stdio: "inherit",
     });
-    if (!stopping) process.exitCode = exitCode || 1;
+    const workerExit = new Promise<void>((resolve) => {
+      worker!.once("close", () => resolve());
+    });
+    try {
+      const exitCode = await new Promise<number | null>((resolve, reject) => {
+        server = spawn(
+          process.execPath,
+          [
+            "node_modules/next/dist/bin/next",
+            "start",
+            "--hostname",
+            "127.0.0.1",
+            "--port",
+            String(port),
+          ],
+          {
+            stdio: hosted ? ["inherit", "pipe", "inherit"] : "inherit",
+            env,
+          },
+        );
+        if (hosted)
+          server.stdout?.on("data", (chunk: Buffer) => {
+            appendFileSync(verificationLog, chunk);
+          });
+        server.once("error", reject);
+        server.once("close", resolve);
+      });
+      if (!stopping) process.exitCode = exitCode || 1;
+    } finally {
+      worker.kill("SIGTERM");
+      await workerExit;
+    }
   } finally {
     slack.close();
     slack.closeAllConnections();

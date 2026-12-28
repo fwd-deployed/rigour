@@ -1,21 +1,23 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { withWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "./accounts";
 import { saveConnection } from "./integration-store";
+import { enqueueJob, recordWebhookDelivery } from "./job-store";
 import { readLimited } from "./read-limited";
 import { requireWorkspaceRole } from "./rbac";
 import { slackApi, SlackError, slackUrl } from "./slack-api";
 import {
-  handleSlackEvent,
+  slackEventTeam,
   type SlackEventPayload,
   verifySlackSignature,
 } from "./slack-events";
-import { syncChannel } from "./slack-ingest";
 import {
   createChannelMapping,
   deleteChannelMapping,
   deleteSlackConnection,
   findChannelMapping,
+  findSlackWorkspace,
   getSlackConnection,
 } from "./slack-store";
 
@@ -35,8 +37,6 @@ const stateCookie = "rigour_slack_state";
 const headers = { "Cache-Control": "no-store" };
 const maxEventBytes = 1024 * 1024;
 
-export type Defer = (task: () => Promise<void>) => void;
-
 function json(body: object, status = 200) {
   return NextResponse.json(body, { status, headers });
 }
@@ -45,20 +45,7 @@ function error(message: string, status: number) {
   return json({ error: message }, status);
 }
 
-function background(defer: Defer, label: string, task: () => Promise<void>) {
-  defer(async () => {
-    try {
-      await task();
-    } catch (cause) {
-      console.error(
-        `Slack ${label} failed.`,
-        cause instanceof Error ? cause.message : "",
-      );
-    }
-  });
-}
-
-export async function postSlackEvent(request: NextRequest, defer: Defer) {
+export async function postSlackEvent(request: NextRequest) {
   const secret = process.env.SLACK_SIGNING_SECRET;
   if (!secret) return error("Slack is not configured.", 503);
   const body = await readLimited(request, maxEventBytes);
@@ -80,18 +67,42 @@ export async function postSlackEvent(request: NextRequest, defer: Defer) {
   }
   if (payload?.type === "url_verification")
     return json({ challenge: payload.challenge });
-  if (payload?.type === "event_callback")
-    background(defer, "event", () => handleSlackEvent(payload));
+  if (payload?.type === "event_callback" && payload.event) {
+    const teamId = slackEventTeam(payload);
+    if (typeof teamId !== "string" || !teamId) return json({ ok: true });
+    try {
+      const workspaceId = await findSlackWorkspace(teamId);
+      if (workspaceId) {
+        const deliveryId =
+          typeof payload.event_id === "string" && payload.event_id
+            ? payload.event_id
+            : createHash("sha256").update(body).digest("hex");
+        await withWorkspaceDb(workspaceId, async (db) => {
+          if (await recordWebhookDelivery(db, "slack", deliveryId))
+            await enqueueJob(db, {
+              kind: "slack_event",
+              payload: {
+                team_id: teamId,
+                authorizations: payload.authorizations,
+                event: payload.event,
+              },
+            });
+        });
+      }
+    } catch {
+      return error("Could not queue the Slack event. Try again shortly.", 503);
+    }
+  }
   return json({ ok: true });
 }
 
 async function authenticated(
   request: NextRequest,
-  action: () => Promise<Response>,
+  action: (workspaceId: string) => Promise<Response>,
 ) {
   try {
     const auth = await requireWorkspaceRole(request, "admin");
-    return auth.ok ? await action() : auth.response;
+    return auth.ok ? await action(auth.user.workspaceId) : auth.response;
   } catch (cause) {
     if (cause instanceof SlackError)
       return error(`Slack rejected the request (${cause.code}).`, 502);
@@ -149,11 +160,21 @@ type Item = { params: Promise<{ id: string }> };
 function withId(
   request: NextRequest,
   context: Item,
-  action: (id: string) => Promise<Response>,
+  action: (id: string, workspaceId: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, async (workspaceId) => {
     const { id } = await context.params;
-    return isUuid(id) ? action(id) : error("Invalid ID.", 400);
+    return isUuid(id) ? action(id, workspaceId) : error("Invalid ID.", 400);
+  });
+}
+
+function enqueueSlackSync(db: WorkspaceDb, mappingId: string) {
+  const key = `slack:${mappingId}`;
+  return enqueueJob(db, {
+    kind: "slack_sync",
+    payload: { mappingId },
+    activeKey: key,
+    integrationKey: key,
   });
 }
 
@@ -165,8 +186,8 @@ export function deleteConnection(request: NextRequest, context: Item) {
   );
 }
 
-export function postSlackChannel(request: NextRequest, defer: Defer) {
-  return authenticated(request, async () => {
+export function postSlackChannel(request: NextRequest) {
+  return authenticated(request, async (workspaceId) => {
     const body = await readBody(request);
     if (body instanceof Response) return body;
     const { connectionId, accountId, channelId } = body;
@@ -179,25 +200,29 @@ export function postSlackChannel(request: NextRequest, defer: Defer) {
       !/^[CG][A-Z0-9]{2,20}$/.test(channelId)
     )
       return error("Choose a workspace, channel, and account.", 400);
-    const connection = await getSlackConnection({ id: connectionId });
+    const connection = await withWorkspaceDb(workspaceId, () =>
+      getSlackConnection({ id: connectionId }),
+    );
     if (!connection) return error("Connection not found.", 404);
     const { channel } = await slackApi<{ channel: { name: string } }>(
       "conversations.info",
       connection.token,
       { channel: channelId },
     );
-    const mapping = await createChannelMapping({
-      connectionId,
-      accountId,
-      channelId,
-      name: channel.name,
+    return withWorkspaceDb(workspaceId, async (db) => {
+      const mapping = await createChannelMapping({
+        connectionId,
+        accountId,
+        channelId,
+        name: channel.name,
+      });
+      if (mapping === "account_not_found")
+        return error("Account not found.", 404);
+      if (mapping === "already_mapped")
+        return error("This channel is already mapped. Remove it first.", 409);
+      await enqueueSlackSync(db, mapping.id);
+      return json({ id: mapping.id }, 201);
     });
-    if (mapping === "account_not_found")
-      return error("Account not found.", 404);
-    if (mapping === "already_mapped")
-      return error("This channel is already mapped. Remove it first.", 409);
-    background(defer, "sync", () => syncChannel(mapping.id));
-    return json({ id: mapping.id }, 201);
   });
 }
 
@@ -209,17 +234,15 @@ export function deleteSlackChannel(request: NextRequest, context: Item) {
   );
 }
 
-export function postSlackSync(
-  request: NextRequest,
-  context: Item,
-  defer: Defer,
-) {
-  return withId(request, context, async (id) => {
-    if (!(await findChannelMapping({ id })))
-      return error("Channel mapping not found.", 404);
-    background(defer, "sync", () => syncChannel(id));
-    return json({ ok: true }, 202);
-  });
+export function postSlackSync(request: NextRequest, context: Item) {
+  return withId(request, context, (id, workspaceId) =>
+    withWorkspaceDb(workspaceId, async (db) => {
+      if (!(await findChannelMapping({ id })))
+        return error("Channel mapping not found.", 404);
+      await enqueueSlackSync(db, id);
+      return json({ ok: true }, 202);
+    }),
+  );
 }
 
 function appOrigin(request: NextRequest) {

@@ -32,7 +32,11 @@ export const workspaceLinks = [
   },
   { href: "/patterns", label: "Patterns", icon: PatternsPixelIcon },
   { href: "/closeouts", label: "Call Closeouts", icon: CloseoutsPixelIcon },
-  { href: "/integrations", label: "Integrations", icon: IntegrationsPixelIcon },
+  {
+    href: "/settings/integrations",
+    label: "Integrations",
+    icon: IntegrationsPixelIcon,
+  },
   { href: "/settings/team", label: "Team", icon: TeamPixelIcon },
 ];
 
