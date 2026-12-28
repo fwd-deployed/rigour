@@ -84,15 +84,15 @@ The flow has been tested against a mock provider only, so verify it with your ow
 
 Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
 
-If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For **Add to Slack**, the user's browser must also be able to reach the OAuth callback after authorization.
+If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For Slack and Linear OAuth, the user's browser must also be able to reach the OAuth callback after authorization.
 
-| Integration     | How it authenticates                              | To go live                                                                               | Inbound from the internet |
-| --------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
-| Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                  | `/api/slack/events`       |
-| Linear          | Webhook secret, and an API key for updates        | Set `LINEAR_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `LINEAR_API_KEY` to write back | `/api/linear/webhook`     |
-| GitHub          | Webhook secret, and a token for updates           | Set `GITHUB_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `GITHUB_TOKEN` to write back   | `/api/github/webhook`     |
-| Google Calendar | A short-lived access token; **no OAuth flow yet** | Set `CALENDAR_SYNC_MODE=live`, `GOOGLE_CALENDAR_ID`, and `GOOGLE_CALENDAR_ACCESS_TOKEN`  | none                      |
-| Docs and repos  | `GITHUB_TOKEN` (optional for public repositories) | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                    | none                      |
+| Integration     | How it authenticates                              | To go live                                                                                | Inbound from the internet |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
+| Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                   | `/api/slack/events`       |
+| Linear          | Webhook secret and workspace OAuth                | Follow [Linear setup](integrations.md#linear); set `TRACKER_SYNC_MODE=live` to write back | `/api/linear/webhook`     |
+| GitHub          | Webhook secret, and a token for updates           | Set `GITHUB_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `GITHUB_TOKEN` to write back    | `/api/github/webhook`     |
+| Google Calendar | A short-lived access token; **no OAuth flow yet** | Set `CALENDAR_SYNC_MODE=live`, `GOOGLE_CALENDAR_ID`, and `GOOGLE_CALENDAR_ACCESS_TOKEN`   | none                      |
+| Docs and repos  | `GITHUB_TOKEN` (optional for public repositories) | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                     | none                      |
 
 The Google access token expires after about an hour and Rigour does not refresh it, so live calendar sync needs something outside Rigour to replace the token and restart the app. If you tried Slack against the mock, disconnect that workspace and connect the real one.
 
@@ -178,14 +178,14 @@ Grouping compares ask titles and descriptions with the [embeddings provider](#ai
 
 Asks link to a Linear issue or GitHub pull request through their external URL. Set the webhook secrets in `.env`; each endpoint rejects deliveries until its secret is set. Both providers must reach your instance from the internet.
 
-- **Linear:** create a webhook for **Issues** with the URL `https://your-host/api/linear/webhook`, and copy its signing secret to `LINEAR_WEBHOOK_SECRET`.
+- **Linear:** follow [Linear OAuth and webhook setup](integrations.md#linear).
 - **GitHub:** create a repository or organization webhook with the URL `https://your-host/api/github/webhook`, content type `application/json`, the secret in `GITHUB_WEBHOOK_SECRET`, and only the **Pull requests** event.
 
-When a Linear issue moves into a completed state, or a pull request is merged, every linked ask on an active account becomes Done and gets a Milestone activity. The activity's author is the Rigour user with the Linear actor's email, otherwise the account's FDE owner. Closing a pull request without merging, canceling an issue, and reopening either one change nothing.
+When a Linear issue moves into a completed state, or a pull request is merged, linked asks on active accounts become Done and get a Milestone activity. Linear completions are limited to the connected Rigour workspace. The activity's author is the Rigour user with the Linear actor's email, otherwise the account's FDE owner. Closing a pull request without merging, canceling an issue, and reopening either one change nothing.
 
 Outbound updates are off by default (`TRACKER_SYNC_MODE="mock"`), which only logs them. With `TRACKER_SYNC_MODE="live"`, changing a linked ask's status in Rigour:
 
-- moves the Linear issue to a matching workflow state, using `LINEAR_API_KEY`;
+- moves the Linear issue to a matching workflow state, using the workspace's Linear OAuth connection;
 - comments the new status on the GitHub issue or pull request, using `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
 
 Anyone who can edit asks can point one at any issue these credentials can write to, so scope them accordingly. Live mode has not been verified against the real services. Failed outbound updates are logged and not retried.

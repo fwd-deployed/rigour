@@ -8,6 +8,7 @@ import {
 } from "@/db/workspaces";
 import { getExtensions } from "./extensions/registry";
 import { tokenContext } from "./integration-store";
+import { exchangeLinearToken } from "./linear-api";
 import { slackApi } from "./slack-api";
 import { decryptToken, encryptToken } from "./token-encryption";
 
@@ -44,8 +45,27 @@ async function refreshSlackToken(refreshToken: string): Promise<Refreshed> {
   };
 }
 
+async function refreshLinearToken(refreshToken: string): Promise<Refreshed> {
+  const app = await getExtensions().oauth.getConfig("linear");
+  if (!app?.clientId || !app.clientSecret)
+    throw new Error("Linear OAuth is not configured.");
+  const result = await exchangeLinearToken({
+    client_id: app.clientId,
+    client_secret: app.clientSecret,
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  });
+  if (!result.expires_in)
+    throw new Error("Linear returned an incomplete token refresh.");
+  return {
+    accessToken: result.access_token,
+    refreshToken: result.refresh_token ?? refreshToken,
+    expiresAt: new Date(Date.now() + result.expires_in * 1000),
+  };
+}
+
 const refreshers: Record<string, (refreshToken: string) => Promise<Refreshed>> =
-  { slack: refreshSlackToken };
+  { slack: refreshSlackToken, linear: refreshLinearToken };
 
 type Connection = typeof integrationConnections.$inferSelect;
 

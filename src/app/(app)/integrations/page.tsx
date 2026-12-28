@@ -12,6 +12,7 @@ import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { listSyncHealth } from "@/lib/job-store";
 import { getExtensions } from "@/lib/extensions/registry";
+import { listLinearConnections } from "@/lib/linear-store";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listApiTokens } from "@/lib/mcp/tokens";
@@ -21,7 +22,7 @@ import {
   listChannelMappings,
   listSlackConnections,
 } from "@/lib/slack-store";
-import { trackerMode, trackerWebhookSecrets } from "@/lib/trackers";
+import { trackerMode } from "@/lib/trackers";
 import { WorkspaceHeading } from "@/components/workspace-view";
 
 type Channel = { id: string; name: string; is_ext_shared?: boolean };
@@ -44,24 +45,38 @@ async function availableChannels(connectionId: string) {
 export default async function Integrations({
   searchParams,
 }: {
-  searchParams: Promise<{ slack?: string }>;
+  searchParams: Promise<{ slack?: string; linear?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const canEdit = hasWorkspaceRole(user.role, "member");
   const canManageSettings = hasWorkspaceRole(user.role, "admin");
-  const [{ slack }, connections, mappings, accounts, calls, ai, tokens, runs] =
-    await Promise.all([
-      searchParams,
-      canManageSettings ? listSlackConnections() : [],
-      canManageSettings ? listChannelMappings() : [],
-      canManageSettings ? listUseCaseAccounts() : [],
-      countCalendarEvents(),
-      canManageSettings ? getAiSettings() : null,
-      canManageSettings ? listApiTokens(user.id) : [],
-      listSyncHealth(user.workspaceId),
-    ]);
-  const slackApp = await getExtensions().oauth.getConfig("slack");
+  const [
+    { slack, linear },
+    connections,
+    mappings,
+    accounts,
+    calls,
+    ai,
+    tokens,
+    runs,
+    linearConnections,
+  ] = await Promise.all([
+    searchParams,
+    canManageSettings ? listSlackConnections() : [],
+    canManageSettings ? listChannelMappings() : [],
+    canManageSettings ? listUseCaseAccounts() : [],
+    countCalendarEvents(),
+    canManageSettings ? getAiSettings() : null,
+    canManageSettings ? listApiTokens(user.id) : [],
+    listSyncHealth(user.workspaceId),
+    listLinearConnections(),
+  ]);
+  const { oauth } = getExtensions();
+  const [slackApp, linearApp] = await Promise.all([
+    oauth.getConfig("slack"),
+    oauth.getConfig("linear"),
+  ]);
   const health = new Map(runs.map((run) => [run.integrationKey, run]));
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
@@ -112,6 +127,13 @@ export default async function Integrations({
             : "Slack could not be connected. Try again."}
         </p>
       )}
+      {(linear === "connected" || linear === "error") && (
+        <p role="status" className="mt-4 text-sm">
+          {linear === "connected"
+            ? "Linear connected."
+            : "Linear could not be connected. Try again."}
+        </p>
+      )}
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
         {canManageSettings && ai ? (
           <>
@@ -148,16 +170,23 @@ export default async function Integrations({
         />
         <TrackerCard
           mode={trackerMode()}
-          trackers={(
-            [
-              ["Linear", "linear"],
-              ["GitHub", "github"],
-            ] as const
-          ).map(([name, provider]) => ({
-            name,
-            path: `/api/${provider}/webhook`,
-            configured: Boolean(process.env[trackerWebhookSecrets[provider]]),
-          }))}
+          trackers={[
+            {
+              name: "Linear",
+              path: "/api/linear/webhook",
+              configured: Boolean(linearApp?.signingSecret),
+            },
+            {
+              name: "GitHub",
+              path: "/api/github/webhook",
+              configured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+            },
+          ]}
+          linearConnections={linearConnections.map(
+            ({ id, organizationId }) => ({ id, organizationId }),
+          )}
+          canManageLinear={canManageSettings}
+          linearOAuth={Boolean(linearApp?.clientId && linearApp.clientSecret)}
         />
       </div>
     </>

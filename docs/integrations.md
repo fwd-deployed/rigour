@@ -79,3 +79,14 @@ With rotation on, Slack issues an expiring access token and a single-use refresh
 ### Events and Slack Connect
 
 Slack must reach `/api/slack/events` from the internet. Allow that one path through your access layer; it rejects requests without a valid Slack signature. Events are routed to the Rigour workspace that installed the app (`authorizations[0].team_id`), including events from Slack Connect channels shared with another organization. Invite the app to each channel and map the channel to an account.
+
+## Linear
+
+1. In Linear's **Settings → API**, create an OAuth application. Register `https://rigour.example.com/api/linear/oauth/callback` as its callback URL, replacing the origin with your Rigour `APP_URL`. Rigour requests the `read` and `write` scopes.
+2. Configure the app's webhook for **Issues**, with URL `https://rigour.example.com/api/linear/webhook`. Allow that path through your access layer so Linear can deliver events.
+3. Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` from the app, `LINEAR_WEBHOOK_SECRET` to its webhook signing secret, and `INTEGRATION_ENCRYPTION_KEY` if not already set. The default [OAuth extension](extensions.md) reads the Linear settings from these variables.
+4. As a Rigour workspace admin, open **Integrations → Connect Linear** and authorize the app. A Linear organization can be linked to only one Rigour workspace. Reconnect from that workspace if authorization expires or is revoked.
+
+Rigour stores access and refresh tokens encrypted and refreshes expiring tokens automatically. Set `TRACKER_SYNC_MODE=live` to send ask status changes back to Linear with the owning workspace's OAuth credentials. In the default mock mode, outbound changes are just logged.
+
+When a signed Issue webhook reports completion, Rigour uses its `organizationId` to find the connected workspace. Only asks in that workspace are eligible to complete. Events for unknown organizations are ignored. Organization-less deliveries are accepted only in self-hosted mode, where the [local mock command](local-setup.md#mock-linear-and-github) works without an OAuth installation.

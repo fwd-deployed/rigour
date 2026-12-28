@@ -1,9 +1,9 @@
 import type { AskFields } from "../asks";
 import { readJson, type Transport } from "../integration-adapter";
+import { linearApiUrl } from "../linear-api";
 import { type TrackerAdapter, parseLink, validDate } from "./adapter";
 import { matchesSignature } from "./signature";
 
-const endpoint = "https://api.linear.app/graphql";
 const stateTypes: Record<AskFields["status"], string> = {
   Open: "unstarted",
   "In Progress": "started",
@@ -15,6 +15,7 @@ const stateTypes: Record<AskFields["status"], string> = {
 export type LinearIssuePayload = {
   action: "create" | "update" | "remove";
   type: string;
+  organizationId?: string;
   actor?: { email?: string };
   data: {
     identifier: string;
@@ -36,7 +37,11 @@ function linkKey(url: string) {
     : null;
 }
 
-export function createLinearAdapter(transport: Transport): TrackerAdapter {
+export function createLinearAdapter(
+  transport: (
+    url: string,
+  ) => ReturnType<Transport> | Promise<ReturnType<Transport>>,
+): TrackerAdapter {
   return {
     provider: "linear",
     linkKey,
@@ -68,19 +73,28 @@ export function createLinearAdapter(transport: Transport): TrackerAdapter {
             summary: `Linear ${identifier} completed: ${title}\n${url}`,
             completedAt: validDate(completedAt),
             actorEmail: event.actor?.email,
+            externalAccountId:
+              typeof event.organizationId === "string"
+                ? event.organizationId
+                : undefined,
           }
         : null;
     },
     async pushStatus(url, status) {
       const key = linkKey(url);
       if (!key) return;
-      const { fetch, token } = transport(url);
+      const { fetch, token } = await transport(url);
+      const endpoint = linearApiUrl("/graphql").href;
+      const authorization =
+        token.startsWith("Bearer ") || token.startsWith("lin_api_")
+          ? token
+          : `Bearer ${token}`;
       const graphql = async (query: string, variables: object) => {
         const result = await readJson(
           await fetch(endpoint, {
             method: "POST",
             headers: {
-              Authorization: token,
+              Authorization: authorization,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ query, variables }),
@@ -95,7 +109,7 @@ export function createLinearAdapter(transport: Transport): TrackerAdapter {
         { id: key.split("/")[1].toUpperCase() },
       );
       const type = stateTypes[status];
-      // The API key may belong to another workspace with the same identifier.
+      // The same identifier may refer to another organization's issue.
       if (linkKey(issue.url) !== key || issue.state.type === type) return;
       const [state] = (issue.team.states.nodes as IssueState[])
         .filter((node) => node.type === type)

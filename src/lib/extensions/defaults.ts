@@ -9,8 +9,8 @@ const oauthEnv: Partial<
     signingSecret: "SLACK_SIGNING_SECRET",
   },
   linear: {
-    clientId: undefined,
-    clientSecret: undefined,
+    clientId: "LINEAR_CLIENT_ID",
+    clientSecret: "LINEAR_CLIENT_SECRET",
     signingSecret: "LINEAR_WEBHOOK_SECRET",
   },
   github: {
