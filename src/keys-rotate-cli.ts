@@ -1,5 +1,8 @@
+import { loadEnvConfig } from "@next/env";
 import { closeDatabasePools } from "./db";
 import { rotateKeys } from "./lib/keys-rotate";
+
+loadEnvConfig(process.cwd());
 
 async function main() {
   const args = process.argv.slice(2);
