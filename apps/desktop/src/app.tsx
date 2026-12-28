@@ -82,6 +82,15 @@ export function LoginForm({
                       placeholder="rigour://auth/callback?code=..."
                       value={callbackUrl}
                       onChange={(event) => setCallbackUrl(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          const trimmed = callbackUrl.trim();
+                          if (trimmed && !busy) {
+                            onCompleteBrowserSignIn(trimmed);
+                          }
+                        }
+                      }}
                     />
                   </label>
                   <button
