@@ -6,5 +6,16 @@
   <string>Rigour Live listens to your side of a call. Audio is never saved.</string>
   <key>NSAudioCaptureUsageDescription</key>
   <string>Rigour Live listens to the other side of a call. Audio is never saved.</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>dev.rigour.live</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>rigour</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>

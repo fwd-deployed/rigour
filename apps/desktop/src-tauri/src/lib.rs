@@ -24,6 +24,7 @@ const AUDIO_BACKLOG: usize = 2000;
 struct App {
     // Held in memory only: quitting the app signs out.
     session: Mutex<Option<Session>>,
+    pkce: Mutex<Option<auth::PkceFlow>>,
     capture: Mutex<Option<Capture>>,
     transcript: Arc<Mutex<Transcript>>,
     call: Mutex<Option<Call>>,
@@ -54,7 +55,38 @@ async fn login(
 ) -> Result<Session, String> {
     let session = auth::login(&server, &email, &password).await?;
     *app.session.lock().unwrap() = Some(session.clone());
+    *app.pkce.lock().unwrap() = None;
     Ok(session)
+}
+
+#[tauri::command]
+fn start_browser_login(app: State<'_, App>, server: String) -> Result<String, String> {
+    let flow = auth::PkceFlow::start(&server)?;
+    let url = flow.authorization_url()?;
+    auth::open_browser(&url)?;
+    *app.pkce.lock().unwrap() = Some(flow);
+    Ok(url)
+}
+
+async fn finish_pkce_callback(app: &App, callback_url: &str) -> Result<Session, String> {
+    let flow = app
+        .pkce
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or_else(|| "Start browser sign-in from Rigour Live first.".to_owned())?;
+    let code = auth::parse_callback_url(callback_url, &flow.state)?;
+    let session = auth::exchange_code(&flow, &code).await?;
+    *app.session.lock().unwrap() = Some(session.clone());
+    Ok(session)
+}
+
+#[tauri::command]
+async fn complete_browser_login(
+    app: State<'_, App>,
+    callback_url: String,
+) -> Result<Session, String> {
+    finish_pkce_callback(&app, &callback_url).await
 }
 
 #[tauri::command]
@@ -77,6 +109,7 @@ fn logout(app: State<'_, App>) {
 
 fn sign_out(app: &App) {
     *app.session.lock().unwrap() = None;
+    *app.pkce.lock().unwrap() = None;
     *app.capture.lock().unwrap() = None;
     *app.call.lock().unwrap() = None;
     app.transcript.lock().unwrap().clear();
@@ -331,6 +364,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             login,
+            start_browser_login,
+            complete_browser_login,
             session,
             logout,
             start_capture,
@@ -344,8 +379,48 @@ pub fn run() {
             quick_query,
             close_out
         ])
-        .run(tauri::generate_context!())
-        .expect("Rigour Live could not start");
+        .build(tauri::generate_context!())
+        .expect("Rigour Live could not start")
+        .run(|app_handle, event| {
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = event {
+                for url in urls {
+                    let raw = url.to_string();
+                    if !raw.starts_with("rigour://auth/callback") {
+                        continue;
+                    }
+                    let handle = app_handle.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let result = {
+                            let state = handle.state::<App>();
+                            finish_pkce_callback(&state, &raw).await
+                        };
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            match result {
+                                Ok(_) => {
+                                    let _ = window.eval(
+                                        "window.dispatchEvent(new Event('rigour-auth-changed'))",
+                                    );
+                                }
+                                Err(message) => {
+                                    if let Ok(detail) = serde_json::to_string(&message) {
+                                        let _ = window.eval(&format!(
+                                            "window.dispatchEvent(new CustomEvent('rigour-auth-error', {{ detail: {detail} }}))"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    break;
+                }
+            }
+            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+            let _ = (app_handle, event);
+        });
 }
 
 #[cfg(test)]
@@ -376,5 +451,12 @@ mod tests {
         let window = &config["app"]["windows"][0];
         assert_eq!(window["contentProtected"], true);
         assert_eq!(window["alwaysOnTop"], true);
+    }
+
+    #[test]
+    fn info_plist_registers_rigour_url_scheme() {
+        let plist = include_str!("../Info.plist");
+        assert!(plist.contains("<key>CFBundleURLTypes</key>"));
+        assert!(plist.contains("<string>rigour</string>"));
     }
 }

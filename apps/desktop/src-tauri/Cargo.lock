@@ -2716,11 +2716,14 @@ dependencies = [
 name = "rigour-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "cpal",
  "futures-util",
+ "getrandom 0.4.4",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",

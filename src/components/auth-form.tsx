@@ -7,9 +7,11 @@ import { type FormEvent, useState } from "react";
 export function AuthForm({
   hosted,
   mode,
+  desktop,
 }: {
   hosted: boolean;
   mode: "login" | "signup";
+  desktop?: boolean;
 }) {
   const signup = mode === "signup";
   const [working, setWorking] = useState(false);
@@ -45,7 +47,9 @@ export function AuthForm({
             "Your account was created, but we couldn’t send the verification email. Wait a minute, then request a new link.",
           );
       } else if (response.ok) {
-        window.location.replace("/");
+        window.location.replace(
+          !signup && desktop ? "/api/auth/desktop/start" : "/",
+        );
         return;
       } else {
         setError(result.error ?? "Could not continue. Try again.");

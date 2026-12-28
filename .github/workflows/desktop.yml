@@ -13,6 +13,9 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/desktop.yml
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -44,5 +47,109 @@ jobs:
         working-directory: apps/desktop/src-tauri
       - run: cargo test --locked
         working-directory: apps/desktop/src-tauri
-      - if: runner.os == 'macOS'
-        run: npm run desktop:build -- --bundles app
+      - name: Build macOS bundle (signed and notarized when Apple secrets are configured)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          SIGNED=0
+          if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            SIGNED=1
+            KEYCHAIN_PATH="$RUNNER_TEMP/rigour-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -base64 32)"
+            CERT_PATH="$RUNNER_TEMP/developer-id.p12"
+            API_KEY_PATH=""
+            cleanup() {
+              security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+              rm -f "$CERT_PATH" "${API_KEY_PATH:-}"
+            }
+            trap cleanup EXIT
+
+            printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_PATH"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "${APPLE_CERTIFICATE_PASSWORD:-}" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+            if [ -n "${APPLE_API_KEY_P8:-}" ]; then
+              API_KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+              printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$API_KEY_PATH"
+              export APPLE_API_KEY_PATH="$API_KEY_PATH"
+            fi
+
+            npm run desktop:build -- --bundles app,dmg
+
+            APP_PATH="$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -n 1)"
+            DMG_PATH="$(find apps/desktop/src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
+
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+
+            if [ -n "${APPLE_API_KEY_PATH:-}" ] && [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ]; then
+              xcrun notarytool submit "$DMG_PATH" \
+                --key "$APPLE_API_KEY_PATH" \
+                --key-id "$APPLE_API_KEY" \
+                --issuer "$APPLE_API_ISSUER" \
+                --wait
+              xcrun stapler staple "$DMG_PATH"
+              xcrun stapler validate "$DMG_PATH"
+            elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+              xcrun notarytool submit "$DMG_PATH" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" \
+                --wait
+              xcrun stapler staple "$DMG_PATH"
+              xcrun stapler validate "$DMG_PATH"
+            fi
+
+            spctl --assess --type exec --verbose=4 "$APP_PATH"
+          else
+            echo "Apple Developer ID secrets not configured; building unsigned macOS app bundle for CI verification."
+            npm run desktop:build -- --bundles app
+          fi
+
+          mkdir -p dist-desktop
+          APP_PATH="$(find apps/desktop/src-tauri/target/release/bundle/macos -maxdepth 1 -name '*.app' | head -n 1)"
+          tar -C "$(dirname "$APP_PATH")" -czf "dist-desktop/Rigour-Live-macos.app.tar.gz" "$(basename "$APP_PATH")"
+          if [ "$SIGNED" -eq 1 ]; then
+            DMG_PATH="$(find apps/desktop/src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
+            cp "$DMG_PATH" "dist-desktop/$(basename "$DMG_PATH")"
+          fi
+          (cd dist-desktop && shasum -a 256 * > SHA256SUMS.txt)
+      - name: Upload macOS release artifacts
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rigour-live-macos
+          path: dist-desktop/
+          retention-days: 30
+
+  release:
+    needs: desktop
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rigour-live-macos
+          path: dist-desktop
+      - name: Attach macOS artifacts to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist-desktop/* --clobber

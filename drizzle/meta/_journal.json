@@ -162,6 +162,13 @@
       "when": 1798456667431,
       "tag": "0022_durable_job_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798463000000,
+      "tag": "0023_desktop_auth_codes",
+      "breakpoints": true
     }
   ]
 }
