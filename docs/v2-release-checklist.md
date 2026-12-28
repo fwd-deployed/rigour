@@ -6,7 +6,7 @@ Run the [repository checks](../CONTRIBUTING.md#checks-before-opening-a-pr) and u
 
 - [ ] Apply the checked-in Drizzle migrations to a clean PostgreSQL 16 database with pgvector and to a disposable copy of the previous release's data. Confirm `vector` is enabled.
 - [ ] If the source predates the split, verify that old delivery records and their linked asks and activities appear under **Use Cases**, and that **Deployments** holds infrastructure records only.
-- [ ] Build and start the runtime image against a migrated database using the [production Compose setup](self-hosting.md#production-docker-compose); expect `"status":"ok"` and `"database":"connected"` from `/api/health`.
+- [ ] Build and start the app and worker against a migrated database using the [production Compose setup](self-hosting.md#production-docker-compose); expect HTTP 200 from both `/api/health` and `/api/ready`.
 - [ ] Verify private first-user signup over HTTPS, signup closure, secure session cookies, signed-out redirects, sign-in, and sign-out. Check the configured Open Graph origin and confirm that no credentials or demo data ship.
 - [ ] Confirm the [MIT license](../LICENSE) is included, review production dependency advisories, and test a staging restore and rollback plan. Record the release commit, tag, image, and check results.
 - [ ] Redeploy the pinned preview from the merged release commit with the correct `APP_URL` and smoke-test it through the authenticated preview.

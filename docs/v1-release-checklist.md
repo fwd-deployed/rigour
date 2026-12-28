@@ -17,7 +17,7 @@
 ## Build and operations
 
 - [ ] Require green GitHub Actions and Devin Review. Run the Playwright suite against a fresh migrated/seeded PostgreSQL database and the production Next.js build.
-- [ ] Run `docker build --no-cache -t rigour:v1-check .`. Boot the resulting image with an isolated PostgreSQL database and expect `"status":"ok"` and `"database":"connected"` from `/api/health`.
+- [ ] Run `docker build --no-cache -t rigour:v1-check .`. Boot the resulting image with an isolated PostgreSQL database and expect `"status":"ok"` from `/api/health`. With migrations applied and the worker running, expect HTTP 200 from `/api/ready`.
 - [ ] Follow the [self-hosting guide](self-hosting.md). Verify restricted network access, HTTPS and secure session cookies, a unique session secret, and the correct Open Graph origin. Confirm no credentials or demo data ship in the production image/database.
 - [ ] Verify automated backups, a staging restore, and a rollback plan. Record the release commit, tag, image, and check results.
 - [ ] Redeploy the pinned preview from the merged release commit with the correct `APP_URL`, and smoke-check it through the authenticated preview.

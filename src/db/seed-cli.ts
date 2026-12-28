@@ -1,9 +1,18 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { assertSeedAllowed } from "../lib/env-check";
 import * as schema from "./schema";
 import { seedDatabase } from "./seed";
 
 async function main() {
+  try {
+    assertSeedAllowed();
+  } catch (cause) {
+    console.error(cause instanceof Error ? cause.message : "db:seed refused.");
+    process.exitCode = 1;
+    return;
+  }
+
   const connectionString =
     process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
   if (!connectionString) {

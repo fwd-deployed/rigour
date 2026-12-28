@@ -244,6 +244,15 @@ export const desktopAuthCodes = pgTable(
   ],
 );
 
+export const workerHeartbeat = pgTable(
+  "worker_heartbeat",
+  {
+    id: integer().primaryKey(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [check("worker_heartbeat_singleton", sql`${table.id} = 1`)],
+);
+
 export const workspaceInvites = pgTable(
   "workspace_invites",
   {

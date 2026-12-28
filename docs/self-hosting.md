@@ -12,6 +12,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    POSTGRES_PASSWORD=<generated database password>
    DATABASE_URL=postgresql://rigour:<same database password>@postgres:5432/rigour
    APP_URL=https://crm.example.com
+   SESSION_SECRET=<another generated secret>
    INTEGRATION_ENCRYPTION_KEY=<another generated secret>
    ```
 
@@ -24,35 +25,49 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    docker compose --env-file .env.production -f compose.production.yml run --rm --build tools
    docker compose --env-file .env.production -f compose.production.yml up -d --build --wait app worker
    curl --fail http://127.0.0.1:3000/api/health
+   curl --fail --retry 12 --retry-delay 1 http://127.0.0.1:3000/api/ready
    ```
 
-   The [production Compose stack](../compose.production.yml) uses `pgvector/pgvector:0.8.1-pg16`. It waits for the TCP `pg_isready` check before running the tools service, which enables the `vector` extension through [migration 0003](../drizzle/0003_pgvector_context_chunks.sql). App health should report `"database":"connected"`; this checks connectivity, not the migration state. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
+   The [production Compose stack](../compose.production.yml) uses `pgvector/pgvector:0.8.1-pg16`. It waits for the TCP `pg_isready` check before running the tools service, which enables the `vector` extension through [migration 0003](../drizzle/0003_pgvector_context_chunks.sql). Compose checks app liveness; verify readiness separately before routing traffic. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
 
 3. Configure a trusted reverse proxy to terminate TLS for `APP_URL` and forward to `http://127.0.0.1:3000` (or `RIGOUR_PORT`). Preserve the original Host and set `X-Forwarded-Proto: https` at the proxy rather than trusting a client-supplied value. Restrict access to the intended team. Do not expose the app port or PostgreSQL publicly. Open `/signup` over the private HTTPS route to create the first user; `/signup` then closes. Use `/login` thereafter.
+
+### Startup guardrails
+
+With `NODE_ENV=production`, the app and worker refuse to start if `DATABASE_URL` is missing, `RIGOUR_USE_MOCKS=true`, `SESSION_SECRET` is missing, under 32 characters, or a recognized placeholder, or a configured `INTEGRATION_ENCRYPTION_KEY` is not 64 hex characters. Generate `SESSION_SECRET` with `openssl rand -hex 32`; it is a startup requirement, not a signing key for the database-backed sessions. Apply the same production env to the web and worker. Image builds do not require runtime secrets.
+
+### Liveness and readiness probes
+
+Both routes are unauthenticated and return uncached JSON. Run them from the orchestrator or private monitoring network:
+
+| Route             | Use                                                  | Response                                                                                                                                                                                                                                               |
+| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/health` | Liveness: decide whether to restart the web process. | HTTP 200 with `status: "ok"` if the web process can serve the request. It does not query dependencies.                                                                                                                                                 |
+| `GET /api/ready`  | Readiness: decide whether to route traffic.          | HTTP 200 with `status: "ok"` only if PostgreSQL answers, pgvector is installed, every migration for this release is recorded, and at least one worker heartbeat is fresh. Otherwise HTTP 503 with `status: "error"` and per-check results in `checks`. |
+
+Readiness reports `checks.database`, `checks.pgvector`, `checks.migrations`, and `checks.worker` without exposing connection errors or credentials. The worker records a heartbeat every 10 seconds using the database clock. Readiness allows a 30-second gap by default; set `WORKER_HEARTBEAT_MAX_AGE_SECONDS` to an integer of at least 20 to override it. After the last worker stops, readiness fails once the last heartbeat is too old.
+
+### Structured logs
+
+Web startup, configuration failures, readiness failures, and worker lifecycle/polling emit JSON lines with `timestamp`, `level`, `msg`, and relevant context such as `component` or `lane`. Set `LOG_LEVEL` to `debug`, `info` (default), `warn`, or `error` to set the minimum severity. Other application and framework output can still be plain text.
 
 ### Database roles and workspace mode
 
 - `DATABASE_URL` is the runtime connection. Migration 0016 creates the non-bypass `rigour_app` role; every workspace transaction sets that role and its workspace locally. For separate credentials, create a non-owner login with no elevated privileges, grant it `rigour_app`, and point this URL at that login. Do not grant this login the migration role.
-- `DATABASE_MIGRATION_URL` is the separate connection for migrations and system operations (health, default workspace discovery, and hosted webhook routing). For a split setup, point it at a trusted login such as `rigour_migrator`. Provision that login as the database/schema owner (including ownership of existing objects if upgrading), with permission to create or grant `rigour_app`. Install pgvector as an administrator if the login cannot install it. Hosted routing lookups require the system login to have `BYPASSRLS`; provision that attribute as a database administrator and keep this connection private. If this URL is unset, the system pool and migration CLI use `DATABASE_URL`; the standard single-workspace Compose setup can continue to use its database owner login for both pools.
+- `DATABASE_MIGRATION_URL` is the separate connection for migrations and system operations (migration and worker checks, default workspace discovery, and hosted webhook routing). For a split setup, point it at a trusted login such as `rigour_migrator`. Provision that login as the database/schema owner (including ownership of existing objects if upgrading), with permission to create or grant `rigour_app`. Install pgvector as an administrator if the login cannot install it. Hosted routing lookups require the system login to have `BYPASSRLS`; provision that attribute as a database administrator and keep this connection private. If this URL is unset, the system pool and migration CLI use `DATABASE_URL`; the standard single-workspace Compose setup can continue to use its database owner login for both pools.
 - `RIGOUR_DEPLOYMENT_MODE` defaults to `self_hosted`, using the Default workspace when none is explicitly selected. Keep this default for ordinary self-hosted setup. In `hosted` mode, browser sign-in scopes requests to the session's workspace and public signup requires [verification email](local-setup.md#hosted-signup-and-verification-email).
 
 ### Background worker
 
 Run the worker continuously alongside the web app. Without it, signed Slack events and queued sync requests are accepted but remain pending, and scheduled work does not run. The production Compose stack includes the worker; check it with `docker compose --env-file .env.production -f compose.production.yml logs -f worker`.
 
-For deployments outside Compose, install from the same release (including `tsx` from the dev dependencies), run `npm run db:migrate` once, then supervise `npm run worker` separately from `npm start`. Give both processes the same database, deployment mode, integration and AI configuration, and encryption keys. Put the scheduling settings below on the worker. When using a supervisor, send SIGTERM to the worker process (`node --env-file-if-exists=.env --import tsx src/worker-cli.ts`) and allow the current job time to finish.
+For deployments outside Compose, install from the same release (including `tsx` from the dev dependencies), run `npm run db:migrate` once, then supervise `npm run worker` separately from `npm start`. Set `NODE_ENV=production` for both processes and give them the same database, deployment mode, integration and AI configuration, startup secrets, and encryption keys. Put the scheduling settings below on the worker. When using a supervisor, send SIGTERM to the worker process (`node --env-file-if-exists=.env --import tsx src/worker-cli.ts`) and allow the current job time to finish.
 
 The worker renews a two-minute lease while processing. If it stops abruptly, another worker can reclaim the job when the lease expires. Failures back off and move to the dead-letter state after five attempts. Work is at least once: an external request can succeed just before a worker loses its lease. Signed Slack redeliveries are deduplicated by delivery ID before enqueueing. Use **Settings → Integrations** (`/settings/integrations`) to see sync status, the last error, and retry failed Calendar, context, or Slack channel syncs. Failed jobs are retained for diagnosis; access to the queue should be restricted because failed Slack events can contain customer messages.
 
 ### Optional demo data
 
-Only seed a disposable demo instance, never a live CRM. After migrations:
-
-```sh
-docker compose --env-file .env.production -f compose.production.yml run --rm tools npm run db:seed
-```
-
-Seeded demo users cannot sign in. Use `/signup` to create the first usable account.
+`npm run db:seed` is disabled in production and hosted mode. To try demo data, use a separate [local development database](local-setup.md), never a live CRM. Seeded demo users cannot sign in; use `/signup` to create the first usable account.
 
 ## Security & key rotation
 
