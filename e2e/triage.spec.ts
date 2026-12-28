@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./auth";
 
-test("uses the same tooltip styling for sidebar, scope, and row actions", async ({
+test("keeps triage tooltip styling consistent and omits account tooltips", async ({
   page,
 }) => {
   await signIn(page);
   const controls = [
     page.getByRole("button", { name: "Resolve", exact: true }).first(),
     page.getByRole("link", { name: "Open Kestrel Energy", exact: true }),
-    page.getByRole("button", { name: /Account menu for/ }),
     page.getByRole("link", { name: "My Accounts", exact: true }),
   ];
 
@@ -41,14 +40,15 @@ test("uses the same tooltip styling for sidebar, scope, and row actions", async 
     expect(tooltip.content).toBe(JSON.stringify(label));
     expect(tooltip.appearance).toEqual(reference.appearance);
   }
-  await page.getByRole("button", { name: /Account menu for/ }).click();
+  const account = page.getByRole("button", { name: /Account menu for/ });
+  expect((await hoverTooltip(account)).content).toBe("none");
+  await account.click();
   const displayMode = await hoverTooltip(
     page
       .getByRole("region", { name: "Account actions" })
       .getByRole("button", { name: "Switch to Night Stone" }),
   );
-  expect(displayMode.content).toBe('"Switch to Night Stone"');
-  expect(displayMode.appearance).toEqual(reference.appearance);
+  expect(displayMode.content).toBe("none");
 });
 
 test("sign in, scope Monday Triage, complete a follow-up and resolve a blocker", async ({

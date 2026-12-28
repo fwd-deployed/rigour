@@ -108,6 +108,18 @@ export const ProductFeedbackPixelIcon = pixelIcon(
 export const UseCasesPixelIcon = pixelIcon(
   "M10 2h4v2h2v14H8V4h2zM10 7h4v4h-4zM6 12h2v6H4v-4h2zM16 12h2v2h2v4h-4zM10 19h4v2h-1v2h-2v-2h-1z",
 );
+export const DeploymentsPixelIcon = pixelIcon(
+  "M4 4h16v7H4zM6 6v3h2V6zM12 6v3h6V6zM4 13h16v7H4zM6 15v3h2v-3zM12 15v3h6v-3z",
+);
+export const PatternsPixelIcon = pixelIcon(
+  "M9 3h6v6H9zM11 5v2h2V5zM11 9h2v2h5v4h-2v-2H8v2H6v-4h5zM4 15h6v6H4zM6 17v2h2v-2zM14 15h6v6h-6zM16 17v2h2v-2z",
+);
+export const CloseoutsPixelIcon = pixelIcon(
+  "M9 3h6v2h4v16H5V5h4zM7 7v12h10V7h-2v2H9V7zM9 13h2v2h2v-2h2v-2h2v2h-2v2h-2v2h-2v-2H9z",
+);
+export const IntegrationsPixelIcon = pixelIcon(
+  "M8 3h2v5h4V3h2v5h3v2h-2v5h-2v2h-2v4h-2v-4H9v-2H7v-5H5V8h3zM9 10v4h2v2h2v-2h2v-4z",
+);
 export const WatchPixelIcon = pixelIcon(
   "M8 4h8v2h2v2h2v8h-2v2h-2v2H8v-2H6v-2H4V8h2V6h2zM8 8H6v8h2v2h8v-2h2V8h-2V6H8zM10 8h2v4h4v2h-6z",
 );

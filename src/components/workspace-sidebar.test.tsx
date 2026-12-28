@@ -47,6 +47,7 @@ it("places the sole sign-out button inside a popover named by the account holder
   )?.[0];
   expect(trigger).toContain(">Field Lead</span>");
   expect(trigger).toContain(">lead@example.com</span>");
+  expect(trigger).not.toContain("data-tooltip");
   expect(markup.slice(0, start)).not.toContain("Sign Out");
   expect(markup.slice(start)).toContain("Sign Out</button>");
 });
@@ -59,7 +60,7 @@ it.each([
   const menuStart = markup.indexOf('popover="auto"');
   expect(menuStart).toBeGreaterThan(-1);
   expect(markup.slice(0, menuStart)).not.toContain(`Switch to ${next}`);
-  expect(markup.slice(menuStart)).toContain(`data-tooltip="Switch to ${next}"`);
+  expect(markup.slice(menuStart)).not.toContain("data-tooltip");
   expect(markup).toContain(`Switch to ${next}</button>`);
 });
 
@@ -77,6 +78,16 @@ it.each(["/accounts", "/use-cases"])(
 it("does not match a partial segment", () => {
   usePathname.mockReturnValue("/accounts-archive");
   expect(render()).not.toContain("aria-current=");
+});
+
+it("uses decorative pixel icons for each workspace navigation link", () => {
+  const nav = render().match(/<nav[^>]+>.*?<\/nav>/)?.[0];
+  const links = nav?.match(/<a\b.*?<\/a>/g) ?? [];
+  expect(links).toHaveLength(8);
+  for (const link of links) {
+    expect(link).toMatch(/<svg[^>]+shape-rendering="crispEdges"/);
+    expect(link).toMatch(/<svg[^>]+aria-hidden="true"/);
+  }
 });
 
 it("keeps Search as the only trigger above the navigation", () => {
