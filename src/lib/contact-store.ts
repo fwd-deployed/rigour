@@ -8,7 +8,11 @@ type QuerySession = Pick<
   "query" | "insert" | "update" | "delete"
 >;
 
-function accountContacts(db: QuerySession, accountId: string) {
+function accountContacts(
+  db: QuerySession,
+  accountId: string,
+  workspaceId: string,
+) {
   const belongsToAccount = eq(contacts.accountId, accountId);
   const contactWhere = (contactId: string) =>
     and(belongsToAccount, eq(contacts.id, contactId));
@@ -21,7 +25,7 @@ function accountContacts(db: QuerySession, accountId: string) {
     async create(fields: ContactFields) {
       const [contact] = await db
         .insert(contacts)
-        .values({ ...fields, accountId })
+        .values({ ...fields, accountId, workspaceId })
         .returning();
       return contact;
     },
@@ -53,10 +57,12 @@ export async function withActiveContactAccount<T>(
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async (tx) => {
     const [account] = await tx
-      .select({ id: accounts.id })
+      .select({ workspaceId: accounts.workspaceId })
       .from(accounts)
       .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)))
       .for("share");
-    return account ? action(accountContacts(tx, accountId)) : undefined;
+    return account
+      ? action(accountContacts(tx, accountId, account.workspaceId))
+      : undefined;
   });
 }

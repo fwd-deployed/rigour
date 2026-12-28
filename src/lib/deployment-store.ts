@@ -96,10 +96,12 @@ export function listDeploymentUseCases(id: string, accountId: string) {
 
 export class InvalidDeploymentAccount extends Error {}
 
-export async function createDeployment(fields: NewDeployment) {
+export async function createDeployment(
+  fields: Omit<NewDeployment, "workspaceId">,
+) {
   const id = await database().transaction(async (tx) => {
     const [account] = await tx
-      .select({ id: accounts.id })
+      .select({ workspaceId: accounts.workspaceId })
       .from(accounts)
       .where(
         and(eq(accounts.id, fields.accountId), isNull(accounts.archivedAt)),
@@ -108,7 +110,7 @@ export async function createDeployment(fields: NewDeployment) {
     if (!account) throw new InvalidDeploymentAccount();
     const [record] = await tx
       .insert(deployments)
-      .values(fields)
+      .values({ ...fields, workspaceId: account.workspaceId })
       .returning({ id: deployments.id });
     return record.id;
   });

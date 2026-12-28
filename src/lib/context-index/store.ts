@@ -172,7 +172,11 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
   const db = database();
   const result: IndexResult = { documents: 0, errors: [] };
   const [account] = await db
-    .select({ id: accounts.id, name: accounts.name })
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      workspaceId: accounts.workspaceId,
+    })
     .from(accounts)
     .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
   if (!account) return result;
@@ -233,6 +237,7 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
       for (const row of current) stale.add(row.id);
       inserts.push(
         ...chunks.map((content, chunkIndex) => ({
+          workspaceId: account.workspaceId,
           accountId,
           useCaseId: unit.useCaseId,
           source: unit.source,
@@ -303,13 +308,13 @@ export async function listContextSources(accountId: string) {
 export async function addContextSource(accountId: string, url: string) {
   const db = database();
   const [account] = await db
-    .select({ id: accounts.id })
+    .select({ workspaceId: accounts.workspaceId })
     .from(accounts)
     .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
   if (!account) return false;
   await db
     .insert(contextSources)
-    .values({ accountId, url })
+    .values({ accountId, url, workspaceId: account.workspaceId })
     .onConflictDoNothing();
   return true;
 }

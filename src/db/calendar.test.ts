@@ -16,6 +16,7 @@ import { countCalendarEvents, syncCalendar } from "@/lib/calendar/store";
 import { getCommandCenter } from "@/lib/command-center";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -25,6 +26,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
@@ -34,6 +36,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
   }, 15000);
@@ -110,6 +113,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     const now = new Date();
     const at = (minutes: number) => new Date(+now + minutes * 60_000);
     const call = (title: string, from: number, attendee: string) => ({
+      workspaceId,
       externalId: title,
       title,
       startsAt: at(from),

@@ -24,7 +24,10 @@ export const askPriorities = [
   "P2",
 ] as const satisfies readonly Ask["priority"][];
 
-export type AskFields = Omit<Ask, "id" | "createdAt" | "updatedAt">;
+export type AskFields = Omit<
+  Ask,
+  "id" | "workspaceId" | "createdAt" | "updatedAt"
+>;
 export type AskChanges = Partial<Omit<AskFields, "accountId">>;
 export type AskFilters = Partial<
   Pick<AskFields, "accountId" | "useCaseId" | "kind" | "status" | "waitingOn">

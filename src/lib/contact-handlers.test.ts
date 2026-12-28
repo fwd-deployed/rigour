@@ -25,6 +25,7 @@ const item = { params: Promise.resolve({ id: accountId, contactId }) };
 const timestamp = new Date("2026-12-01T00:00:00Z");
 const contact: Contact = {
   id: contactId,
+  workspaceId: "workspace-1",
   accountId,
   name: "Priya Rao",
   persona: "Champion",

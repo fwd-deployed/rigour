@@ -75,7 +75,7 @@ export function createActivity(
       .where(
         and(eq(accounts.id, fields.accountId), isNull(accounts.archivedAt)),
       )
-      .returning({ id: accounts.id });
+      .returning({ id: accounts.id, workspaceId: accounts.workspaceId });
     if (!account) return undefined;
 
     let useCaseId: string | null = null;
@@ -108,6 +108,7 @@ export function createActivity(
       .insert(activities)
       .values({
         ...fields,
+        workspaceId: account.workspaceId,
         accountId: account.id,
         useCaseId,
         authorId,

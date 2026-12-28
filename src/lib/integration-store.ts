@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { integrationConnections } from "@/db/schema";
 import { decryptToken, encryptToken } from "./token-encryption";
 
@@ -46,14 +47,17 @@ export async function saveConnection({
       refreshToken &&
       encryptToken(refreshToken, tokenContext(fields, "refresh")),
   };
-  const [record] = await database()
+  const db = database();
+  const workspaceId = await getDefaultWorkspaceId(db);
+  const [record] = await db
     .insert(integrationConnections)
-    .values(values)
+    .values({ ...values, workspaceId })
     .onConflictDoUpdate({
       target: [
         integrationConnections.provider,
         integrationConnections.externalAccountId,
       ],
+      setWhere: eq(integrationConnections.workspaceId, workspaceId),
       set: {
         ...values,
         tokenExpiresAt: fields.tokenExpiresAt ?? null,
@@ -61,6 +65,8 @@ export async function saveConnection({
       },
     })
     .returning({ id: integrationConnections.id });
+  if (!record)
+    throw new Error("Integration is already linked to another workspace.");
   return record.id;
 }
 

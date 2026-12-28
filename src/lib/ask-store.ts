@@ -58,14 +58,17 @@ export function createAsk(
       .where(
         and(eq(accounts.id, fields.accountId), isNull(accounts.archivedAt)),
       )
-      .returning({ id: accounts.id });
+      .returning({ id: accounts.id, workspaceId: accounts.workspaceId });
     if (!account) return undefined;
     if (
       fields.useCaseId &&
       (await useCaseAccount(tx, fields.useCaseId)) !== account.id
     )
       throw new InvalidAskUseCase();
-    const [ask] = await tx.insert(asks).values(fields).returning();
+    const [ask] = await tx
+      .insert(asks)
+      .values({ ...fields, workspaceId: account.workspaceId })
+      .returning();
     return ask;
   });
 }

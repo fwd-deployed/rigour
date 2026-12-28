@@ -1,5 +1,6 @@
 import { and, asc, eq, ilike, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { accounts, users } from "@/db/schema";
 import type { AccountFields, AccountFilters } from "./accounts";
 
@@ -48,7 +49,7 @@ export async function getAccount(id: string) {
 export async function createAccount(fields: AccountFields) {
   const [record] = await database()
     .insert(accounts)
-    .values(fields)
+    .values({ ...fields, workspaceId: await getDefaultWorkspaceId() })
     .returning({ id: accounts.id });
   return getAccount(record.id);
 }

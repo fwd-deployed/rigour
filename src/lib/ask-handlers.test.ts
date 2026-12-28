@@ -27,6 +27,7 @@ const fields = {
 const ask = {
   ...fields,
   id,
+  workspaceId: "workspace-1",
   description: null,
   tags: [],
   externalUrl: null,

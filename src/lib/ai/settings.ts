@@ -1,5 +1,6 @@
 import { getDb } from "@/db";
 import { aiSettings } from "@/db/schema";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { encryptToken } from "../token-encryption";
 import {
   aiConfig,
@@ -75,6 +76,6 @@ export async function saveAiSettings(input: Record<string, unknown>) {
   };
   await db
     .insert(aiSettings)
-    .values({ id: 1, ...values })
-    .onConflictDoUpdate({ target: aiSettings.id, set: values });
+    .values({ workspaceId: await getDefaultWorkspaceId(db), ...values })
+    .onConflictDoUpdate({ target: aiSettings.workspaceId, set: values });
 }

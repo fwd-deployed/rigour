@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { accounts, callCloseouts, closeoutItems, useCases } from "@/db/schema";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { parseActivityCreate } from "../activity-validation";
 import { createActivity } from "../activity-store";
 import { database } from "../agent/records";
@@ -12,7 +13,12 @@ export async function findCloseout(key: string) {
   const [closeout] = await db
     .select()
     .from(callCloseouts)
-    .where(eq(callCloseouts.key, key));
+    .where(
+      and(
+        eq(callCloseouts.workspaceId, await getDefaultWorkspaceId(db)),
+        eq(callCloseouts.key, key),
+      ),
+    );
   if (!closeout) return undefined;
   const items = await db
     .select({ id: closeoutItems.id })
@@ -92,9 +98,11 @@ export async function saveCloseout(
     })),
   ];
   const saved = await database().transaction(async (tx) => {
+    const workspaceId = await getDefaultWorkspaceId(tx);
     const [closeout] = await tx
       .insert(callCloseouts)
       .values({
+        workspaceId,
         key: call.key,
         accountId,
         title: call.title,
@@ -106,6 +114,7 @@ export async function saveCloseout(
     await tx.insert(closeoutItems).values(
       items.map((item, position) => ({
         ...item,
+        workspaceId,
         position,
         closeoutId: closeout.id,
       })),

@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 const ask: Ask = {
   id: "ask-1",
+  workspaceId: "workspace-1",
   accountId: "account-1",
   useCaseId: null,
   title: "Confirm cutover",
