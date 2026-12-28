@@ -59,6 +59,24 @@ it("passes events to a registered audit sink without writing to core storage", a
   }
 });
 
+it("logs audit sink errors without rejecting the action", async () => {
+  const record = vi.fn().mockRejectedValue(new Error("sink unavailable"));
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  registerExtensions({ audit: { record } });
+  try {
+    const event = { action: "token.created" };
+    await expect(recordAuditEvent(event)).resolves.toBeUndefined();
+    expect(record).toHaveBeenCalledExactlyOnceWith(event);
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Audit sink failed to record event:",
+      event.action,
+    );
+  } finally {
+    error.mockRestore();
+    resetExtensions();
+  }
+});
+
 describe.skipIf(!connectionString)("workspace audit log", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
   let admin: Pool;

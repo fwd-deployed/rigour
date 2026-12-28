@@ -3,8 +3,12 @@ import { auditLogs } from "@/db/schema";
 import { withWorkspaceDb } from "@/db/workspaces";
 import { getExtensions, type AuditEvent } from "./extensions/registry";
 
-export function recordAuditEvent(event: AuditEvent) {
-  return getExtensions().audit.record(event);
+export async function recordAuditEvent(event: AuditEvent) {
+  try {
+    await getExtensions().audit.record(event);
+  } catch {
+    console.error("Audit sink failed to record event:", event.action);
+  }
 }
 
 export function listAuditEvents(workspaceId: string) {
