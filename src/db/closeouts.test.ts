@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PUT as putCloseoutSettings } from "@/app/api/settings/closeouts/route";
+import { patchActivity, removeActivity } from "@/lib/activity-handlers";
 import { twoLines } from "@/lib/agent/agent";
 import * as llm from "@/lib/ai/llm";
 import { extractCall, parseReply } from "@/lib/closeouts/extract";
@@ -272,6 +273,35 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
       expect((await settings(false)).status).toBe(200);
       await sessionCookie(db, userId, "member");
     }
+
+    const [indexed] = await meetingChunks();
+    const context = { params: Promise.resolve({ id: indexed.sourceId }) };
+    const activityUrl = `/api/activities/${indexed.sourceId}`;
+    const edited = "Updated closeout: gamelan rollout.";
+    const editedLookup = () =>
+      searchContext({ query: "gamelan", accountId, useCaseId });
+    expect(
+      (
+        await patchActivity(
+          await request(activityUrl, { summary: edited }, true, "PATCH"),
+          context,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await lookup()).toEqual([]);
+    expect(await editedLookup()).toEqual([
+      expect.objectContaining({ source: "meeting", content: edited }),
+    ]);
+    expect(
+      (
+        await removeActivity(
+          await request(activityUrl, {}, true, "DELETE"),
+          context,
+        )
+      ).status,
+    ).toBe(204);
+    expect(await editedLookup()).toEqual([]);
+    expect(await meetingChunks()).toEqual([]);
   });
 
   it("dates a retried call by when it ended", async () => {

@@ -26,6 +26,21 @@ type Database = WorkspaceDb;
 type Executor =
   Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+export async function removeIndexedCallSummary(
+  db: Executor,
+  activityId: string,
+) {
+  const removed = await db
+    .delete(contextChunks)
+    .where(
+      and(
+        eq(contextChunks.source, "meeting"),
+        eq(contextChunks.sourceId, activityId),
+      ),
+    );
+  return Boolean(removed.rowCount);
+}
+
 export async function indexCallSummary(
   db: Executor,
   activity: Pick<

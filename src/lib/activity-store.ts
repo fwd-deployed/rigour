@@ -6,6 +6,10 @@ import type {
   ActivityCreate,
   ActivityFilters,
 } from "./activities";
+import {
+  indexCallSummary,
+  removeIndexedCallSummary,
+} from "./context-index/store";
 
 type ReadSession = Pick<WorkspaceDb, "select">;
 
@@ -149,22 +153,33 @@ export function updateActivity(id: string, changes: ActivityChanges) {
         })
         .where(scope)
         .returning();
+      if (
+        activity?.kind === "Call" &&
+        summary !== undefined &&
+        (await removeIndexedCallSummary(tx, activity.id))
+      )
+        await indexCallSummary(tx, activity);
       return activity;
     });
   });
 }
 
 export async function deleteActivity(id: string) {
-  return withActiveWorkspaceDb(async (db) => {
-    const [activity] = await db
-      .delete(activities)
-      .where(
-        and(
-          eq(activities.id, id),
-          inArray(activities.accountId, activeAccounts(db)),
-        ),
-      )
-      .returning({ id: activities.id });
-    return Boolean(activity);
-  });
+  return withActiveWorkspaceDb((db) =>
+    db.transaction(async (tx) => {
+      const [activity] = await tx
+        .delete(activities)
+        .where(
+          and(
+            eq(activities.id, id),
+            inArray(activities.accountId, activeAccounts(tx)),
+          ),
+        )
+        .returning({ id: activities.id, kind: activities.kind });
+      if (!activity) return false;
+      if (activity.kind === "Call")
+        await removeIndexedCallSummary(tx, activity.id);
+      return true;
+    }),
+  );
 }
