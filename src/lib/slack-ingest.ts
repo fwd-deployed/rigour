@@ -2,10 +2,11 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
 import {
   getCurrentWorkspaceId,
+  resolveWorkspaceId,
   withActiveWorkspaceDb,
   withWorkspaceDb,
-  type WorkspaceDb,
 } from "@/db/workspaces";
+import { aiConfig } from "./ai/config";
 import { embedTexts } from "./ai/embeddings";
 import {
   renderMessage,
@@ -97,8 +98,15 @@ export function ingestThread(
 ) {
   const { connectionId, channelId, token, lookup } = target;
   const sourceId = `${channelId}:${threadTs}`;
-  const task = async (db: WorkspaceDb) => {
-    if (!(await findChannelMapping({ connectionId, channelId }))) return;
+  return inOrder(`${connectionId}:${sourceId}`, async () => {
+    const lookupWorkspace = async () =>
+      (await findChannelMapping({ connectionId, channelId }))
+        ? resolveWorkspaceId()
+        : undefined;
+    const scopedId = workspaceId
+      ? await withWorkspaceDb(workspaceId, lookupWorkspace)
+      : await withActiveWorkspaceDb(lookupWorkspace);
+    if (!scopedId) return;
     // Fetched inside the queue: an earlier snapshot could drop newer replies.
     const messages = (await fetchThread(token, channelId, threadTs)).filter(
       // The bot's own answers are not customer context.
@@ -115,7 +123,9 @@ export function ingestThread(
       latest = Math.max(latest, Number(message.ts));
     }
     const chunks = splitChunks(lines);
-    const { model, vectors } = await embedTexts(chunks);
+    const { model, vectors } = await embedTexts(chunks, () =>
+      withWorkspaceDb(scopedId, aiConfig),
+    );
     const sourceUrl = chunks.length
       ? (
           await slackApi<{ permalink: string }>("chat.getPermalink", token, {
@@ -125,7 +135,7 @@ export function ingestThread(
         ).permalink
       : null;
 
-    await db.transaction(async (tx) => {
+    await withWorkspaceDb(scopedId, async (tx) => {
       // Re-read under lock: the channel may have been unmapped meanwhile.
       const [mapping] = await tx
         .select({
@@ -186,12 +196,7 @@ export function ingestThread(
         })
         .where(eq(accounts.id, mapping.accountId));
     });
-  };
-  return inOrder(`${connectionId}:${sourceId}`, () =>
-    workspaceId
-      ? withWorkspaceDb(workspaceId, task)
-      : withActiveWorkspaceDb(task),
-  );
+  });
 }
 
 // Backfills threads active since the channel's cursor. The history window is

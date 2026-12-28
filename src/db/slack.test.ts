@@ -18,7 +18,7 @@ import {
 } from "@/lib/slack-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
-import { getDefaultWorkspaceId } from "./workspaces";
+import { getCurrentWorkspaceId, getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -315,6 +315,35 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     await post("CSHARED");
     expect(await chunksFor(account.id)).toHaveLength(1);
     expect(await chunksFor(other.account.id)).toHaveLength(1);
+  });
+
+  it("fetches Slack and embeddings outside a workspace transaction", async () => {
+    const { account } = await setup("CNETWORK");
+    const previousProvider = process.env.EMBEDDINGS_PROVIDER;
+    vi.stubEnv("EMBEDDINGS_PROVIDER", "ollama");
+    const networkScopes: (string | undefined)[] = [];
+    const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      networkScopes.push(getCurrentWorkspaceId());
+      if (String(url).endsWith("/api/embed"))
+        return Response.json({ embeddings: [[1]] });
+      return slack(url, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await post("CNETWORK");
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/api/embed"),
+        expect.anything(),
+      );
+      expect(networkScopes.every((id) => id === undefined)).toBe(true);
+      expect((await chunksFor(account.id))[0]).toMatchObject({
+        workspaceId,
+        embeddingModel: expect.stringMatching(/^ollama:/),
+      });
+    } finally {
+      vi.stubEnv("EMBEDDINGS_PROVIDER", previousProvider);
+      vi.stubGlobal("fetch", slack);
+    }
   });
 
   it("follows a channel that Slack gives a new ID", async () => {
