@@ -173,8 +173,10 @@ export async function processNextJob(
   workspaceId: string,
   handler = runJob,
   lane?: JobLane,
+  onPoll?: () => void,
 ) {
   const job = await claimJob(workspaceId, lane);
+  onPoll?.();
   if (!job) return false;
   let renewal: Promise<unknown> | undefined;
   const heartbeat = setInterval(() => {

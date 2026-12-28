@@ -10,13 +10,18 @@ import {
 } from "./lib/job-worker";
 import { logger } from "./lib/logger";
 import {
-  recordWorkerHeartbeat,
+  createWorkerHeartbeatTracker,
   WORKER_HEARTBEAT_INTERVAL_MS,
 } from "./lib/worker-heartbeat";
 
 const log = logger.child({ component: "worker" });
+type HeartbeatTracker = ReturnType<typeof createWorkerHeartbeatTracker>;
 
-async function runLane(lane: JobLane, signal: AbortSignal) {
+async function runLane(
+  lane: JobLane,
+  signal: AbortSignal,
+  heartbeat: HeartbeatTracker,
+) {
   while (!signal.aborted) {
     let processed = false;
     try {
@@ -24,9 +29,13 @@ async function runLane(lane: JobLane, signal: AbortSignal) {
         if (signal.aborted) break;
         await enqueueScheduledJobs(id, Date.now(), lane);
         if (signal.aborted) break;
-        processed = (await processNextJob(id, undefined, lane)) || processed;
+        processed =
+          (await processNextJob(id, undefined, lane, () =>
+            heartbeat.setLaneHealthy(lane, true),
+          )) || processed;
       }
     } catch {
+      heartbeat.setLaneHealthy(lane, false);
       log.error("Background job polling failed. Retrying.", { lane });
       processed = false;
     }
@@ -37,10 +46,10 @@ async function runLane(lane: JobLane, signal: AbortSignal) {
   }
 }
 
-async function runHeartbeat(signal: AbortSignal) {
+async function runHeartbeat(signal: AbortSignal, heartbeat: HeartbeatTracker) {
   while (!signal.aborted) {
     try {
-      await recordWorkerHeartbeat();
+      await heartbeat.recordIfHealthy();
     } catch {
       log.warn("Could not record worker heartbeat. Retrying.");
     }
@@ -54,6 +63,7 @@ async function runHeartbeat(signal: AbortSignal) {
 
 async function main() {
   const shutdown = new AbortController();
+  const heartbeat = createWorkerHeartbeatTracker();
   const stop = () => shutdown.abort();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
@@ -62,9 +72,9 @@ async function main() {
     log.info("Background job worker started.");
     // Keep the pre-call deadline independent of long-running bulk work.
     await Promise.all([
-      runLane("general", shutdown.signal),
-      runLane("pre_call", shutdown.signal),
-      runHeartbeat(shutdown.signal),
+      runLane("general", shutdown.signal, heartbeat),
+      runLane("pre_call", shutdown.signal, heartbeat),
+      runHeartbeat(shutdown.signal, heartbeat),
     ]);
   } finally {
     shutdown.abort();
