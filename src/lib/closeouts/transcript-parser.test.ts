@@ -61,6 +61,18 @@ describe("parseTranscript", () => {
     ]);
   });
 
+  it("keeps URLs and times in unlabeled speech, even after words", () => {
+    expect(
+      parseTranscript("See https://example.com\n\nMeet at 10:30 UTC"),
+    ).toEqual([
+      { speaker: "them", text: "See https://example.com" },
+      { speaker: "them", text: "Meet at 10:30 UTC" },
+    ]);
+    expect(parseTranscript("You:See https://example.com at 10:30 UTC")).toEqual(
+      [{ speaker: "you", text: "See https://example.com at 10:30 UTC" }],
+    );
+  });
+
   it("keeps wrapped and oversized turns within the extraction budget", () => {
     const first = "a".repeat(maxTurnLength);
     const wrapped = parseTranscript(

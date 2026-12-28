@@ -29,8 +29,8 @@ const vttTiming =
 const srtTiming =
   /^\d{2,}:\d{2}:\d{2},\d{3}[ \t]+-->[ \t]+\d{2,}:\d{2}:\d{2},\d{3}(?:[ \t].*)?$/;
 const vttHeader = /^WEBVTT(?:[ \t].*)?$/;
-const speakerLabel = /^([\p{L}\p{N}][\p{L}\p{N} ._'’()-]{0,59}):\s*(.+)$/u;
-const nonSpeakerPrefix = /^(?:[a-z][a-z\d+.-]*:\/\/|\d+:\d{2}\b)/i;
+const speakerLabel =
+  /^([\p{L}\p{N}][\p{L}\p{N} ._'’()-]{0,59}):(?!\/\/|(?<=\d:)\d)\s*(.+)$/u;
 const ownLabels = new Set(["you", "me", "fde", "host"]);
 const vttEntities: Record<string, string> = {
   amp: "&",
@@ -64,7 +64,7 @@ function addTurn(lines: Line[], speaker: Line["speaker"], text: string) {
 function append(lines: Line[], line: string, continuation: boolean) {
   const text = line.trim();
   if (!text) return;
-  const labeled = nonSpeakerPrefix.test(text) ? null : speakerLabel.exec(text);
+  const labeled = speakerLabel.exec(text);
   if (labeled) {
     addTurn(lines, speaker(labeled[1]), labeled[2].trim());
     return;
