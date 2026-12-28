@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { backgroundJobs, syncRuns, webhookDeliveries } from "@/db/schema";
 import {
   resolveWorkspaceId,
@@ -8,6 +8,7 @@ import {
 
 export type Job = typeof backgroundJobs.$inferSelect;
 export type JobKind = Job["kind"];
+export type JobLane = "pre_call" | "general";
 
 type JobInput = {
   kind: JobKind;
@@ -52,9 +53,15 @@ const leaseSeconds = 120;
 const leaseExpiry = sql`now() + ${leaseSeconds} * interval '1 second'`;
 const leaseExpired = "Worker stopped before the attempt finished.";
 
-export function claimJob(workspaceId: string) {
+export function claimJob(workspaceId: string, lane?: JobLane) {
   return withWorkspaceDb(workspaceId, async (db) => {
     const scoped = eq(backgroundJobs.workspaceId, workspaceId);
+    const inLane =
+      lane === "pre_call"
+        ? eq(backgroundJobs.kind, "pre_call_briefs")
+        : lane === "general"
+          ? ne(backgroundJobs.kind, "pre_call_briefs")
+          : undefined;
     const expired = and(
       eq(backgroundJobs.state, "running"),
       lte(backgroundJobs.lockedUntil, sql`now()`),
@@ -78,6 +85,7 @@ export function claimJob(workspaceId: string) {
             .where(
               and(
                 scoped,
+                inLane,
                 expired,
                 eq(backgroundJobs.attempts, backgroundJobs.maxAttempts),
               ),
@@ -92,6 +100,7 @@ export function claimJob(workspaceId: string) {
       .where(
         and(
           scoped,
+          inLane,
           sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`,
           or(
             expired,

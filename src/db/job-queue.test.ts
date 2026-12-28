@@ -240,6 +240,37 @@ describe.skipIf(!connectionString)("Durable background jobs", () => {
     });
   });
 
+  it("processes a due brief while a bulk job is still running", async () => {
+    const id = await workspace();
+    await withWorkspaceDb(id, async (tx) => {
+      await enqueueJob(tx, { kind: "context_index" });
+      await enqueueJob(tx, { kind: "pre_call_briefs" });
+    });
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const bulk = processNextJob(
+      id,
+      async (job) => {
+        started.resolve();
+        expect(job.kind).toBe("context_index");
+        await resume.promise;
+      },
+      "general",
+    );
+    try {
+      await started.promise;
+      const deliver = vi.fn(async () => {});
+      expect(await processNextJob(id, deliver, "pre_call")).toBe(true);
+      expect(deliver).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "pre_call_briefs" }),
+      );
+      expect(await processNextJob(id, deliver, "pre_call")).toBe(false);
+    } finally {
+      resume.resolve();
+      await bulk;
+    }
+  });
+
   it("enqueues a recurring job no more than once per schedule slot", async () => {
     const id = await workspace();
     vi.stubEnv("CONTEXT_INDEX_INTERVAL_MINUTES", "10");

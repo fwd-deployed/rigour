@@ -12,6 +12,7 @@ import {
   finishJob,
   renewJobLease,
   type Job,
+  type JobLane,
   type workspaceSyncKinds,
 } from "./job-store";
 import { clusterAsks } from "./patterns/store";
@@ -73,8 +74,12 @@ function schedules(): Schedule[] {
 export async function enqueueScheduledJobs(
   workspaceId: string,
   now = Date.now(),
+  lane?: JobLane,
 ) {
-  const due = schedules();
+  const due = schedules().filter(
+    ({ kind }) =>
+      !lane || (kind === "pre_call_briefs") === (lane === "pre_call"),
+  );
   if (!due.length) return;
   return withWorkspaceDb(workspaceId, async (db) => {
     for (const { kind, intervalMs, integrationKey } of due) {
@@ -152,8 +157,12 @@ async function runJob(job: Job): Promise<JobOutcome | void> {
   });
 }
 
-export async function processNextJob(workspaceId: string, handler = runJob) {
-  const job = await claimJob(workspaceId);
+export async function processNextJob(
+  workspaceId: string,
+  handler = runJob,
+  lane?: JobLane,
+) {
+  const job = await claimJob(workspaceId, lane);
   if (!job) return false;
   let renewal: Promise<unknown> | undefined;
   const heartbeat = setInterval(() => {
