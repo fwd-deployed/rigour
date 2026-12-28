@@ -1,12 +1,9 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { getDb } from "@/db";
+import { withActiveWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
 import { accounts, contacts } from "@/db/schema";
 import type { ContactFields } from "./contacts";
 
-type QuerySession = Pick<
-  NonNullable<ReturnType<typeof getDb>>,
-  "query" | "insert" | "update" | "delete"
->;
+type QuerySession = Pick<WorkspaceDb, "query" | "insert" | "update" | "delete">;
 
 function accountContacts(
   db: QuerySession,
@@ -53,16 +50,14 @@ export async function withActiveContactAccount<T>(
   accountId: string,
   action: (store: ContactStore) => Promise<T>,
 ) {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db.transaction(async (tx) => {
-    const [account] = await tx
+  return withActiveWorkspaceDb(async (db) => {
+    const [account] = await db
       .select({ workspaceId: accounts.workspaceId })
       .from(accounts)
       .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)))
       .for("share");
     return account
-      ? action(accountContacts(tx, accountId, account.workspaceId))
+      ? action(accountContacts(db, accountId, account.workspaceId))
       : undefined;
   });
 }

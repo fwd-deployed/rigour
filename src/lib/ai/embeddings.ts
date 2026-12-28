@@ -71,11 +71,11 @@ export function embeddingIdentity({ embeddings, embeddingsKey }: AiConfig) {
 
 // Returns a null vector per text when embeddings are off or the request fails,
 // so content is still stored for keyword search.
-export async function embedTexts(texts: string[]) {
+export async function embedTexts(texts: string[], loadConfig = aiConfig) {
   const vectors: (number[] | null)[] = texts.map(() => null);
   let model: string | null = null;
   try {
-    const config = await aiConfig();
+    const config = await loadConfig();
     model = embeddingIdentity(config);
     if (!model) return { model, vectors };
     for (let start = 0; start < texts.length; start += batch) {

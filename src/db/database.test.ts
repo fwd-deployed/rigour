@@ -112,6 +112,9 @@ it.skipIf(!connectionString)(
       expect(await snapshot()).toEqual(first);
       expect(await db.$count(schema.deployments)).toBe(4);
 
+      const systemDb = vi
+        .spyOn(databaseModule, "getSystemDb")
+        .mockReturnValue(db);
       const searchDb = vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
       try {
         const maya = first[0].find(({ name }) => name === "Maya Chen")!;
@@ -774,6 +777,7 @@ it.skipIf(!connectionString)(
         ).toBe(false);
       } finally {
         getDb.mockRestore();
+        systemDb.mockRestore();
       }
       await db
         .delete(schema.useCases)

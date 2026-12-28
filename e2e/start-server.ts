@@ -68,6 +68,8 @@ async function main() {
           env: {
             ...process.env,
             DATABASE_URL: url.href,
+            DATABASE_MIGRATION_URL: url.href,
+            RIGOUR_DEPLOYMENT_MODE: "self_hosted",
             SESSION_SECRET: randomBytes(32).toString("hex"),
             APP_URL: "http://127.0.0.1:3022",
             LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",

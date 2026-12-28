@@ -52,6 +52,7 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
 
     // Stands in for the Next.js events route.
     app = createServer(async (request, response) => {

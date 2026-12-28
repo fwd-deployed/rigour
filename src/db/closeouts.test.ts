@@ -37,6 +37,7 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("LLM_PROVIDER", "mock");
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");

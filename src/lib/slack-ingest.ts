@@ -1,5 +1,12 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
+import {
+  getCurrentWorkspaceId,
+  resolveWorkspaceId,
+  withActiveWorkspaceDb,
+  withWorkspaceDb,
+} from "@/db/workspaces";
+import { aiConfig } from "./ai/config";
 import { embedTexts } from "./ai/embeddings";
 import {
   renderMessage,
@@ -14,7 +21,6 @@ import {
   findChannelMapping,
   getSlackConnection,
   saveChannelCursor,
-  slackDatabase,
 } from "./slack-store";
 
 const chunkSize = 4000;
@@ -85,11 +91,22 @@ type Target = {
   lookup: ReturnType<typeof userLookup>;
 };
 
-export function ingestThread(target: Target, threadTs: string) {
+export function ingestThread(
+  target: Target,
+  threadTs: string,
+  workspaceId = getCurrentWorkspaceId(),
+) {
   const { connectionId, channelId, token, lookup } = target;
   const sourceId = `${channelId}:${threadTs}`;
   return inOrder(`${connectionId}:${sourceId}`, async () => {
-    if (!(await findChannelMapping({ connectionId, channelId }))) return;
+    const lookupWorkspace = async () =>
+      (await findChannelMapping({ connectionId, channelId }))
+        ? resolveWorkspaceId()
+        : undefined;
+    const scopedId = workspaceId
+      ? await withWorkspaceDb(workspaceId, lookupWorkspace)
+      : await withActiveWorkspaceDb(lookupWorkspace);
+    if (!scopedId) return;
     // Fetched inside the queue: an earlier snapshot could drop newer replies.
     const messages = (await fetchThread(token, channelId, threadTs)).filter(
       // The bot's own answers are not customer context.
@@ -106,7 +123,9 @@ export function ingestThread(target: Target, threadTs: string) {
       latest = Math.max(latest, Number(message.ts));
     }
     const chunks = splitChunks(lines);
-    const { model, vectors } = await embedTexts(chunks);
+    const { model, vectors } = await embedTexts(chunks, () =>
+      withWorkspaceDb(scopedId, aiConfig),
+    );
     const sourceUrl = chunks.length
       ? (
           await slackApi<{ permalink: string }>("chat.getPermalink", token, {
@@ -116,7 +135,7 @@ export function ingestThread(target: Target, threadTs: string) {
         ).permalink
       : null;
 
-    await slackDatabase().transaction(async (tx) => {
+    await withWorkspaceDb(scopedId, async (tx) => {
       // Re-read under lock: the channel may have been unmapped meanwhile.
       const [mapping] = await tx
         .select({

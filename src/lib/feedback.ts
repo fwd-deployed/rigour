@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { withActiveWorkspaceDb } from "@/db/workspaces";
 import { accounts, asks, useCases, users } from "@/db/schema";
 import { accountLinkOut, isUuid } from "./accounts";
 import { askPriorities, askStatuses } from "./asks";
@@ -38,51 +38,51 @@ export function parseFeedbackFilters(params: URLSearchParams): FeedbackFilters {
 }
 
 export function listFeedback(filters: FeedbackFilters) {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db
-    .select({
-      id: asks.id,
-      title: asks.title,
-      description: asks.description,
-      kind: asks.kind,
-      priority: asks.priority,
-      status: asks.status,
-      waitingOn: asks.waitingOn,
-      externalUrl: asks.externalUrl,
-      tags: asks.tags,
-      createdAt: asks.createdAt,
-      updatedAt: asks.updatedAt,
-      account: { id: accounts.id, name: accounts.name, tier: accounts.tier },
-      useCase: { id: useCases.id, title: useCases.title },
-      ownerName: users.name,
-    })
-    .from(asks)
-    .innerJoin(accounts, eq(asks.accountId, accounts.id))
-    .leftJoin(useCases, eq(asks.useCaseId, useCases.id))
-    .innerJoin(
-      users,
-      eq(
-        sql`coalesce(${useCases.fdeOwnerId}, ${accounts.fdeOwnerId})`,
-        users.id,
-      ),
-    )
-    .where(
-      and(
-        eq(asks.kind, "Product Feedback"),
-        isNull(accounts.archivedAt),
-        filters.status ? eq(asks.status, filters.status) : undefined,
-        filters.priority ? eq(asks.priority, filters.priority) : undefined,
-        filters.accountId ? eq(asks.accountId, filters.accountId) : undefined,
-        filters.linked === "linked"
-          ? isNotNull(asks.externalUrl)
-          : filters.linked === "unlinked"
-            ? isNull(asks.externalUrl)
-            : undefined,
-        filters.tag ? sql`${filters.tag} = any(${asks.tags})` : undefined,
-      ),
-    )
-    .orderBy(asc(asks.priority), desc(asks.updatedAt), asc(asks.id));
+  return withActiveWorkspaceDb(async (db) => {
+    return db
+      .select({
+        id: asks.id,
+        title: asks.title,
+        description: asks.description,
+        kind: asks.kind,
+        priority: asks.priority,
+        status: asks.status,
+        waitingOn: asks.waitingOn,
+        externalUrl: asks.externalUrl,
+        tags: asks.tags,
+        createdAt: asks.createdAt,
+        updatedAt: asks.updatedAt,
+        account: { id: accounts.id, name: accounts.name, tier: accounts.tier },
+        useCase: { id: useCases.id, title: useCases.title },
+        ownerName: users.name,
+      })
+      .from(asks)
+      .innerJoin(accounts, eq(asks.accountId, accounts.id))
+      .leftJoin(useCases, eq(asks.useCaseId, useCases.id))
+      .innerJoin(
+        users,
+        eq(
+          sql`coalesce(${useCases.fdeOwnerId}, ${accounts.fdeOwnerId})`,
+          users.id,
+        ),
+      )
+      .where(
+        and(
+          eq(asks.kind, "Product Feedback"),
+          isNull(accounts.archivedAt),
+          filters.status ? eq(asks.status, filters.status) : undefined,
+          filters.priority ? eq(asks.priority, filters.priority) : undefined,
+          filters.accountId ? eq(asks.accountId, filters.accountId) : undefined,
+          filters.linked === "linked"
+            ? isNotNull(asks.externalUrl)
+            : filters.linked === "unlinked"
+              ? isNull(asks.externalUrl)
+              : undefined,
+          filters.tag ? sql`${filters.tag} = any(${asks.tags})` : undefined,
+        ),
+      )
+      .orderBy(asc(asks.priority), desc(asks.updatedAt), asc(asks.id));
+  });
 }
 
 export type FeedbackItem = Awaited<ReturnType<typeof listFeedback>>[number];

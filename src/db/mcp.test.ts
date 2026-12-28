@@ -37,6 +37,7 @@ describe.skipIf(!connectionString)("MCP server", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
     [{ id: userId }] = await db.select().from(schema.users);
     const created = await postApiToken(

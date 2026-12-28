@@ -1,12 +1,15 @@
 import { and, eq, gt, isNull, lte } from "drizzle-orm";
-import { accounts, calendarEvents, useCases, users } from "@/db/schema";
+import {
+  accounts,
+  calendarEvents,
+  useCases,
+  users,
+  workspaceMembers,
+} from "@/db/schema";
+import { resolveWorkspaceId, withActiveWorkspaceDb } from "@/db/workspaces";
 import { appLink, slackAdapter, slackText } from "../slack-adapter";
 import { deliverOnce } from "../slack-deliveries";
-import {
-  getSlackConnection,
-  listSlackConnections,
-  slackDatabase,
-} from "../slack-store";
+import { getSlackConnection, listSlackConnections } from "../slack-store";
 import { type Brief, preCallBrief, triageBrief } from "./content";
 
 export const preCallLeadMinutes = 15;
@@ -61,30 +64,46 @@ async function sendOnce(key: string, email: string, brief: Brief) {
   return deliverOnce(key, () => send(formatBrief(brief)));
 }
 
-/** Briefs for calls starting soon: attendees on the team, else the owner. */
-export async function sendDuePreCallBriefs(now = new Date()) {
-  const db = slackDatabase();
-  const due = await db
-    .select({
-      event: calendarEvents,
-      accountOwner: accounts.fdeOwnerId,
-      useCaseOwner: useCases.fdeOwnerId,
-    })
-    .from(calendarEvents)
-    .innerJoin(accounts, eq(calendarEvents.accountId, accounts.id))
-    .leftJoin(useCases, eq(calendarEvents.useCaseId, useCases.id))
-    .where(
-      and(
-        isNull(accounts.archivedAt),
-        gt(calendarEvents.startsAt, now),
-        lte(
-          calendarEvents.startsAt,
-          new Date(+now + preCallLeadMinutes * 60_000),
+function workspaceTeam() {
+  return withActiveWorkspaceDb(async (db) =>
+    db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .innerJoin(
+        workspaceMembers,
+        and(
+          eq(workspaceMembers.userId, users.id),
+          eq(workspaceMembers.workspaceId, resolveWorkspaceId()),
         ),
       ),
-    );
+  );
+}
+
+/** Briefs for calls starting soon: attendees on the team, else the owner. */
+export async function sendDuePreCallBriefs(now = new Date()) {
+  const due = await withActiveWorkspaceDb(async (db) =>
+    db
+      .select({
+        event: calendarEvents,
+        accountOwner: accounts.fdeOwnerId,
+        useCaseOwner: useCases.fdeOwnerId,
+      })
+      .from(calendarEvents)
+      .innerJoin(accounts, eq(calendarEvents.accountId, accounts.id))
+      .leftJoin(useCases, eq(calendarEvents.useCaseId, useCases.id))
+      .where(
+        and(
+          isNull(accounts.archivedAt),
+          gt(calendarEvents.startsAt, now),
+          lte(
+            calendarEvents.startsAt,
+            new Date(+now + preCallLeadMinutes * 60_000),
+          ),
+        ),
+      ),
+  );
   if (!due.length) return 0;
-  const team = await db.select().from(users);
+  const team = await workspaceTeam();
   let sent = 0;
   for (const { event, accountOwner, useCaseOwner } of due) {
     const attending = team.filter((user) =>
@@ -106,7 +125,7 @@ export async function sendDuePreCallBriefs(now = new Date()) {
 /** Once per Monday (UTC), to every Rigour user found in Slack. */
 export async function sendMondayTriage(now = new Date(), hour = 8) {
   if (now.getUTCDay() !== 1 || now.getUTCHours() < hour) return 0;
-  const team = await slackDatabase().select().from(users);
+  const team = await workspaceTeam();
   const brief = await triageBrief(now);
   let sent = 0;
   for (const user of team) {

@@ -45,6 +45,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
+      RIGOUR_DEPLOYMENT_MODE: ${RIGOUR_DEPLOYMENT_MODE:-self_hosted}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
       APP_URL: ${APP_URL:?Set APP_URL}
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
@@ -102,6 +104,7 @@ services:
       target: build
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

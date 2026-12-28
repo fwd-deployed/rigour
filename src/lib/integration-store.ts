@@ -1,14 +1,11 @@
 import { eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import { getDefaultWorkspaceId } from "@/db/workspaces";
+import {
+  withActiveWorkspaceDb,
+  resolveWorkspaceId,
+  type WorkspaceDb,
+} from "@/db/workspaces";
 import { integrationConnections } from "@/db/schema";
 import { decryptToken, encryptToken } from "./token-encryption";
-
-function database() {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db;
-}
 
 export type ConnectionCredentials = {
   provider: string;
@@ -36,75 +33,80 @@ export async function saveConnection({
   refreshToken,
   ...fields
 }: ConnectionCredentials) {
-  const values = {
-    ...fields,
-    accessTokenEncrypted: encryptToken(
-      accessToken,
-      tokenContext(fields, "access"),
-    ),
-    // Undefined keeps the stored refresh token; OAuth refreshes often omit it.
-    refreshTokenEncrypted:
-      refreshToken &&
-      encryptToken(refreshToken, tokenContext(fields, "refresh")),
-  };
-  const db = database();
-  const workspaceId = await getDefaultWorkspaceId(db);
-  const [record] = await db
-    .insert(integrationConnections)
-    .values({ ...values, workspaceId })
-    .onConflictDoUpdate({
-      target: [
-        integrationConnections.provider,
-        integrationConnections.externalAccountId,
-      ],
-      setWhere: eq(integrationConnections.workspaceId, workspaceId),
-      set: {
-        ...values,
-        tokenExpiresAt: fields.tokenExpiresAt ?? null,
-        updatedAt: new Date(),
-      },
-    })
-    .returning({ id: integrationConnections.id });
-  if (!record)
-    throw new Error("Integration is already linked to another workspace.");
-  return record.id;
+  return withActiveWorkspaceDb(async (db) => {
+    const values = {
+      ...fields,
+      accessTokenEncrypted: encryptToken(
+        accessToken,
+        tokenContext(fields, "access"),
+      ),
+      // Undefined keeps the stored refresh token; OAuth refreshes often omit it.
+      refreshTokenEncrypted:
+        refreshToken &&
+        encryptToken(refreshToken, tokenContext(fields, "refresh")),
+    };
+    const workspaceId = resolveWorkspaceId();
+    const [record] = await db
+      .insert(integrationConnections)
+      .values({ ...values, workspaceId })
+      .onConflictDoUpdate({
+        target: [
+          integrationConnections.provider,
+          integrationConnections.externalAccountId,
+        ],
+        setWhere: eq(integrationConnections.workspaceId, workspaceId),
+        set: {
+          ...values,
+          tokenExpiresAt: fields.tokenExpiresAt ?? null,
+          updatedAt: new Date(),
+        },
+      })
+      .returning({ id: integrationConnections.id });
+    if (!record)
+      throw new Error("Integration is already linked to another workspace.");
+    return record.id;
+  });
 }
 
 export async function getConnectionTokens(id: string) {
-  const [record] = await database()
-    .select()
-    .from(integrationConnections)
-    .where(eq(integrationConnections.id, id));
-  if (!record) return undefined;
-  return {
-    accessToken: decryptToken(
-      record.accessTokenEncrypted,
-      tokenContext(record, "access"),
-    ),
-    refreshToken:
-      record.refreshTokenEncrypted &&
-      decryptToken(
-        record.refreshTokenEncrypted,
-        tokenContext(record, "refresh"),
+  return withActiveWorkspaceDb(async (db) => {
+    const [record] = await db
+      .select()
+      .from(integrationConnections)
+      .where(eq(integrationConnections.id, id));
+    if (!record) return undefined;
+    return {
+      accessToken: decryptToken(
+        record.accessTokenEncrypted,
+        tokenContext(record, "access"),
       ),
-    tokenExpiresAt: record.tokenExpiresAt,
-  };
+      refreshToken:
+        record.refreshTokenEncrypted &&
+        decryptToken(
+          record.refreshTokenEncrypted,
+          tokenContext(record, "refresh"),
+        ),
+      tokenExpiresAt: record.tokenExpiresAt,
+    };
+  });
 }
 
 export async function setSyncCursor(
   id: string,
   key: string,
   cursor: string,
-  db: Pick<ReturnType<typeof database>, "update"> = database(),
+  db?: Pick<WorkspaceDb, "update">,
 ) {
-  const [record] = await db
-    .update(integrationConnections)
-    .set({
-      syncCursors: sql`${integrationConnections.syncCursors} || jsonb_build_object(${key}::text, ${cursor}::text)`,
-      lastSyncedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(integrationConnections.id, id))
-    .returning({ syncCursors: integrationConnections.syncCursors });
-  return record?.syncCursors;
+  return withActiveWorkspaceDb(async (scopedDb) => {
+    const [record] = await (db ?? scopedDb)
+      .update(integrationConnections)
+      .set({
+        syncCursors: sql`${integrationConnections.syncCursors} || jsonb_build_object(${key}::text, ${cursor}::text)`,
+        lastSyncedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(integrationConnections.id, id))
+      .returning({ syncCursors: integrationConnections.syncCursors });
+    return record?.syncCursors;
+  });
 }

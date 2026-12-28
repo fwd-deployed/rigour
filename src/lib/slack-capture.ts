@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { withActiveWorkspaceDb } from "@/db/workspaces";
 import {
   accounts,
   activities,
@@ -20,7 +21,6 @@ import {
   type ChannelMapping,
   findChannelMapping,
   getSlackConnection,
-  slackDatabase,
 } from "./slack-store";
 
 export type CaptureKind = "ask" | "followup";
@@ -50,86 +50,88 @@ type Capture = {
 };
 
 function saveCapture(capture: Capture) {
-  const { mapping, messageTs, kind } = capture;
-  return slackDatabase().transaction(async (tx) => {
-    // The mapping may have been removed during the Slack lookups.
-    const [current] = await tx
-      .select({ id: slackChannels.id })
-      .from(slackChannels)
-      .where(eq(slackChannels.id, mapping.id))
-      .for("share");
-    if (!current) return;
-    const [account] = await tx
-      .update(accounts)
-      .set({ lastActivityAt: sql`now()` })
-      .where(
-        and(eq(accounts.id, mapping.accountId), isNull(accounts.archivedAt)),
-      )
-      .returning({
-        id: accounts.id,
-        fdeOwnerId: accounts.fdeOwnerId,
-        workspaceId: accounts.workspaceId,
-      });
-    if (!account) return;
-    const [claim] = await tx
-      .insert(slackCaptures)
-      .values({
-        workspaceId: account.workspaceId,
-        connectionId: mapping.connectionId,
-        channelId: mapping.channelId,
-        messageTs,
-        kind,
-      })
-      .onConflictDoNothing()
-      .returning({ id: slackCaptures.id });
-    if (!claim) return;
+  return withActiveWorkspaceDb(async (db) => {
+    const { mapping, messageTs, kind } = capture;
+    return db.transaction(async (tx) => {
+      // The mapping may have been removed during the Slack lookups.
+      const [current] = await tx
+        .select({ id: slackChannels.id })
+        .from(slackChannels)
+        .where(eq(slackChannels.id, mapping.id))
+        .for("share");
+      if (!current) return;
+      const [account] = await tx
+        .update(accounts)
+        .set({ lastActivityAt: sql`now()` })
+        .where(
+          and(eq(accounts.id, mapping.accountId), isNull(accounts.archivedAt)),
+        )
+        .returning({
+          id: accounts.id,
+          fdeOwnerId: accounts.fdeOwnerId,
+          workspaceId: accounts.workspaceId,
+        });
+      if (!account) return;
+      const [claim] = await tx
+        .insert(slackCaptures)
+        .values({
+          workspaceId: account.workspaceId,
+          connectionId: mapping.connectionId,
+          channelId: mapping.channelId,
+          messageTs,
+          kind,
+        })
+        .onConflictDoNothing()
+        .returning({ id: slackCaptures.id });
+      if (!claim) return;
 
-    if (kind === "ask") {
-      const [ask] = await tx
-        .insert(asks)
+      if (kind === "ask") {
+        const [ask] = await tx
+          .insert(asks)
+          .values({
+            workspaceId: account.workspaceId,
+            accountId: account.id,
+            title: capture.title,
+            description: capture.description,
+            kind: "Delivery Task",
+            waitingOn: "FDE",
+            status: "Open",
+            priority: "P2",
+            externalUrl: capture.url,
+            tags: ["slack"],
+          })
+          .returning({ id: asks.id });
+        await tx
+          .update(slackCaptures)
+          .set({ askId: ask.id })
+          .where(eq(slackCaptures.id, claim.id));
+        return;
+      }
+
+      const [author] = capture.reactorEmail
+        ? await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(
+              sql`lower(${users.email}) = ${capture.reactorEmail.toLowerCase()}`,
+            )
+        : [];
+      const [activity] = await tx
+        .insert(activities)
         .values({
           workspaceId: account.workspaceId,
           accountId: account.id,
-          title: capture.title,
-          description: capture.description,
-          kind: "Delivery Task",
-          waitingOn: "FDE",
-          status: "Open",
-          priority: "P2",
-          externalUrl: capture.url,
-          tags: ["slack"],
+          kind: "Follow-up",
+          summary: `${capture.title}\n${capture.url}`,
+          authorId: author?.id ?? account.fdeOwnerId,
+          occurredAt: sql`now()`,
         })
-        .returning({ id: asks.id });
+        .returning({ id: activities.id });
       await tx
         .update(slackCaptures)
-        .set({ askId: ask.id })
+        .set({ activityId: activity.id })
         .where(eq(slackCaptures.id, claim.id));
-      return;
-    }
-
-    const [author] = capture.reactorEmail
-      ? await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(
-            sql`lower(${users.email}) = ${capture.reactorEmail.toLowerCase()}`,
-          )
-      : [];
-    const [activity] = await tx
-      .insert(activities)
-      .values({
-        workspaceId: account.workspaceId,
-        accountId: account.id,
-        kind: "Follow-up",
-        summary: `${capture.title}\n${capture.url}`,
-        authorId: author?.id ?? account.fdeOwnerId,
-        occurredAt: sql`now()`,
-      })
-      .returning({ id: activities.id });
-    await tx
-      .update(slackCaptures)
-      .set({ activityId: activity.id })
-      .where(eq(slackCaptures.id, claim.id));
+    });
   });
 }
 

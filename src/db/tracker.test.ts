@@ -36,6 +36,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("LINEAR_WEBHOOK_SECRET", secret);
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", secret);
   }, 15000);
@@ -155,5 +156,71 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", "");
     const unset = await deliver("github", githubRequest(payload, secret));
     expect(unset.status).toBe(503);
+  });
+
+  it("routes a hosted completion only to workspaces with matching asks", async () => {
+    const other = await db
+      .insert(schema.workspaces)
+      .values([
+        { name: "Second", slug: "second" },
+        { name: "Third", slug: "third" },
+      ])
+      .returning({ id: schema.workspaces.id });
+    const scopes = [workspaceId, ...other.map(({ id }) => id)];
+    const issue = "https://linear.app/acme/issue/HOSTED-1";
+    const [owner] = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .limit(1);
+    const accounts = await db
+      .insert(schema.accounts)
+      .values(
+        scopes.map((workspaceId) => ({
+          workspaceId,
+          name: "Hosted account",
+          tier: "Enterprise" as const,
+          fdeOwnerId: owner.id,
+        })),
+      )
+      .returning();
+    const records = await db
+      .insert(schema.asks)
+      .values(
+        accounts.map(({ id: accountId, workspaceId }, index) => ({
+          workspaceId,
+          accountId,
+          title: "Hosted ask",
+          externalUrl: index < 2 ? issue : `${issue}0`,
+          kind: "Blocker" as const,
+          waitingOn: "Core Product" as const,
+          status: "Blocked" as const,
+          priority: "P1" as const,
+        })),
+      )
+      .returning();
+
+    const previousMode = process.env.RIGOUR_DEPLOYMENT_MODE;
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    const complete = () =>
+      deliver("linear", linearRequest(linearDone(issue), secret));
+    try {
+      const response = await complete();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ completed: 2 });
+      expect(await (await complete()).json()).toEqual({ completed: 0 });
+      const updated = await db.select().from(schema.asks);
+      expect(
+        records.map(({ id }) => updated.find((ask) => ask.id === id)?.status),
+      ).toEqual(["Done", "Done", "Blocked"]);
+      const milestones = await db.select().from(schema.activities);
+      expect(
+        records.map(
+          ({ id }) =>
+            milestones.find((activity) => activity.askId === id)?.workspaceId,
+        ),
+      ).toEqual([scopes[0], scopes[1], undefined]);
+    } finally {
+      vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", previousMode);
+    }
   });
 });

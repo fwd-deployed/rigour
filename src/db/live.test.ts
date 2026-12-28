@@ -38,6 +38,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
     workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("LLM_PROVIDER", "mock");
     [{ id: accountId }] = await db

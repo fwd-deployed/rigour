@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
+import { withActiveWorkspaceDb, resolveWorkspaceId } from "@/db/workspaces";
 import { getDb } from "@/db";
 import { aiSettings } from "@/db/schema";
-import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { decryptToken } from "../token-encryption";
 
 export const llmProviders = ["ollama", "anthropic", "openai", "mock"] as const;
@@ -29,13 +29,14 @@ const embeddingModels: Record<EmbeddingsProvider, string> = {
 };
 
 export async function readAiSettings() {
-  const db = getDb();
-  if (!db) return undefined;
-  const [row] = await db
-    .select()
-    .from(aiSettings)
-    .where(eq(aiSettings.workspaceId, await getDefaultWorkspaceId(db)));
-  return row;
+  if (!getDb()) return undefined;
+  return withActiveWorkspaceDb(async (db) => {
+    const [row] = await db
+      .select()
+      .from(aiSettings)
+      .where(eq(aiSettings.workspaceId, resolveWorkspaceId()));
+    return row;
+  });
 }
 
 function oneOf<T extends string>(

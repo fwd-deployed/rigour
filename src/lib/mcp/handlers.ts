@@ -1,11 +1,17 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { getDefaultWorkspaceId, withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
 import { authenticated } from "../ai/handlers";
 import { SESSION_COOKIE } from "../auth";
 import { resolveSession } from "../session";
 import { createMcpServer } from "./server";
-import { createApiToken, revokeApiToken, tokenOwner } from "./tokens";
+import {
+  createApiToken,
+  findApiTokenWorkspace,
+  revokeApiToken,
+  tokenOwner,
+} from "./tokens";
 
 const headers = { "Cache-Control": "no-store" };
 const json = (body: object, status = 200) =>
@@ -24,8 +30,16 @@ export async function postMcp(request: NextRequest) {
   if (foreignOrigin(request)) return error("Origin not allowed.", 403);
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i);
   try {
-    const userId = token && (await tokenOwner(token[1]));
-    if (!userId)
+    const workspaceId =
+      token &&
+      ((process.env.RIGOUR_DEPLOYMENT_MODE ?? "self_hosted") === "self_hosted"
+        ? await getDefaultWorkspaceId()
+        : await findApiTokenWorkspace(token[1]));
+    const userId =
+      token &&
+      workspaceId &&
+      (await withWorkspaceDb(workspaceId, () => tokenOwner(token[1])));
+    if (!userId || !workspaceId)
       return NextResponse.json(
         { error: "Provide a valid Rigour access token." },
         { status: 401, headers: { ...headers, "WWW-Authenticate": "Bearer" } },
@@ -35,7 +49,7 @@ export async function postMcp(request: NextRequest) {
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
-    await createMcpServer(userId).connect(transport);
+    await createMcpServer(userId, workspaceId).connect(transport);
     return await transport.handleRequest(request);
   } catch (cause) {
     console.error("MCP unavailable.", cause instanceof Error ? cause.name : "");

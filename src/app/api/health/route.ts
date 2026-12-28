@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { version } from "../../../../package.json";
-import { getDb } from "@/db";
+import { getSystemDb } from "@/db";
 import type { DatabaseStatus, HealthResponse } from "@/lib/health";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let database: DatabaseStatus = "not_configured";
   try {
-    const db = getDb();
+    const db = getSystemDb();
     if (db) {
       await db.execute(sql`SELECT 1`);
       database = "connected";

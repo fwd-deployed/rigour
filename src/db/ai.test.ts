@@ -39,6 +39,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     [{ id: accountId }] = await db
       .select()
       .from(schema.accounts)

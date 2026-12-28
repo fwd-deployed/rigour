@@ -39,6 +39,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
   }, 15000);
 
   afterAll(async () => {

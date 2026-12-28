@@ -1,10 +1,11 @@
 import { inArray, isNull } from "drizzle-orm";
+import { withActiveWorkspaceDb } from "@/db/workspaces";
 import { accounts, useCases } from "@/db/schema";
 import { activityKinds } from "../activities";
 import { parseActivityCreate } from "../activity-validation";
 import type { Tool, ToolCall } from "../ai/llm";
 import { askKinds, askPriorities, askWaitingOnOptions } from "../asks";
-import { database, type ResolvedScope } from "./records";
+import type { ResolvedScope } from "./records";
 import type { Draft, Option } from "./types";
 
 const verbs = "create|add|log|draft|file|raise|record|schedule|propose|make";
@@ -144,96 +145,104 @@ export async function toDrafts(
   question: string,
 ): Promise<Draft[]> {
   if (!calls.length) return [];
-  const db = database();
-  const active: Option[] = await db
-    .select({ id: accounts.id, name: accounts.name })
-    .from(accounts)
-    .where(isNull(accounts.archivedAt))
-    .orderBy(accounts.name);
-  const mentioned = active.filter(({ name }) =>
-    question.toLowerCase().includes(name.toLowerCase()),
-  );
-
-  const allProjects = await db
-    .select({
-      id: useCases.id,
-      accountId: useCases.accountId,
-      title: useCases.title,
-      deploymentId: useCases.deploymentId,
-    })
-    .from(useCases)
-    .where(
-      inArray(
-        useCases.accountId,
-        active.map(({ id }) => id),
-      ),
+  return withActiveWorkspaceDb(async (db) => {
+    const active: Option[] = await db
+      .select({ id: accounts.id, name: accounts.name })
+      .from(accounts)
+      .where(isNull(accounts.archivedAt))
+      .orderBy(accounts.name);
+    const mentioned = active.filter(({ name }) =>
+      question.toLowerCase().includes(name.toLowerCase()),
     );
 
-  const drafts: Draft[] = [];
-  for (const { name, input } of calls.slice(0, 3)) {
-    if (!input || typeof input !== "object") continue;
-    const args = input as Record<string, unknown>;
-    const wantedUseCase = string(args.use_case, 200);
-    let account = scope.accountId
-      ? active.find(({ id }) => id === scope.accountId)
-      : (matching(active, (item) => item.name, string(args.account, 200)) ??
-        (mentioned.length === 1 ? mentioned[0] : undefined));
-    // A use case title that is unique in the workspace identifies its account.
-    if (!account) {
-      const owner = matching(allProjects, (item) => item.title, wantedUseCase);
-      account = active.find(({ id }) => id === owner?.accountId);
+    const allProjects = await db
+      .select({
+        id: useCases.id,
+        accountId: useCases.accountId,
+        title: useCases.title,
+        deploymentId: useCases.deploymentId,
+      })
+      .from(useCases)
+      .where(
+        inArray(
+          useCases.accountId,
+          active.map(({ id }) => id),
+        ),
+      );
+
+    const drafts: Draft[] = [];
+    for (const { name, input } of calls.slice(0, 3)) {
+      if (!input || typeof input !== "object") continue;
+      const args = input as Record<string, unknown>;
+      const wantedUseCase = string(args.use_case, 200);
+      let account = scope.accountId
+        ? active.find(({ id }) => id === scope.accountId)
+        : (matching(active, (item) => item.name, string(args.account, 200)) ??
+          (mentioned.length === 1 ? mentioned[0] : undefined));
+      // A use case title that is unique in the workspace identifies its account.
+      if (!account) {
+        const owner = matching(
+          allProjects,
+          (item) => item.title,
+          wantedUseCase,
+        );
+        account = active.find(({ id }) => id === owner?.accountId);
+      }
+      const projects = allProjects.filter(
+        (item) => item.accountId === account?.id,
+      );
+      const deployed = projects.filter(
+        (item) =>
+          scope.deploymentId && item.deploymentId === scope.deploymentId,
+      );
+      const useCase = scope.useCaseId
+        ? projects.find(({ id }) => id === scope.useCaseId)
+        : (matching(projects, (item) => item.title, wantedUseCase) ??
+          (deployed.length === 1 ? deployed[0] : undefined));
+      const base = {
+        accountId: account?.id ?? null,
+        useCaseId: useCase?.id ?? null,
+      };
+      const shown = {
+        accountName: account?.name ?? null,
+        useCaseTitle: useCase?.title ?? null,
+        ...(!account && { accountOptions: active }),
+      };
+
+      if (name === "propose_ask") {
+        const title = string(args.title, 120);
+        if (!title) continue;
+        drafts.push({
+          type: "ask",
+          ...shown,
+          body: {
+            ...base,
+            title,
+            description: string(args.description, 20000) || null,
+            kind: member(args.kind, askKinds, "Delivery Task"),
+            priority: member(args.priority, askPriorities, "P2"),
+            waitingOn: member(args.waiting_on, askWaitingOnOptions, "FDE"),
+            status: "Open",
+          },
+        });
+      } else if (name === "propose_follow_up" || name === "propose_activity") {
+        const summary = string(args.summary, 20000);
+        if (!summary) continue;
+        const followUp = name === "propose_follow_up";
+        drafts.push({
+          type: "activity",
+          ...shown,
+          body: {
+            ...base,
+            summary,
+            kind: followUp
+              ? "Follow-up"
+              : member(args.kind, loggedKinds, "Note"),
+            ...(followUp && { dueAt: date(args.due_date) }),
+          },
+        });
+      }
     }
-    const projects = allProjects.filter(
-      (item) => item.accountId === account?.id,
-    );
-    const deployed = projects.filter(
-      (item) => scope.deploymentId && item.deploymentId === scope.deploymentId,
-    );
-    const useCase = scope.useCaseId
-      ? projects.find(({ id }) => id === scope.useCaseId)
-      : (matching(projects, (item) => item.title, wantedUseCase) ??
-        (deployed.length === 1 ? deployed[0] : undefined));
-    const base = {
-      accountId: account?.id ?? null,
-      useCaseId: useCase?.id ?? null,
-    };
-    const shown = {
-      accountName: account?.name ?? null,
-      useCaseTitle: useCase?.title ?? null,
-      ...(!account && { accountOptions: active }),
-    };
-
-    if (name === "propose_ask") {
-      const title = string(args.title, 120);
-      if (!title) continue;
-      drafts.push({
-        type: "ask",
-        ...shown,
-        body: {
-          ...base,
-          title,
-          description: string(args.description, 20000) || null,
-          kind: member(args.kind, askKinds, "Delivery Task"),
-          priority: member(args.priority, askPriorities, "P2"),
-          waitingOn: member(args.waiting_on, askWaitingOnOptions, "FDE"),
-          status: "Open",
-        },
-      });
-    } else if (name === "propose_follow_up" || name === "propose_activity") {
-      const summary = string(args.summary, 20000);
-      if (!summary) continue;
-      const followUp = name === "propose_follow_up";
-      drafts.push({
-        type: "activity",
-        ...shown,
-        body: {
-          ...base,
-          summary,
-          kind: followUp ? "Follow-up" : member(args.kind, loggedKinds, "Note"),
-          ...(followUp && { dueAt: date(args.due_date) }),
-        },
-      });
-    }
-  }
-  return drafts;
+    return drafts;
+  });
 }

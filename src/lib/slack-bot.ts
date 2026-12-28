@@ -1,11 +1,12 @@
 import { and, eq, sql } from "drizzle-orm";
-import { slackChannels, users } from "@/db/schema";
+import { slackChannels, users, workspaceMembers } from "@/db/schema";
+import { resolveWorkspaceId, withActiveWorkspaceDb } from "@/db/workspaces";
 import { askAgent } from "./agent/agent";
 import { resolveScope } from "./agent/records";
 import type { AgentReply } from "./agent/types";
 import { appLink, slackAdapter, slackText } from "./slack-adapter";
 import { deliverOnce } from "./slack-deliveries";
-import { getSlackConnection, slackDatabase } from "./slack-store";
+import { getSlackConnection } from "./slack-store";
 
 const maxQuestion = 2000;
 
@@ -54,25 +55,37 @@ export async function answerSlackQuestion(message: {
 
   // Answers draw on every account, so only Rigour users get them.
   const member = await slack.member(userId);
-  if (!member?.email) return;
-  const [user] = await slackDatabase()
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(sql`lower(${users.email})`, member.email.toLowerCase()));
+  const email = member?.email?.toLowerCase();
+  if (!email) return;
+  const [user] = await withActiveWorkspaceDb(async (db) =>
+    db
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(
+        workspaceMembers,
+        and(
+          eq(workspaceMembers.userId, users.id),
+          eq(workspaceMembers.workspaceId, resolveWorkspaceId()),
+        ),
+      )
+      .where(eq(sql`lower(${users.email})`, email)),
+  );
   if (!user) return;
 
   // Includes archived accounts: their channels must not widen to the workspace.
   const [mapping] = directMessage
     ? []
-    : await slackDatabase()
-        .select({ accountId: slackChannels.accountId })
-        .from(slackChannels)
-        .where(
-          and(
-            eq(slackChannels.connectionId, connection.id),
-            eq(slackChannels.channelId, channelId),
+    : await withActiveWorkspaceDb(async (db) =>
+        db
+          .select({ accountId: slackChannels.accountId })
+          .from(slackChannels)
+          .where(
+            and(
+              eq(slackChannels.connectionId, connection.id),
+              eq(slackChannels.channelId, channelId),
+            ),
           ),
-        );
+      );
   // Channel readers may lack a Rigour login, so only an account's own internal
   // channel gets a reply there. Anything else goes to the asker's DM.
   const privately =

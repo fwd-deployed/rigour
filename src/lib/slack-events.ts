@@ -1,9 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { withWorkspaceDb } from "@/db/workspaces";
 import { userLookup } from "./slack-api";
 import { answerSlackQuestion } from "./slack-bot";
 import { captureKind, captureReaction } from "./slack-capture";
 import { ingestThread } from "./slack-ingest";
-import { getSlackConnection, renameChannel } from "./slack-store";
+import {
+  findSlackWorkspace,
+  getSlackConnection,
+  renameChannel,
+} from "./slack-store";
 
 const maxAgeSeconds = 5 * 60;
 
@@ -53,26 +58,34 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
   // In shared channels team_id may name the other organization.
   const teamId = payload.authorizations?.[0]?.team_id ?? payload.team_id;
   if (!event || !teamId) return;
+  const workspaceId = await findSlackWorkspace(teamId);
+  if (!workspaceId) return;
 
   if (event.type === "reaction_added") {
     const kind = event.reaction && captureKind(event.reaction);
     const { item, user } = event;
     if (!kind || !user || item?.type !== "message") return;
-    if (!item.channel || !item.ts) return;
-    await captureReaction({
-      teamId,
-      channelId: item.channel,
-      messageTs: item.ts,
-      userId: user,
-      kind,
-    });
+    const { channel: channelId, ts: messageTs } = item;
+    if (!channelId || !messageTs) return;
+    await withWorkspaceDb(workspaceId, () =>
+      captureReaction({
+        teamId,
+        channelId,
+        messageTs,
+        userId: user,
+        kind,
+      }),
+    );
     return;
   }
 
   if (event.type === "channel_id_changed") {
     const { old_channel_id: from, new_channel_id: to } = event;
-    const connection = await getSlackConnection({ teamId });
-    if (connection && from && to) await renameChannel(connection.id, from, to);
+    if (from && to)
+      await withWorkspaceDb(workspaceId, async () => {
+        const connection = await getSlackConnection({ teamId });
+        if (connection) await renameChannel(connection.id, from, to);
+      });
     return;
   }
 
@@ -83,15 +96,17 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
     if (event.subtype || event.bot_id || !channel || !user || !text || !ts)
       return;
     if (user === payload.authorizations?.[0]?.user_id) return;
-    await answerSlackQuestion({
-      teamId,
-      channelId: channel,
-      userId: user,
-      text,
-      ts,
-      threadTs,
-      directMessage,
-    });
+    await withWorkspaceDb(workspaceId, () =>
+      answerSlackQuestion({
+        teamId,
+        channelId: channel,
+        userId: user,
+        text,
+        ts,
+        threadTs,
+        directMessage,
+      }),
+    );
     return;
   }
 
@@ -104,7 +119,9 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
         : event;
   const threadTs = message?.thread_ts ?? message?.ts;
   if (!threadTs) return;
-  const connection = await getSlackConnection({ teamId });
+  const connection = await withWorkspaceDb(workspaceId, () =>
+    getSlackConnection({ teamId }),
+  );
   if (!connection) return;
   await ingestThread(
     {
@@ -114,5 +131,6 @@ export async function handleSlackEvent(payload: SlackEventPayload) {
       lookup: userLookup(connection.token),
     },
     threadTs,
+    workspaceId,
   );
 }

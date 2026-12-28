@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { GET } from "./route";
 
-const { getDb, execute } = vi.hoisted(() => ({
-  getDb: vi.fn(),
+const { getSystemDb, execute } = vi.hoisted(() => ({
+  getSystemDb: vi.fn(),
   execute: vi.fn(),
 }));
-vi.mock("@/db", () => ({ getDb }));
+vi.mock("@/db", () => ({ getSystemDb }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe("GET /api/health", () => {
   it("reports a successful PostgreSQL probe without allowing caching", async () => {
-    getDb.mockReturnValue({ execute });
+    getSystemDb.mockReturnValue({ execute });
     execute.mockResolvedValue({});
     const response = await GET();
     expect(response.status).toBe(200);
@@ -35,7 +35,7 @@ describe("GET /api/health", () => {
   });
 
   it("does not query a database when none is configured", async () => {
-    getDb.mockReturnValue(null);
+    getSystemDb.mockReturnValue(null);
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -46,7 +46,7 @@ describe("GET /api/health", () => {
   });
 
   it("reports a failed probe without disclosing connection details", async () => {
-    getDb.mockReturnValue({ execute });
+    getSystemDb.mockReturnValue({ execute });
     execute.mockRejectedValue(new Error("Connection details"));
     const response = await GET();
     expect(response.status).toBe(503);
