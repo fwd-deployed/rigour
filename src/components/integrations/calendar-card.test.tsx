@@ -26,10 +26,10 @@ it.each(["queued", "running"] as const)(
     );
     expect(markup).toMatch(/<button[^>]*>Disconnect Google Calendar<\/button>/);
     expect(markup).not.toMatch(
-      /<button[^>]*\bdisabled[^>]*>Disconnect Google Calendar<\/button>/,
+      /<button[^>]*\sdisabled=""[^>]*>Disconnect Google Calendar<\/button>/,
     );
     expect(markup).toMatch(
-      /<button[^>]*\bdisabled[^>]*>Remove synced events<\/button>/,
+      /<button[^>]*\sdisabled=""[^>]*>Remove synced events<\/button>/,
     );
   },
 );

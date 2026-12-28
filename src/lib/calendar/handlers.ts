@@ -71,7 +71,6 @@ export function deleteCalendarConnection(request: NextRequest, id: string) {
       withWorkspaceDb(workspaceId, async (db) => {
         if (!isUuid(id))
           return json({ error: "Calendar connection not found." }, 404);
-        await lockCalendarQueue(db);
         const result = await disconnectCalendar(db, id);
         return result.rowCount
           ? new NextResponse(null, { status: 204, headers })

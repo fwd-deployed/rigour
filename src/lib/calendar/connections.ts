@@ -5,7 +5,7 @@ import {
   saveConnection,
   type ConnectionCredentials,
 } from "../integration-store";
-import { lockCalendarQueue } from "../job-store";
+import { lockCalendarQueue, stopCalendarSyncs } from "../job-store";
 
 export function calendarConnectionScope(workspaceId: string) {
   return and(
@@ -60,10 +60,12 @@ export async function connectCalendar(
         ne(integrationConnections.id, id),
       ),
     );
+  await stopCalendarSyncs(db);
 }
 
-export function disconnectCalendar(db: WorkspaceDb, id: string) {
-  return db
+export async function disconnectCalendar(db: WorkspaceDb, id: string) {
+  await lockCalendarQueue(db);
+  const result = await db
     .delete(integrationConnections)
     .where(
       and(
@@ -71,4 +73,6 @@ export function disconnectCalendar(db: WorkspaceDb, id: string) {
         eq(integrationConnections.id, id),
       ),
     );
+  if (result.rowCount) await stopCalendarSyncs(db);
+  return result;
 }

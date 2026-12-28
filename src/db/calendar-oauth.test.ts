@@ -27,6 +27,7 @@ import {
 import { clearCalendarEvents, syncCalendar } from "@/lib/calendar/store";
 import { registerExtensions, resetExtensions } from "@/lib/extensions/registry";
 import { getConnectionTokens } from "@/lib/integration-store";
+import { claimJob, finishJob } from "@/lib/job-store";
 import { getValidAccessToken } from "@/lib/token-refresh";
 import { POST as enqueueSync } from "@/app/api/settings/sync/route";
 import { processNextJob } from "@/lib/job-worker";
@@ -204,6 +205,75 @@ describe.skipIf(!connectionString)(
       expect(await db.select().from(schema.integrationConnections)).toEqual([]);
       expect(await db.select().from(schema.userIdentities)).toEqual([]);
     });
+
+    it.each(["replace", "disconnect"] as const)(
+      "frees the sync slot immediately on %s with a pending retry",
+      async (action) => {
+        configure();
+        const owner = await member(`calendar-${action}`);
+        const other = await member(`other-${action}`);
+        vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+          const url = new URL(input);
+          if (url.hostname === "oauth2.googleapis.com") {
+            const code = (init?.body as URLSearchParams).get("code");
+            return Response.json({
+              access_token: code,
+              refresh_token: "test-refresh",
+              expires_in: 3600,
+              scope: calendarScope,
+            });
+          }
+          const bearer = new Headers(init?.headers).get("authorization");
+          return Response.json({ id: bearer?.slice("Bearer ".length) });
+        });
+        const old = await connect(owner, "old-calendar");
+        const untouched = await connect(other, "other-calendar");
+        const queue = (cookie: string) =>
+          enqueueSync(request("/api/settings/sync?key=calendar_sync", cookie));
+        const disconnect = (cookie: string, id: string) =>
+          deleteCalendarConnection(
+            request("/api/calendar/connection", cookie),
+            id,
+          );
+        expect((await queue(owner.cookie)).status).toBe(202);
+        expect((await queue(other.cookie)).status).toBe(202);
+        const active = (await claimJob(owner.workspaceId))!;
+        if (action === "replace")
+          expect(await finishJob(active, "Calendar credentials expired.")).toBe(
+            true,
+          );
+
+        expect((await disconnect(owner.cookie, untouched.id)).status).toBe(404);
+        const [before] = await db
+          .select()
+          .from(schema.backgroundJobs)
+          .where(eq(schema.backgroundJobs.id, active.id));
+        expect(before.state).toBe(action === "replace" ? "queued" : "running");
+
+        if (action === "disconnect") {
+          expect((await disconnect(owner.cookie, old.id)).status).toBe(204);
+          expect(await finishJob(active, "Calendar credentials expired.")).toBe(
+            false,
+          );
+        }
+        const next = await connect(owner, "new-calendar");
+        expect(next.id).not.toBe(old.id);
+        expect((await queue(owner.cookie)).status).toBe(202);
+        const replacement = await claimJob(owner.workspaceId);
+        expect(replacement?.payload).toEqual({ connectionId: next.id });
+        const [stopped] = await db
+          .select()
+          .from(schema.backgroundJobs)
+          .where(eq(schema.backgroundJobs.id, active.id));
+        expect(stopped).toMatchObject({
+          state: "dead_letter",
+          lockedUntil: null,
+        });
+        expect((await claimJob(other.workspaceId))?.payload).toEqual({
+          connectionId: untouched.id,
+        });
+      },
+    );
 
     it("refreshes offline and keeps overlapping event IDs, pruning and clearing isolated", async () => {
       configure();
