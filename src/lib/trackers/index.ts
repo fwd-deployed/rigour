@@ -1,6 +1,7 @@
 import type { AskFields } from "../asks";
 import type { Transport } from "../integration-adapter";
-import { getLinearConnection } from "../linear-store";
+import { listLinearConnections } from "../linear-store";
+import { getValidAccessToken } from "../token-refresh";
 import type { TrackerAdapter } from "./adapter";
 import { createGitHubAdapter } from "./github";
 import { createLinearAdapter } from "./linear";
@@ -27,10 +28,13 @@ export function trackerAdapter(
     ? createLinearAdapter(
         isLive
           ? async () => {
-              const connection = await getLinearConnection(workspaceId);
-              if (!connection)
+              const connections = await listLinearConnections(workspaceId);
+              if (!connections.length)
                 throw new Error("Connect Linear to push status updates.");
-              return { fetch, token: connection.token };
+              return connections.map(({ id, workspaceId }) => async () => {
+                const token = await getValidAccessToken(workspaceId, id);
+                return token ? { fetch, token } : undefined;
+              });
             }
           : mockLinear,
       )

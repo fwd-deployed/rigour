@@ -5,10 +5,11 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { patchAsk } from "@/lib/ask-handlers";
 import { createOpaqueToken, hashOpaqueToken, SESSION_COOKIE } from "@/lib/auth";
 import { createSession } from "@/lib/auth-store";
 import { registerExtensions, resetExtensions } from "@/lib/extensions/registry";
-import { getConnectionTokens } from "@/lib/integration-store";
+import { getConnectionTokens, saveConnection } from "@/lib/integration-store";
 import {
   completeLinearOAuth,
   disconnectLinear,
@@ -29,6 +30,7 @@ const authorizeUrl = "https://linear.example.test/oauth/authorize";
 const stateCookie = "rigour_linear_state";
 const signingSecret = "provider-signing-secret";
 const issueUrl = "https://linear.app/acme/issue/ENG-1";
+const secondIssueUrl = "https://linear.app/acme-secondary/issue/ENG-1";
 const orgA = "linear-org-acme";
 const orgB = "linear-org-other";
 
@@ -198,11 +200,14 @@ describe.skipIf(!connectionString)("Workspace-scoped Linear OAuth", () => {
       }
       if (query.startsWith("mutation"))
         return Response.json({ data: { issueUpdate: { success: true } } });
+      const second =
+        new Headers(init?.headers).get("Authorization") ===
+        "Bearer access-second";
       return Response.json({
         data: {
           issue: {
-            id: "linear-issue-id",
-            url: issueUrl,
+            id: second ? "second-issue-id" : "linear-issue-id",
+            url: second ? secondIssueUrl : issueUrl,
             state: { type: "started" },
             team: {
               states: {
@@ -406,6 +411,74 @@ describe.skipIf(!connectionString)("Workspace-scoped Linear OAuth", () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  it("updates an Ask linked to the second Linear organization in the workspace", async () => {
+    await withWorkspaceDb(acme.workspaceId, () =>
+      saveConnection({
+        provider: "linear",
+        externalAccountId: "linear-org-acme-secondary",
+        authType: "oauth",
+        accessToken: "access-second",
+      }),
+    );
+    const [account] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.workspaceId, acme.workspaceId));
+    const [ask] = await db
+      .insert(schema.asks)
+      .values({
+        workspaceId: acme.workspaceId,
+        accountId: account.id,
+        title: "Ask in secondary organization",
+        externalUrl: secondIssueUrl,
+        status: "Open",
+        kind: "Blocker",
+        waitingOn: "Core Product",
+        priority: "P1",
+      })
+      .returning();
+    const request = new NextRequest(`${appUrl}/api/asks/${ask.id}`, {
+      method: "PATCH",
+      headers: { cookie: acme.cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "Done" }),
+    });
+    const deferred: (() => Promise<void>)[] = [];
+    vi.stubEnv("TRACKER_SYNC_MODE", "live");
+    api.mockClear();
+    const response = await withWorkspaceDb(acme.workspaceId, () =>
+      patchAsk(request, { params: Promise.resolve({ id: ask.id }) }, (task) =>
+        deferred.push(task),
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(deferred).toHaveLength(1);
+    await deferred[0]();
+    expect(
+      api.mock.calls.map(([, init]) => ({
+        token: new Headers(init?.headers).get("Authorization"),
+        variables: JSON.parse(String(init?.body)).variables,
+      })),
+    ).toEqual([
+      { token: "Bearer rotated-acme", variables: { id: "ENG-1" } },
+      { token: "Bearer access-second", variables: { id: "ENG-1" } },
+      {
+        token: "Bearer access-second",
+        variables: { id: "second-issue-id", stateId: "done-state" },
+      },
+    ]);
+
+    api.mockClear();
+    api.mockResolvedValueOnce(
+      Response.json({ errors: [{ message: "Issue not found" }] }),
+    );
+    await pushAskStatus(secondIssueUrl, "Done", acme.workspaceId);
+    expect(api).toHaveBeenCalledTimes(3);
+    expect(
+      new Headers(api.mock.calls[2][1]?.headers).get("Authorization"),
+    ).toBe("Bearer access-second");
+    vi.stubEnv("TRACKER_SYNC_MODE", "mock");
   });
 
   it("only lets a workspace admin disconnect their own connection", async () => {
