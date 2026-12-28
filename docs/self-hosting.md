@@ -79,7 +79,13 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
   pg_dump -U rigour -d rigour -Fc > "rigour-$(date -u +%F).dump"
 ```
 
-Test restoration into an **empty, isolated** staging database. Install pgvector on the staging server and use a restore role that can enable `vector` if the backup includes it. With the staging app stopped and its PostgreSQL service running:
+Test restoration into an **empty, isolated** staging database. Install pgvector on the staging server and use a restore role that can enable `vector` if the backup includes it. A single-database dump does not contain cluster roles. If `rigour_app` does not exist on the destination, run this as a database administrator before restoring, so `pg_restore` can replay the access grants:
+
+```sql
+CREATE ROLE rigour_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
+```
+
+Before starting the restored app, grant `rigour_app` with `SET TRUE` to the runtime login, as a database administrator. With the staging app stopped and its PostgreSQL service running:
 
 ```sh
 docker compose --env-file .env.production -f compose.production.yml exec -T postgres \
