@@ -1,6 +1,7 @@
 import { aiConfig } from "../ai/config";
 import { complete } from "../ai/llm";
 import { askKinds, askPriorities, askWaitingOnOptions } from "../asks";
+import { transcriptChunkLength } from "./transcript-limits";
 
 export type Line = { speaker: "you" | "them"; text: string };
 
@@ -17,8 +18,6 @@ export type Extracted = {
   feedback: { title: string; description: string }[];
 };
 
-// A local model's window holds about this much of a call.
-const chunkLength = 12_000;
 const maxItems = 10;
 const followUpDays = 3;
 
@@ -174,7 +173,10 @@ function chunks(lines: Line[]) {
   const parts = [""];
   for (const { speaker, text } of lines) {
     const line = `${speaker === "you" ? "You" : "Them"}: ${text}\n`;
-    if (parts.at(-1)!.length + line.length > chunkLength && parts.at(-1))
+    if (
+      parts.at(-1)!.length + line.length > transcriptChunkLength &&
+      parts.at(-1)
+    )
       parts.push("");
     parts[parts.length - 1] += line;
   }

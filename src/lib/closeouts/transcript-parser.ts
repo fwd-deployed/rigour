@@ -1,4 +1,5 @@
 import type { Line } from "./extract";
+import { maxTurnLength } from "./transcript-limits";
 
 const formats = ["txt", "md", "vtt", "srt"] as const;
 
@@ -28,14 +29,34 @@ function speaker(label: string): Line["speaker"] {
   return ownLabels.has(label.trim().toLowerCase()) ? "you" : "them";
 }
 
-function append(lines: Line[], line: string, continuation: boolean) {
-  const labeled = speakerLabel.exec(line.trim());
-  if (labeled)
-    lines.push({ speaker: speaker(labeled[1]), text: labeled[2].trim() });
-  else if (line.trim()) {
-    if (continuation && lines.length) lines.at(-1)!.text += ` ${line.trim()}`;
-    else lines.push({ speaker: "them", text: line.trim() });
+function addTurn(lines: Line[], speaker: Line["speaker"], text: string) {
+  while (text.length > maxTurnLength) {
+    const prefix = text.slice(0, maxTurnLength);
+    const space = prefix.lastIndexOf(" ");
+    const end =
+      space > 0
+        ? space
+        : /[\uD800-\uDBFF]$/.test(prefix)
+          ? maxTurnLength - 1
+          : maxTurnLength;
+    lines.push({ speaker, text: text.slice(0, end).trimEnd() });
+    text = text.slice(end).trimStart();
   }
+  if (text) lines.push({ speaker, text });
+}
+
+function append(lines: Line[], line: string, continuation: boolean) {
+  const text = line.trim();
+  if (!text) return;
+  const labeled = speakerLabel.exec(text);
+  if (labeled) {
+    addTurn(lines, speaker(labeled[1]), labeled[2].trim());
+    return;
+  }
+  const previous = continuation ? lines.at(-1) : undefined;
+  if (previous && previous.text.length + 1 + text.length <= maxTurnLength)
+    previous.text += ` ${text}`;
+  else addTurn(lines, previous?.speaker ?? "them", text);
 }
 
 function stripMarkdown(line: string) {
@@ -57,7 +78,7 @@ function cueLines(payload: string[], format: "vtt" | "srt") {
         )
         .trim();
       if (!text) continue;
-      if (index) lines.push({ speaker: speaker(parts[index - 1]), text });
+      if (index) addTurn(lines, speaker(parts[index - 1]), text);
       else append(lines, text, false);
     }
   } else {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { maxTurnLength } from "./transcript-limits";
 import {
   maxTranscriptLength,
   maxTranscriptLines,
@@ -29,6 +30,21 @@ describe("parseTranscript", () => {
     ).toEqual([
       { speaker: "you", text: "Let's begin." },
       { speaker: "them", text: "Sounds good." },
+    ]);
+  });
+
+  it("keeps wrapped and oversized turns within the extraction budget", () => {
+    const first = "a".repeat(maxTurnLength);
+    const wrapped = parseTranscript(
+      `You: ${first}\nAnd we will send the plan.`,
+    );
+    expect(wrapped).toEqual([
+      { speaker: "you", text: first },
+      { speaker: "you", text: "And we will send the plan." },
+    ]);
+    expect(parseTranscript(`Them: ${first}abc`)).toEqual([
+      { speaker: "them", text: first },
+      { speaker: "them", text: "abc" },
     ]);
   });
 
