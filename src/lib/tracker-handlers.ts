@@ -76,11 +76,12 @@ export async function postTrackerWebhook(
       return json({ error: "Invalid JSON." }, 400);
     }
     const item = adapter.completedItem(request.headers, payload);
-    let workspaceId: string | undefined;
+    let scope: Parameters<typeof completeLinkedAsks>[3];
     if (provider === "linear") {
       if (item?.externalAccountId) {
-        workspaceId = await findLinearWorkspace(item.externalAccountId);
+        const workspaceId = await findLinearWorkspace(item.externalAccountId);
         if (!workspaceId) return json({ completed: 0 });
+        scope = { workspaceId };
       } else if (
         (payload &&
           typeof payload === "object" &&
@@ -93,14 +94,20 @@ export async function postTrackerWebhook(
       const event = payload as InstallationPayload | null;
       const installationId = event?.installation?.id;
       if (installationId) {
-        workspaceId = await findInstallationWorkspace(String(installationId));
-        if (!workspaceId) return json({ completed: 0 });
-        await revokeAccess(
-          workspaceId,
-          request.headers.get("x-github-event"),
+        const workspaceId = await findInstallationWorkspace(
           String(installationId),
-          event,
         );
+        if (!workspaceId) return json({ completed: 0 });
+        scope = {
+          workspaceId,
+          revokeAccess: () =>
+            revokeAccess(
+              workspaceId,
+              request.headers.get("x-github-event"),
+              String(installationId),
+              event,
+            ),
+        };
       } else if (isHostedMode()) return json({ completed: 0 });
     }
     const deliveryHeader =
@@ -109,12 +116,7 @@ export async function postTrackerWebhook(
       request.headers.get(deliveryHeader) ||
       createHash("sha256").update(body).digest("hex");
     return json({
-      completed: await completeLinkedAsks(
-        adapter,
-        item,
-        deliveryId,
-        workspaceId,
-      ),
+      completed: await completeLinkedAsks(adapter, item, deliveryId, scope),
     });
   } catch (cause) {
     console.error(

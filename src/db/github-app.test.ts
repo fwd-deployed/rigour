@@ -144,12 +144,17 @@ describe.skipIf(!connectionString)("GitHub App", () => {
   async function deliver(
     payload: object,
     event = "pull_request",
+    deliveryId: string = randomUUID(),
   ): Promise<{ completed: number }> {
     const { path, body, headers } = githubRequest(payload, secret);
     const response = await postTrackerWebhook(
       new NextRequest(`http://localhost${path}`, {
         method: "POST",
-        headers: { ...headers, "X-GitHub-Event": event },
+        headers: {
+          ...headers,
+          "X-GitHub-Event": event,
+          "X-GitHub-Delivery": deliveryId,
+        },
         body,
       }),
       "github",
@@ -383,6 +388,19 @@ describe.skipIf(!connectionString)("GitHub App", () => {
       vi.stubGlobal("fetch", github.fetch);
       acmeInstall.repos["acme/private_app"] = files;
     }
+  });
+
+  it("ignores a redelivered removal once the repository is restored", async () => {
+    const removed = {
+      action: "removed",
+      installation: { id: 101 },
+      repositories_removed: [{ full_name: "acme/private_app" }],
+    };
+    const deliveryId = randomUUID();
+    await deliver(removed, "installation_repositories", deliveryId);
+    expect((await index(acme)).documents).toBe(2);
+    await deliver(removed, "installation_repositories", deliveryId);
+    expect(await chunks()).toHaveLength(2);
   });
 
   it("unlinks on disconnect and on uninstall", async () => {
