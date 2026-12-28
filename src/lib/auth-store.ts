@@ -96,35 +96,42 @@ export async function createHostedUser(input: NewUser, workspaceName: string) {
       .returning(publicFields);
     if (!user) return null;
 
-    const prefix = workspaceName
-      .normalize("NFKD")
-      .replace(/\p{Mark}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 48)
-      .replace(/^-|-$/g, "");
-    const [workspace] = await tx
-      .insert(workspaces)
-      .values({
-        name: workspaceName,
-        slug: `${prefix || "workspace"}-${randomUUID()}`,
-      })
-      .returning({
-        id: workspaces.id,
-        name: workspaces.name,
-        slug: workspaces.slug,
-      });
-    await tx.insert(workspaceMembers).values({
-      workspaceId: workspace.id,
-      userId: user.id,
-      role: "owner",
-    });
+    const workspace = await insertOwnedWorkspace(tx, user.id, workspaceName);
     return {
       user,
       workspace,
       token: await insertVerificationToken(tx, user.id),
     };
   });
+}
+
+export async function insertOwnedWorkspace(
+  db: AuthWriter,
+  userId: string,
+  workspaceName: string,
+) {
+  const prefix = workspaceName
+    .normalize("NFKD")
+    .replace(/\p{Mark}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 48)
+    .replace(/^-|-$/g, "");
+  const [workspace] = await db
+    .insert(workspaces)
+    .values({
+      name: workspaceName,
+      slug: `${prefix || "workspace"}-${randomUUID()}`,
+    })
+    .returning({
+      id: workspaces.id,
+      name: workspaces.name,
+      slug: workspaces.slug,
+    });
+  await db
+    .insert(workspaceMembers)
+    .values({ workspaceId: workspace.id, userId, role: "owner" });
+  return workspace;
 }
 
 export async function issueVerificationToken(email: string) {
@@ -317,7 +324,12 @@ export async function createSession(
             : eq(workspaceMembers.workspaceId, await getDefaultWorkspaceId(tx)),
         ),
       )
-      .orderBy(workspaceMembers.createdAt, workspaceMembers.id)
+      // Return to the workspace of the latest session, such as a joined team.
+      .orderBy(
+        sql`(select max(${sessions.createdAt}) from ${sessions} where ${sessions.userId} = ${users.id} and ${sessions.workspaceId} = ${workspaceMembers.workspaceId}) desc nulls last`,
+        workspaceMembers.createdAt,
+        workspaceMembers.id,
+      )
       .limit(1)
       .for("share", { of: users });
     return member ? insertSession(tx, userId, member.workspaceId) : null;

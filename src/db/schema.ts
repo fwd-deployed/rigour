@@ -166,6 +166,30 @@ export const passwordResetTokens = pgTable(
   (table) => [index("password_reset_tokens_user_idx").on(table.userId)],
 );
 
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text().notNull(),
+    providerSubject: text("provider_subject").notNull(),
+    email: text().notNull(),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    unique("user_identities_provider_subject_unique").on(
+      table.provider,
+      table.providerSubject,
+    ),
+    unique("user_identities_user_provider_unique").on(
+      table.userId,
+      table.provider,
+    ),
+  ],
+);
+
 export const workspaceInvites = pgTable(
   "workspace_invites",
   {

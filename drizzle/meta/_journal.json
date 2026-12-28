@@ -141,6 +141,13 @@
       "when": 1798449299402,
       "tag": "0019_team_invites_and_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798451011525,
+      "tag": "0020_user_identities",
+      "breakpoints": true
     }
   ]
 }

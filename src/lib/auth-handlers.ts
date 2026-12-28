@@ -111,14 +111,19 @@ async function credentials(request: NextRequest) {
   return { email, password, name, workspaceName: fields.workspaceName };
 }
 
+export function publicUrl(request: NextRequest, path: string) {
+  const url = new URL(path, process.env.APP_URL || request.nextUrl.origin);
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new Error("APP_URL must be an HTTP(S) URL.");
+  return url;
+}
+
 export function authLink(
   request: NextRequest,
   path: "/verify-email" | "/reset-password" | "/invite",
   token: string,
 ) {
-  const url = new URL(path, process.env.APP_URL || request.nextUrl.origin);
-  if (url.protocol !== "https:" && url.protocol !== "http:")
-    throw new Error("APP_URL must be an HTTP(S) URL.");
+  const url = publicUrl(request, path);
   url.searchParams.set("token", token);
   return url.href;
 }

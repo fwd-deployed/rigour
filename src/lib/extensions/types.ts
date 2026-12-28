@@ -36,7 +36,8 @@ export interface AiProviderExtension {
   recordUsage(workspaceId: string, usage: AiUsage): Promise<void>;
 }
 
-export type OAuthProvider = "slack" | "linear" | "github" | "google_calendar";
+export type OAuthProvider =
+  "slack" | "linear" | "github" | "google_calendar" | "google_signin";
 
 export type OAuthAppConfig = {
   clientId?: string;
