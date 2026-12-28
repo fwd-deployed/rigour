@@ -166,8 +166,15 @@
     {
       "idx": 23,
       "version": "7",
+      "when": 1798462890008,
+      "tag": "0023_index_approved_closeouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
       "when": 1798463000000,
-      "tag": "0023_desktop_auth_codes",
+      "tag": "0024_desktop_auth_codes",
       "breakpoints": true
     }
   ]

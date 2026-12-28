@@ -16,6 +16,8 @@ Rigour is a [Model Context Protocol](https://modelcontextprotocol.io) server, so
 
 Search checks current CRM records, including up to 200 open asks and 30 activities in scope, and returns up to eight matches from [indexed context](self-hosting.md#docs-and-repo-context). It reads deployment topology from live records rather than from its indexed copy. Indexed matches by meaning use the configured embeddings provider.
 
+If an admin enables [Index approved call summaries](web-call-closeouts.md#search-approved-summaries), closeout summaries approved from then on can appear as indexed results with `source: "meeting"` and a link to the account timeline. Raw transcripts are not indexed. Without the setting, approved summaries are still saved as timeline activities and can match as CRM records.
+
 The three tools that only read need the `read` scope; `create_ask` and `log_milestone` need `write`. A token without the scope gets a tool error and nothing is recorded.
 
 `create_ask` and `log_milestone` write immediately. Rigour has no approval step of its own for them, so keep your client's tool approval on. The other three tools are marked read-only.

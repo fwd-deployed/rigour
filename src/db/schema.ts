@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   customType,
   date,
@@ -112,6 +113,9 @@ export const workspaces = pgTable("workspaces", {
   id: uuid().defaultRandom().primaryKey(),
   name: text().notNull(),
   slug: text().notNull().unique(),
+  indexApprovedCloseouts: boolean("index_approved_closeouts")
+    .default(false)
+    .notNull(),
   ...timestamps(),
 });
 

@@ -57,6 +57,7 @@ Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspa
 
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
+- [Web Call Closeouts](docs/web-call-closeouts.md) — paste or upload a transcript and approve the extracted drafts.
 - [Integrations](docs/integrations.md) — set up the Slack app.
 - [MCP server](docs/mcp.md) — use Rigour from Cursor, Claude Code, and Devin.
 - [Going live](docs/self-hosting.md#going-live) — replace the mocked integrations with real ones.

@@ -15,6 +15,7 @@ const labels: Record<string, string> = {
   markdown: "Markdown",
   deployment: "Deployment topology",
   slack: "Slack",
+  meeting: "Meeting",
 };
 
 type Result = {
