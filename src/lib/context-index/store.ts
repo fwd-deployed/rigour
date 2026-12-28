@@ -6,6 +6,7 @@ import {
 } from "@/db/workspaces";
 import {
   accounts,
+  activities,
   contextChunks,
   contextSources,
   deployments,
@@ -24,6 +25,52 @@ export const indexedSources = ["github", "markdown", "deployment"];
 type Database = WorkspaceDb;
 type Executor =
   Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export async function removeIndexedCallSummary(
+  db: Executor,
+  activityId: string,
+) {
+  const removed = await db
+    .delete(contextChunks)
+    .where(
+      and(
+        eq(contextChunks.source, "meeting"),
+        eq(contextChunks.sourceId, activityId),
+      ),
+    );
+  return Boolean(removed.rowCount);
+}
+
+export async function indexCallSummary(
+  db: Executor,
+  activity: Pick<
+    typeof activities.$inferSelect,
+    "id" | "workspaceId" | "accountId" | "useCaseId" | "summary"
+  >,
+) {
+  const { id: sourceId, workspaceId, accountId, useCaseId, summary } = activity;
+  const [title, ...body] = summary.split("\n\n");
+  const sourceUrl = `/accounts/${accountId}?tab=activity`;
+  const chunks = body.length
+    ? chunkDocument({ sourceId, sourceUrl, title, text: body.join("\n\n") })
+    : [title];
+  if (!chunks.length) return;
+  const { model, vectors } = await embedTexts(chunks);
+  await db.insert(contextChunks).values(
+    chunks.map((content, chunkIndex) => ({
+      workspaceId,
+      accountId,
+      useCaseId,
+      source: "meeting",
+      sourceId,
+      sourceUrl,
+      content,
+      chunkIndex,
+      embedding: vectors[chunkIndex],
+      embeddingModel: vectors[chunkIndex] ? model : null,
+    })),
+  );
+}
 
 type Unit = {
   source: "github" | "markdown" | "deployment";
@@ -367,7 +414,7 @@ export async function listContextSources(accountId: string) {
         .where(
           and(
             eq(contextChunks.accountId, accountId),
-            inArray(contextChunks.source, indexedSources),
+            inArray(contextChunks.source, [...indexedSources, "meeting"]),
           ),
         )
         .groupBy(contextChunks.source)

@@ -5,11 +5,14 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { PUT as putCloseoutSettings } from "@/app/api/settings/closeouts/route";
+import { patchActivity, removeActivity } from "@/lib/activity-handlers";
 import { twoLines } from "@/lib/agent/agent";
 import * as llm from "@/lib/ai/llm";
 import { extractCall, parseReply } from "@/lib/closeouts/extract";
 import { postCloseout, postItemReview } from "@/lib/closeouts/handlers";
 import { pendingCloseouts } from "@/lib/closeouts/store";
+import { searchContext } from "@/lib/context-search";
 import { postLiveQuery } from "@/lib/live/handlers";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
@@ -25,6 +28,7 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let accountId: string;
   let useCaseId: string;
+  let userId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
@@ -39,6 +43,11 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("LLM_PROVIDER", "mock");
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
+    [{ id: userId }] = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .orderBy(schema.users.id)
+      .limit(1);
     [{ id: accountId }] = await db
       .select()
       .from(schema.accounts)
@@ -57,14 +66,18 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     await admin?.end();
   });
 
-  async function request(url: string, body: object, signedIn = true) {
-    const [user] = await db.select().from(schema.users);
+  async function request(
+    url: string,
+    body: object,
+    signedIn = true,
+    method = "POST",
+  ) {
     return new NextRequest(`http://localhost${url}`, {
-      method: "POST",
+      method,
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          Cookie: await sessionCookie(db, user.id),
+          Cookie: await sessionCookie(db, userId),
         }),
       },
       body: JSON.stringify(body),
@@ -189,6 +202,106 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     vi.stubEnv("LLM_PROVIDER", "mock");
     const [pending] = await pendingCloseouts();
     expect((await review(pending.items[0].id, "approve")).status).toBe(200);
+  });
+
+  it("indexes only call summaries approved while the workspace opts in", async () => {
+    const query = "xylophone";
+    const lookup = () => searchContext({ query, accountId, useCaseId });
+    const meetingChunks = () =>
+      db
+        .select()
+        .from(schema.contextChunks)
+        .where(eq(schema.contextChunks.source, "meeting"));
+    const draft = async (title: string) => {
+      const response = await closeout({ title, lines });
+      expect(response.status).toBe(201);
+      const { id } = await response.json();
+      const [call, ask] = await db
+        .select()
+        .from(schema.closeoutItems)
+        .where(eq(schema.closeoutItems.closeoutId, id))
+        .orderBy(schema.closeoutItems.position);
+      return { call, ask };
+    };
+    const settings = async (value: unknown, signedIn = true) =>
+      putCloseoutSettings(
+        await request(
+          "/api/settings/closeouts",
+          { indexApprovedCloseouts: value },
+          signedIn,
+          "PUT",
+        ),
+      );
+
+    const [{ indexApprovedCloseouts }] = await db
+      .select()
+      .from(schema.workspaces);
+    expect(indexApprovedCloseouts).toBe(false);
+    const off = await draft("Xylophone off");
+    expect((await review(off.call.id, "approve")).status).toBe(200);
+    expect(await lookup()).toEqual([]);
+    expect(await meetingChunks()).toEqual([]);
+    expect((await settings(true, false)).status).toBe(401);
+    expect((await settings(true)).status).toBe(403);
+    await sessionCookie(db, userId, "admin");
+    expect((await settings("true")).status).toBe(400);
+    expect((await settings(true)).status).toBe(200);
+
+    try {
+      const dismissed = await draft("Xylophone dismissed");
+      expect((await review(dismissed.call.id, "dismiss")).status).toBe(200);
+      const on = await draft("Xylophone on");
+      expect((await review(on.ask.id, "approve")).status).toBe(200);
+      expect(await lookup()).toEqual([]);
+      expect((await review(on.call.id, "approve")).status).toBe(200);
+      expect((await review(on.call.id, "approve")).status).toBe(409);
+      const chunks = await meetingChunks();
+      expect(chunks).toHaveLength(1);
+      expect(chunks[0]).toMatchObject({
+        accountId,
+        useCaseId,
+        embeddingModel: expect.stringMatching(/^mock:/),
+      });
+      expect(chunks[0].content).toBe(on.call.body.summary);
+      expect(await lookup()).toEqual([
+        expect.objectContaining({
+          source: "meeting",
+          content: on.call.body.summary,
+        }),
+      ]);
+    } finally {
+      expect((await settings(false)).status).toBe(200);
+      await sessionCookie(db, userId, "member");
+    }
+
+    const [indexed] = await meetingChunks();
+    const context = { params: Promise.resolve({ id: indexed.sourceId }) };
+    const activityUrl = `/api/activities/${indexed.sourceId}`;
+    const edited = "Updated closeout: gamelan rollout.";
+    const editedLookup = () =>
+      searchContext({ query: "gamelan", accountId, useCaseId });
+    expect(
+      (
+        await patchActivity(
+          await request(activityUrl, { summary: edited }, true, "PATCH"),
+          context,
+        )
+      ).status,
+    ).toBe(200);
+    expect(await lookup()).toEqual([]);
+    expect(await editedLookup()).toEqual([
+      expect.objectContaining({ source: "meeting", content: edited }),
+    ]);
+    expect(
+      (
+        await removeActivity(
+          await request(activityUrl, {}, true, "DELETE"),
+          context,
+        )
+      ).status,
+    ).toBe(204);
+    expect(await editedLookup()).toEqual([]);
+    expect(await meetingChunks()).toEqual([]);
   });
 
   it("dates a retried call by when it ended", async () => {
