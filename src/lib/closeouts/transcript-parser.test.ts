@@ -48,6 +48,17 @@ describe("parseTranscript", () => {
     ]);
   });
 
+  it("strips underscore emphasis without changing identifiers", () => {
+    expect(
+      parseTranscript(
+        "_You:_ Check retry_max_count and __retry_min_count__.",
+        "call.md",
+      ),
+    ).toEqual([
+      { speaker: "you", text: "Check retry_max_count and retry_min_count." },
+    ]);
+  });
+
   it("extracts VTT voices and only retains spoken text", () => {
     const vtt = [
       "\uFEFFWEBVTT - exported\nKind: captions",

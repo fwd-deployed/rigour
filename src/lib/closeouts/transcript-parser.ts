@@ -62,7 +62,11 @@ function append(lines: Line[], line: string, continuation: boolean) {
 function stripMarkdown(line: string) {
   return line
     .replace(/^\s*(?:#{1,6}\s+|>\s*|[-+*]\s+|\d+\.\s+)/, "")
-    .replace(/(\*\*|__|\*|_|\x60)(\S(?:.*?\S)?)\1/g, "$2");
+    .replace(/(\*\*|\*|\x60)(\S(?:.*?\S)?)\1/g, "$2")
+    .replace(
+      /(?<![\p{L}\p{N}_])(__?)([^\s_](?:.*?[^\s_])?)\1(?![\p{L}\p{N}_])/gu,
+      "$2",
+    );
 }
 
 function cueLines(payload: string[], format: "vtt" | "srt") {
