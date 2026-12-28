@@ -42,6 +42,7 @@ describe.skipIf(!connectionString)("Desktop PKCE auth (Postgres)", () => {
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
     vi.spyOn(pools, "getSystemDb").mockReturnValue(db);
+    vi.spyOn(pools, "getDb").mockReturnValue(db);
   }, 15000);
 
   beforeEach(async () => {

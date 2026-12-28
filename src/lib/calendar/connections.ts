@@ -61,6 +61,7 @@ export async function connectCalendar(
       ),
     );
   await stopCalendarSyncs(db);
+  return id;
 }
 
 export async function disconnectCalendar(db: WorkspaceDb, id: string) {

@@ -23,6 +23,7 @@ import {
   getSlackConnection,
 } from "./slack-store";
 import { decryptToken, encryptToken } from "./token-encryption";
+import { recordAuditEvent } from "./audit";
 
 export const slackScopes = [
   "app_mentions:read",
@@ -150,7 +151,7 @@ async function saveSlackToken(
   workspaceId: string,
   { token, authType, teamId, scopes, refreshToken, expiresAt }: Installation,
 ) {
-  await withWorkspaceDb(workspaceId, () =>
+  return withWorkspaceDb(workspaceId, () =>
     saveConnection({
       provider: "slack",
       externalAccountId: teamId,
@@ -165,17 +166,24 @@ async function saveSlackToken(
 }
 
 export function postSlackConnection(request: NextRequest) {
-  return authenticated(request, async (workspaceId) => {
+  return authenticated(request, async (workspaceId, user) => {
     const body = await readBody(request);
     if (body instanceof Response) return body;
     const token = typeof body.token === "string" ? body.token.trim() : "";
     if (!/^xoxb-[\w-]{10,250}$/.test(token))
       return error("Enter a Slack bot token (it starts with xoxb-).", 400);
     const identity = await slackApi<{ team_id: string }>("auth.test", token);
-    await saveSlackToken(workspaceId, {
+    const id = await saveSlackToken(workspaceId, {
       token,
       authType: "api_token",
       teamId: identity.team_id,
+    });
+    await recordAuditEvent({
+      action: "integration.connected",
+      workspaceId,
+      actorId: user.id,
+      target: id,
+      metadata: { provider: "slack" },
     });
     return json({ ok: true }, 201);
   });
@@ -186,11 +194,17 @@ type Item = { params: Promise<{ id: string }> };
 function withId(
   request: NextRequest,
   context: Item,
-  action: (id: string, workspaceId: string) => Promise<Response>,
+  action: (
+    id: string,
+    workspaceId: string,
+    user: SessionUser,
+  ) => Promise<Response>,
 ) {
-  return authenticated(request, async (workspaceId) => {
+  return authenticated(request, async (workspaceId, user) => {
     const { id } = await context.params;
-    return isUuid(id) ? action(id, workspaceId) : error("Invalid ID.", 400);
+    return isUuid(id)
+      ? action(id, workspaceId, user)
+      : error("Invalid ID.", 400);
   });
 }
 
@@ -205,10 +219,19 @@ function enqueueSlackSync(db: WorkspaceDb, mappingId: string) {
 }
 
 export function deleteConnection(request: NextRequest, context: Item) {
-  return withId(request, context, async (id) =>
-    (await deleteSlackConnection(id))
-      ? new NextResponse(null, { status: 204, headers })
-      : error("Connection not found.", 404),
+  return withId(request, context, (id, workspaceId, user) =>
+    withWorkspaceDb(workspaceId, async () => {
+      if (!(await deleteSlackConnection(id)))
+        return error("Connection not found.", 404);
+      await recordAuditEvent({
+        action: "integration.disconnected",
+        workspaceId,
+        actorId: user.id,
+        target: id,
+        metadata: { provider: "slack" },
+      });
+      return new NextResponse(null, { status: 204, headers });
+    }),
   );
 }
 
@@ -376,7 +399,7 @@ export function finishSlackOAuth(request: NextRequest) {
       // An expiring token without a way to refresh it would stop working.
       if (result.expires_in && !result.refresh_token)
         return finish(request, "failed");
-      await saveSlackToken(workspaceId, {
+      const id = await saveSlackToken(workspaceId, {
         token: result.access_token,
         authType: "oauth",
         teamId: result.team.id,
@@ -385,6 +408,13 @@ export function finishSlackOAuth(request: NextRequest) {
         expiresAt: result.expires_in
           ? new Date(Date.now() + result.expires_in * 1000)
           : undefined,
+      });
+      await recordAuditEvent({
+        action: "integration.connected",
+        workspaceId,
+        actorId: user.id,
+        target: id,
+        metadata: { provider: "slack" },
       });
       return finish(request, "connected");
     } catch {

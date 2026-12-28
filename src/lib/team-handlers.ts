@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { workspaceRole } from "@/db/schema";
 import { isUuid } from "./accounts";
+import { recordAuditEvent } from "./audit";
 import {
   hashPassword,
   isOpaqueToken,
@@ -86,6 +87,13 @@ export async function postInvite(request: NextRequest) {
     });
     if (result.status === "already_member")
       return error("This person is already a workspace member.", 409);
+    await recordAuditEvent({
+      action: "team.invite_created",
+      workspaceId: user.workspaceId,
+      actorId: user.id,
+      target: result.invite.id,
+      metadata: { role },
+    });
     try {
       await sendWorkspaceInviteEmail({
         to: email,
@@ -115,9 +123,15 @@ export async function deleteInvite(
     if (!auth.ok) return auth.response;
     const { id } = await context.params;
     if (!isUuid(id)) return error("Invalid invitation ID.", 400);
-    return (await revokeWorkspaceInvite(auth.user.workspaceId, id))
-      ? json({ ok: true })
-      : invalidInvite();
+    if (!(await revokeWorkspaceInvite(auth.user.workspaceId, id)))
+      return invalidInvite();
+    await recordAuditEvent({
+      action: "team.invite_revoked",
+      workspaceId: auth.user.workspaceId,
+      actorId: auth.user.id,
+      target: id,
+    });
+    return json({ ok: true });
   } catch {
     return unavailable();
   }
@@ -141,10 +155,12 @@ async function changeMember(
       targetUserId,
     };
     let status;
+    let newRole: WorkspaceRole | undefined;
     if (update) {
       const fields = await jsonFields(request);
       if (fields instanceof Response) return fields;
       if (!isRole(fields.role)) return error("Choose a valid role.", 400);
+      newRole = fields.role;
       status = await updateWorkspaceMemberRole({
         ...target,
         newRole: fields.role,
@@ -158,6 +174,13 @@ async function changeMember(
       return error("The workspace must have at least one owner.", 409);
     if (status === "not_found")
       return error("Workspace member not found.", 404);
+    await recordAuditEvent({
+      action: update ? "team.member_role_updated" : "team.member_removed",
+      workspaceId: target.workspaceId,
+      actorId: target.actorUserId,
+      target: targetUserId,
+      metadata: newRole ? { role: newRole } : undefined,
+    });
     return json({ ok: true });
   } catch {
     return unavailable();
@@ -217,6 +240,11 @@ export async function postAcceptInvite(request: NextRequest) {
     if (result.status === "needs_account")
       return error("Enter your name and password to continue.", 400);
     if (result.status === "seat_limit") return error(result.reason, 403);
+    await recordAuditEvent({
+      action: "team.invite_accepted",
+      workspaceId: result.workspaceId,
+      actorId: result.user.id,
+    });
     const response = json({ ok: true, workspaceId: result.workspaceId });
     response.cookies.set(
       SESSION_COOKIE,

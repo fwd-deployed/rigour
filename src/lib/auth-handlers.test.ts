@@ -31,6 +31,7 @@ const { createFirstUser, findUserForLogin, findSessionUser } = store;
 const sendVerificationEmail = vi.hoisted(() => vi.fn());
 const sendPasswordResetEmail = vi.hoisted(() => vi.fn());
 vi.mock("./auth-store", () => store);
+vi.mock("./audit", () => ({ recordAuditEvent: vi.fn() }));
 vi.mock("./email", () => ({ sendVerificationEmail, sendPasswordResetEmail }));
 
 const user = {

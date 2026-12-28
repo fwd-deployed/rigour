@@ -13,6 +13,7 @@ import { readJson } from "./integration-adapter";
 import { requireWorkspaceRole } from "./rbac";
 import { appOrigin } from "./slack-handlers";
 import { decryptToken, encryptToken } from "./token-encryption";
+import { recordAuditEvent } from "./audit";
 
 const stateCookie = "rigour_github_state";
 const stateContext = "github_app_state";
@@ -168,7 +169,14 @@ export function finishGitHubInstall(request: NextRequest) {
       const app = await installableApp();
       if (!app || !(await ownsInstallation(app, code, installationId)))
         return finish(request, "failed");
-      await saveInstallation(user.workspaceId, installationId);
+      const id = await saveInstallation(user.workspaceId, installationId);
+      await recordAuditEvent({
+        action: "integration.connected",
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        target: id,
+        metadata: { provider: "github" },
+      });
       return finish(request, "connected");
     } catch (cause) {
       console.error(
@@ -184,11 +192,18 @@ export function deleteGitHubInstallation(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  return authenticated(request, async ({ workspaceId }) => {
+  return authenticated(request, async ({ workspaceId, id: actorId }) => {
     const { id } = await context.params;
     if (!isUuid(id)) return error("Invalid ID.", 400);
-    return (await withWorkspaceDb(workspaceId, () => removeInstallation(id)))
-      ? new NextResponse(null, { status: 204, headers })
-      : error("Installation not found.", 404);
+    if (!(await withWorkspaceDb(workspaceId, () => removeInstallation(id))))
+      return error("Installation not found.", 404);
+    await recordAuditEvent({
+      action: "integration.disconnected",
+      workspaceId,
+      actorId,
+      target: id,
+      metadata: { provider: "github" },
+    });
+    return new NextResponse(null, { status: 204, headers });
   });
 }

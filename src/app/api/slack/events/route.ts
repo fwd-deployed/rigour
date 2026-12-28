@@ -1,6 +1,4 @@
-import type { NextRequest } from "next/server";
+import { rateLimited } from "@/lib/rate-limit";
 import { postSlackEvent } from "@/lib/slack-handlers";
 
-export function POST(request: NextRequest) {
-  return postSlackEvent(request);
-}
+export const POST = rateLimited("slack/events", "webhook", postSlackEvent);

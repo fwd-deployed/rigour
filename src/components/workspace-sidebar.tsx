@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -38,6 +39,7 @@ export const workspaceLinks = [
     icon: IntegrationsPixelIcon,
   },
   { href: "/settings/team", label: "Team", icon: TeamPixelIcon },
+  { href: "/settings/audit", label: "Audit", icon: ShieldCheck },
 ];
 
 export function isWithin(pathname: string, href: string) {
@@ -46,10 +48,12 @@ export function isWithin(pathname: string, href: string) {
 
 export function WorkspaceSidebar({
   canEdit,
+  canViewAudit = false,
   user,
   initialTheme = "light",
 }: {
   canEdit: boolean;
+  canViewAudit?: boolean;
   user: WorkspaceUser;
   initialTheme?: Theme;
 }) {
@@ -66,6 +70,7 @@ export function WorkspaceSidebar({
         className="mt-3 grid grid-cols-2 gap-1 md:grid-cols-1"
       >
         {workspaceLinks.map(({ href, label, icon: Icon }) => {
+          if (href === "/settings/audit" && !canViewAudit) return null;
           const exact = pathname === href;
           const active = isWithin(pathname, href);
           return (

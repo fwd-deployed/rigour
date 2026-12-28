@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 
 export const user = {
@@ -12,6 +13,15 @@ export async function fillCredentials(page: Page) {
 }
 
 export async function signIn(page: Page) {
+  const clientIp = `2001:db8::${randomBytes(2).toString("hex")}:${randomBytes(2).toString("hex")}`;
+  await page.route(
+    "**/api/auth/login",
+    (route) =>
+      route.continue({
+        headers: { ...route.request().headers(), "x-real-ip": clientIp },
+      }),
+    { times: 1 },
+  );
   await page.goto("/login");
   await fillCredentials(page);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

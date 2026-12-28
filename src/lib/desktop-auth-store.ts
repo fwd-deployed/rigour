@@ -73,7 +73,7 @@ export async function issueDesktopAuthCode(
 export async function exchangeDesktopAuthCode(
   code: string,
   codeVerifier: string,
-): Promise<{ user: WorkspaceUser; token: string } | null> {
+): Promise<{ user: WorkspaceUser; workspaceId: string; token: string } | null> {
   if (!isOpaqueToken(code) || !isValidCodeVerifier(codeVerifier)) return null;
   const codeHash = hashOpaqueToken(code);
   const candidateChallenge = computeCodeChallenge(codeVerifier);
@@ -127,6 +127,7 @@ export async function exchangeDesktopAuthCode(
     const token = await insertSession(tx, member.id, member.workspaceId);
     return {
       user: { id: member.id, name: member.name, email: member.email },
+      workspaceId: member.workspaceId,
       token,
     };
   });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "./audit";
 import { SESSION_COOKIE, SESSION_TTL } from "./auth";
 import { cookieOptions, jsonFields, publicUrl } from "./auth-handlers";
 import {
@@ -144,11 +145,21 @@ export async function exchangeDesktopAuth(request: NextRequest) {
   try {
     const result = await exchangeDesktopAuthCode(code, codeVerifier);
     if (!result) {
+      await recordAuditEvent({
+        action: "auth.login_failed",
+        metadata: { provider: "desktop" },
+      });
       return json(
         { error: "Desktop sign-in expired or was invalid. Try again." },
         401,
       );
     }
+    await recordAuditEvent({
+      action: "auth.login",
+      workspaceId: result.workspaceId,
+      actorId: result.user.id,
+      metadata: { provider: "desktop" },
+    });
     const response = json({ user: result.user }, 200);
     response.cookies.set(
       SESSION_COOKIE,

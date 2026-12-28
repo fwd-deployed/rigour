@@ -38,6 +38,7 @@ vi.mock("./team-store", () => ({
 }));
 vi.mock("./email", () => ({ sendWorkspaceInviteEmail: vi.fn() }));
 vi.mock("./session");
+vi.mock("./audit", () => ({ recordAuditEvent: vi.fn() }));
 
 const userId = "7269676f-7572-4000-8000-000000000001";
 const actor: Omit<SessionUser, "role"> = {

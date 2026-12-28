@@ -77,6 +77,7 @@ describe("open-source defaults", () => {
     expect(await getExtensions().settingsNav.items("w")).toEqual([
       { label: "Integrations", href: "/integrations" },
       { label: "Team", href: "/settings/team" },
+      { label: "Audit", href: "/settings/audit" },
     ]);
   });
 });

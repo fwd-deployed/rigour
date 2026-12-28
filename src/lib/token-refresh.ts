@@ -108,14 +108,18 @@ function accessToken(connection: Connection) {
   );
 }
 
-// Null when another process holds the lock.
-async function refreshLocked(db: WorkspaceDb, id: string) {
+export async function tryLockTokenRefresh(db: WorkspaceDb, id: string) {
   const {
     rows: [lock],
   } = await db.execute<{ locked: boolean }>(
     sql`SELECT pg_try_advisory_xact_lock(hashtextextended(${`token-refresh:${id}`}, 0)) AS locked`,
   );
-  if (!lock.locked) return null;
+  return lock.locked;
+}
+
+// Null when another process holds the lock.
+async function refreshLocked(db: WorkspaceDb, id: string) {
+  if (!(await tryLockTokenRefresh(db, id))) return null;
   const connection = await findConnection(db, id);
   if (!connection) return { token: undefined };
   if (isFresh(connection)) return { token: accessToken(connection) };

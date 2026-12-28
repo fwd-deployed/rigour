@@ -9,6 +9,8 @@ import {
 } from "./desktop-auth-handlers";
 import { computeCodeChallenge } from "./desktop-auth-store";
 
+vi.mock("./audit", () => ({ recordAuditEvent: vi.fn() }));
+
 const authStore = vi.hoisted(() => ({
   findSessionUser: vi.fn(),
 }));
@@ -143,6 +145,7 @@ describe("desktop PKCE auth handlers", () => {
     const newSession = createOpaqueToken();
     desktopStore.exchangeDesktopAuthCode.mockResolvedValue({
       user,
+      workspaceId: sessionUser.workspaceId,
       token: newSession,
     });
 
