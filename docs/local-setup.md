@@ -22,7 +22,7 @@ cp .env.example .env
 
 Run the remaining commands from the repository root. Copy [`.env.example`](../.env.example) only on first setup so you don't overwrite local settings. Its `DATABASE_URL` points to the Compose database on `localhost:5432`. The example credentials are for local development only. Keep `.env` out of Git.
 
-Sessions are stored in PostgreSQL, survive app restarts, and expire after seven days. Upgrading from signed session cookies requires signing in again; `SESSION_SECRET` is no longer used.
+Sessions are stored in PostgreSQL, survive app restarts, and expire after seven days. Upgrading from signed session cookies requires signing in again. `SESSION_SECRET` does not sign sessions but is required at [production startup](self-hosting.md#startup-guardrails).
 
 ## 2. Start PostgreSQL
 
@@ -61,15 +61,7 @@ With `DATABASE_URL` configured in your shell or a Next.js environment file such 
 
 1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created.
 2. Open the [Command Center](http://localhost:3000/). Without a valid session, the workspace redirects to [http://localhost:3000/login](http://localhost:3000/login).
-3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) to make a public `GET` request. It does not require a session.
-
-| HTTP response | JSON `database`  | Meaning                                                           |
-| ------------- | ---------------- | ----------------------------------------------------------------- |
-| `200`         | `connected`      | PostgreSQL answered `SELECT 1`.                                   |
-| `200`         | `not_configured` | No `DATABASE_URL` is set. Sign-in requires a configured database. |
-| `503`         | `error`          | A configured database could not be reached or failed the probe.   |
-
-A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
+3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) to verify the web process is serving requests. [http://localhost:3000/api/ready](http://localhost:3000/api/ready) should return HTTP 200 when the database, migrations, and background worker are ready. Neither route requires a session. See [probe details](self-hosting.md#liveness-and-readiness-probes).
 
 Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team when self-hosting.
 

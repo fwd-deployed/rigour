@@ -183,6 +183,13 @@
       "when": 1798463100000,
       "tag": "0025_audit_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798466630036,
+      "tag": "0026_worker_heartbeat",
+      "breakpoints": true
     }
   ]
 }

@@ -4,20 +4,20 @@ import { Activity, Database, Layers3, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import type { HealthResponse } from "@/lib/health";
+import type { DatabaseStatus, ReadinessResponse } from "@/lib/health";
 
-type Probe = HealthResponse["database"] | "checking";
+type Probe = DatabaseStatus | "checking";
 
 const databaseStates = {
   checking: {
     label: "Checking",
     variant: "outline",
-    detail: "Contacting the health endpoint.",
+    detail: "Contacting the readiness endpoint.",
   },
   connected: {
     label: "Connected",
     variant: "success",
-    detail: "PostgreSQL responded to the health check.",
+    detail: "PostgreSQL responded to the readiness check.",
   },
   not_configured: {
     label: "Not configured",
@@ -27,17 +27,16 @@ const databaseStates = {
   error: {
     label: "Unavailable",
     variant: "danger",
-    detail: "The database or health endpoint did not respond as expected.",
+    detail: "The database or readiness endpoint did not respond as expected.",
   },
 } as const;
 
-async function probeDatabase(
-  signal?: AbortSignal,
-): Promise<HealthResponse["database"]> {
+async function probeDatabase(signal?: AbortSignal): Promise<DatabaseStatus> {
   try {
-    const response = await fetch("/api/health", { cache: "no-store", signal });
-    if (!response.ok) return "error";
-    const { database } = (await response.json()) as HealthResponse;
+    const response = await fetch("/api/ready", { cache: "no-store", signal });
+    const {
+      checks: { database },
+    } = (await response.json()) as ReadinessResponse;
     return database === "connected" || database === "not_configured"
       ? database
       : "error";

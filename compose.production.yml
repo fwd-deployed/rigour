@@ -44,8 +44,12 @@ services:
       target: runtime
     restart: unless-stopped
     environment: &rigour_environment
+      NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_HEARTBEAT_MAX_AGE_SECONDS: ${WORKER_HEARTBEAT_MAX_AGE_SECONDS:-30}
       RIGOUR_DEPLOYMENT_MODE: ${RIGOUR_DEPLOYMENT_MODE:-self_hosted}
       APP_URL: ${APP_URL:?Set APP_URL}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
@@ -136,6 +140,8 @@ services:
       context: .
       target: build
     environment:
+      NODE_ENV: production
+      RIGOUR_DEPLOYMENT_MODE: ${RIGOUR_DEPLOYMENT_MODE:-self_hosted}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}

@@ -34,6 +34,16 @@ Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, P
 
 ## Quick start
 
+### Hosted
+
+Open your hosted Rigour instance and go to `/signup`. Create a workspace with your work email, verify your address, then sign in at `/login`. If you were invited to an existing workspace, follow the invitation link instead. No local installation is needed.
+
+### Self-Hosted
+
+For production, follow the [Docker Compose deployment guide](docs/self-hosting.md#production-docker-compose) to configure secrets, apply migrations, and start and verify the web app and worker. Keep the instance private until you create the first owner at `/signup`.
+
+For a local trial, run the open-source app with PostgreSQL on your own machine.
+
 With Git, Node.js 24, npm, and Docker with Compose installed:
 
 **Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.

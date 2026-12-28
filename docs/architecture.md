@@ -14,7 +14,7 @@ flowchart LR
         Export["Status export server action"]
         Session["Session verification and user lookup"]
         Queries["Record stores and read models"]
-        Health["GET /api/health — Node.js route"]
+        Ready["GET /api/ready — Node.js route"]
         Db["Drizzle ORM and separate pg pools"]
         subgraph Context["Integration ingestion and context retrieval"]
             Connections["Integration store"]
@@ -27,7 +27,7 @@ flowchart LR
     Browser --> Pages
     Browser -->|"Search, create, update, delete"| Api
     Browser -->|"Export Status"| Export
-    Browser -->|"Direct health probe"| Health
+    Browser -->|"Direct readiness probe"| Ready
     Api --> Search
     Access --> Session
     Access --> Db
@@ -42,7 +42,7 @@ flowchart LR
     Connections -->|"Encrypt and decrypt tokens"| Tokens
     Connections -->|"Credentials and sync cursors"| Db
     Search -->|"Vector distance and full-text ranking"| Db
-    Health -->|"getSystemDb()"| Db
+    Ready -->|"Runtime pool"| Db
     Db -->|"Workspace transactions and system queries"| Postgres
 ```
 
@@ -84,17 +84,9 @@ Account DELETE archives rather than deleting the row. Activity entries can link 
 
 **Export Status** on an account or use case overview calls the authenticated [status export server action](../src/lib/status-export-action.ts), not a public export API. It reads the selected record, scoped asks, open follow-ups, and the five most recent activity entries. The account report also includes its use cases. Both status reports and the feedback digest can be previewed, copied, or downloaded as `.md` in the browser.
 
-### Health check
+### Health and readiness checks
 
-The public [`GET /api/health` handler](../src/app/api/health/route.ts) uses [`getSystemDb()`](../src/db/index.ts), which creates a separate `pg` pool lazily using `DATABASE_MIGRATION_URL` or falling back to `DATABASE_URL`. The production Compose app healthcheck calls the route directly.
-
-| System connection and probe result | HTTP  | JSON `status` | JSON `database`  |
-| ---------------------------------- | ----- | ------------- | ---------------- |
-| No connection string               | `200` | `ok`          | `not_configured` |
-| `SELECT 1` succeeds                | `200` | `ok`          | `connected`      |
-| Connection or query fails          | `503` | `error`       | `error`          |
-
-The response is not cached and also includes the app name, package version, and timestamp. The probe does not read any CRM tables, so it can report `connected` before migrations are applied.
+The production Compose healthcheck calls [`GET /api/health`](../src/app/api/health/route.ts) to check web process liveness without contacting PostgreSQL. [`GET /api/ready`](../src/app/api/ready/route.ts) runs every check on the runtime connection. See [liveness and readiness probes](self-hosting.md#liveness-and-readiness-probes) for the response contract.
 
 ## Roles & Permissions
 

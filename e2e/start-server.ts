@@ -117,10 +117,12 @@ async function main() {
       mock.once("error", reject);
       mock.listen(mockPort, "127.0.0.1", resolve);
     });
-    const env = {
+    const env: NodeJS.ProcessEnv = {
       ...process.env,
+      NODE_ENV: "production",
       DATABASE_URL: url.href,
       DATABASE_MIGRATION_URL: url.href,
+      SESSION_SECRET: randomBytes(32).toString("hex"),
       RIGOUR_DEPLOYMENT_MODE: hosted ? "hosted" : "self_hosted",
       EMAIL_PROVIDER: "console",
       APP_URL: origin,

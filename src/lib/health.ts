@@ -1,9 +1,20 @@
 export type DatabaseStatus = "connected" | "not_configured" | "error";
 
 export type HealthResponse = {
-  status: "ok" | "error";
+  status: "ok";
   app: "rigour";
   version: string;
-  database: DatabaseStatus;
   timestamp: string;
+};
+
+type CheckFailure = "error" | "skipped";
+
+export type ReadinessResponse = Omit<HealthResponse, "status"> & {
+  status: "ok" | "error";
+  checks: {
+    database: DatabaseStatus;
+    pgvector: "installed" | "missing" | CheckFailure;
+    migrations: "applied" | "pending" | CheckFailure;
+    worker: "fresh" | "missing" | "stale" | CheckFailure;
+  };
 };
