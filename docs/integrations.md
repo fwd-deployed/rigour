@@ -1,8 +1,8 @@
 # Integrations
 
-## Slack
+Slack, Linear, Google Calendar, and GitHub App connections need [integration encryption](self-hosting.md#security--key-rotation). Configure the same keyring (or single `INTEGRATION_ENCRYPTION_KEY`) on the web app and worker.
 
-Set `INTEGRATION_ENCRYPTION_KEY` (`openssl rand -hex 32`), then create the Slack app.
+## Slack
 
 ### App manifest
 
@@ -84,7 +84,7 @@ Slack must reach `/api/slack/events` from the internet. Allow that one path thro
 
 1. In Linear's **Settings → API**, create an OAuth application. Register `https://rigour.example.com/api/linear/oauth/callback` as its callback URL, replacing the origin with your Rigour `APP_URL`. Rigour requests the `read` and `write` scopes.
 2. Configure the app's webhook for **Issues**, with URL `https://rigour.example.com/api/linear/webhook`. Allow that path through your access layer so Linear can deliver events.
-3. Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` from the app, `LINEAR_WEBHOOK_SECRET` to its webhook signing secret, and `INTEGRATION_ENCRYPTION_KEY` if not already set. The default [OAuth extension](extensions.md) reads the Linear settings from these variables.
+3. Set `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` from the app, and `LINEAR_WEBHOOK_SECRET` to its webhook signing secret. The default [OAuth extension](extensions.md) reads the Linear settings from these variables.
 4. As a Rigour workspace admin, open **Integrations → Connect Linear** and authorize the app. A Linear organization can be linked to only one Rigour workspace. Reconnect from that workspace if authorization expires or is revoked.
 
 Rigour stores access and refresh tokens encrypted and refreshes expiring tokens automatically. Set `TRACKER_SYNC_MODE=live` to send ask status changes back to Linear with the owning workspace's OAuth credentials. In the default mock mode, outbound changes are just logged.
@@ -97,7 +97,7 @@ Google Calendar uses a separate OAuth client from [Google Sign-In](self-hosting.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Calendar API**, configure the OAuth consent screen, and add the users who will authorize access as test users if the app is still in Testing.
 2. Create a **Web application** OAuth client. Add the exact authorized redirect URI `https://rigour.example.com/api/calendar/oauth/callback` using your `APP_URL` origin (or `http://localhost:3000/api/calendar/oauth/callback` for local development).
-3. Set `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, and a stable `INTEGRATION_ENCRYPTION_KEY` in your environment. Rigour reads the app credentials through the [OAuth extension hook](extensions.md). By default it connects the consenting user's primary calendar; self-hosted operators can set `GOOGLE_CALENDAR_ID` before connecting to use a specific calendar that user can read.
+3. Set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` in your environment. The [OAuth extension hook](extensions.md) reads them. The default is the consenting user's primary calendar; self-hosted operators can set `GOOGLE_CALENDAR_ID` before connecting to use a specific calendar that user can read.
 4. As an admin or owner, open **Settings → Integrations**, select **Connect Google Calendar**, and grant access. Select **Sync calendar** to import the next 14 days. Matched event titles and details are visible to the workspace, so choose a calendar you can share.
 
 Each workspace has its own connection and event cache. Rigour stores access and refresh tokens encrypted and refreshes access automatically. Google refresh tokens for external apps in Testing can expire after seven days; use a published app for ongoing access and follow Google's verification requirements. If access expires or is revoked, select **Reconnect Google Calendar**. **Disconnect Google Calendar** removes the local credentials and synced events; to revoke the provider grant, use your Google Account's third-party access settings.
@@ -135,15 +135,17 @@ GitHub always sends the `installation` and `installation_repositories` events to
 
 ### Credentials
 
-Generate a private key and a client secret, then set `GITHUB_APP_ID`, `GITHUB_APP_SLUG` (the last part of the app's `github.com/apps/…` URL), `GITHUB_APP_PRIVATE_KEY` (the PEM on one line, with `\n` for line breaks), `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET`, and `INTEGRATION_ENCRYPTION_KEY`. Rigour reads the app's credentials through the [`oauth` extension hook](extensions.md). To write to and index GitHub, also set `TRACKER_SYNC_MODE=live` and `CONTEXT_INDEX_MODE=live`; the default mock modes send nothing to GitHub.
+Generate a private key and a client secret, then set `GITHUB_APP_ID`, `GITHUB_APP_SLUG` (the last part of the app's `github.com/apps/…` URL), `GITHUB_APP_PRIVATE_KEY` (the PEM on one line, with `\n` for line breaks), `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, and `GITHUB_WEBHOOK_SECRET`. Rigour reads the app's credentials through the [`oauth` extension hook](extensions.md).
 
 ### Connecting a workspace
 
 On the **Integrations** page, a workspace admin selects **Install GitHub App** and chooses the repositories. Rigour links the installation only if the GitHub user who authorizes it owns the account: the user themselves, or an owner of the organization. An installation can be linked to one Rigour workspace. If the app is already installed on the account, uninstall it on GitHub and install it from Rigour.
 
-With the app configured:
+With the app configured, set `TRACKER_SYNC_MODE=live` for outbound status comments and `CONTEXT_INDEX_MODE=live` for repository indexing. These flags are independent and do not control inbound webhooks.
 
-- Status comments and repository indexing reach only repositories installed for the workspace, including public ones, using a one-hour token limited to that repository. `GITHUB_TOKEN` is not used.
+With a GitHub App:
+
+- In live mode, status comments and repository indexing reach only repositories installed for the workspace, including public ones, using a one-hour token limited to that repository. `GITHUB_TOKEN` is not used.
 - A merged pull request completes asks only in the workspace that owns the installation. In self-hosted mode, existing repository webhooks with the same secret keep working; in hosted mode they are ignored.
 - Uninstalling the app, removing a repository from it, or selecting **Disconnect** deletes what was indexed through it. Disconnecting does not uninstall the app on GitHub.
 

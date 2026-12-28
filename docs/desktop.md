@@ -4,7 +4,7 @@ Rigour Live is a small always-on-top window for use during calls, built with [Ta
 
 ## Install (hosted download)
 
-Download the latest signed macOS disk image (`.dmg`) from the repository's [GitHub Releases](https://github.com/fwd-deployed/rigour/releases) page (or your hosted Rigour workspace's download link):
+If a signed macOS disk image (`.dmg`) is available, download it from the repository's [GitHub Releases](https://github.com/fwd-deployed/rigour/releases) page (or your hosted Rigour workspace's download link). Otherwise, [build from source](#run-from-source) for development.
 
 1. Open the downloaded `.dmg` and drag **Rigour Live** into **Applications**.
 2. Optionally verify the checksum against `SHA256SUMS.txt` from the same release:
@@ -17,7 +17,7 @@ Download the latest signed macOS disk image (`.dmg`) from the repository's [GitH
 
 ### Gatekeeper and notarization
 
-Release builds cut by the **Desktop** GitHub Actions workflow when a GitHub Release is published are signed with an Apple **Developer ID Application** certificate (Hardened Runtime enabled), notarized with Apple's notary service (`xcrun notarytool`), and stapled to both the `.app` bundle and `.dmg` (`xcrun stapler`). macOS Gatekeeper opens them directly without a quarantine bypass.
+When signing and notarization credentials are configured, the [Desktop workflow](../.github/workflows/desktop.yml) signs the release with an Apple **Developer ID Application** certificate (Hardened Runtime enabled), notarizes it with Apple's notary service (`xcrun notarytool`), and staples both the `.app` bundle and `.dmg` (`xcrun stapler`). Gatekeeper accepts a properly signed and notarized build without a quarantine bypass.
 
 Unsigned local builds created with `npm run desktop:build` are for development only and are not notarized.
 
@@ -46,7 +46,7 @@ npm run desktop:dev  # Rigour Live, in another
 
 Enter your workspace URL (use HTTPS except for a loopback workspace such as `http://localhost:3000`):
 
-- **Sign in with browser (Google / SSO)** _(recommended)_: Rigour Live generates a one-time RFC 7636 PKCE (`S256`) challenge and opens `{workspace}/api/auth/desktop/start` in your default browser. Sign in with Google, Enterprise SAML/OIDC SSO, or email and password (or skip the prompt if you are already signed in). The workspace redirects back to `rigour://auth/callback?code=...&state=...`, which macOS routes to Rigour Live. Rigour Live verifies `state` and exchanges the single-use code + `code_verifier` at `POST /api/auth/desktop/exchange` for a session cookie.
+- **Sign in with browser (Google / SSO)** _(recommended)_: Rigour Live opens your default browser. Use email and password, Google if configured, or enterprise SSO if your hosted distribution provides it. If you already have a browser session, you can skip the prompt. The app still needs direct access to the workspace API for the code exchange and subsequent requests.
 - **Email and password**: Direct password login (`POST /api/auth/login`) remains available for self-hosted workspaces or accounts without SSO. Direct login does not follow proxy redirects; for a private deployment behind a proxy, use browser sign-in or a route the app can reach directly (such as a VPN).
 
 ### Test audio
@@ -140,6 +140,7 @@ Nothing reaches the account until you approve it under **Call Closeouts** (`/clo
 - A failed write-up stays in the app with **Retry closeout**. It is lost if you sign out or quit first.
 - The app keeps up to about 250,000 characters of a call; beyond that the oldest lines are dropped.
 - Other tools can trigger a closeout by posting `{ "key": "<uuid>", "accountId": "…", "title": "…", "lines": [{ "speaker": "them", "text": "…" }] }` (optionally `useCaseId`, and `endedAt` in milliseconds if the call ended earlier) with a session cookie. Repeating a `key` does not draft the call twice.
+- For an existing transcript, use [Web Call Closeouts](web-call-closeouts.md). The same opt-in setting controls indexing of approved summaries from desktop and web.
 
 ## Screen sharing
 

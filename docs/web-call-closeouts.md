@@ -11,14 +11,18 @@ running [Rigour Live](desktop.md).
 3. Paste the transcript or upload a `.txt`, `.md`, `.vtt`, or `.srt` file.
    Pasted WebVTT and SRT are recognized by their cue timings. Use labels such
    as `You:`, `Me:`, `FDE:`, or `Host:` for your side of the call; other
-   labels and unlabeled text are treated as the customer. Check the parsed
-   line count and select **Draft closeout**.
+   labels are treated as the customer. Unlabeled text defaults to the customer
+   unless it continues a labeled turn. Check the parsed line count and select
+   **Draft closeout**. The limit is 5,000 parsed lines and 300,000 characters
+   of parsed text.
 4. Back in **Call closeouts**, review the summary, asks, follow-ups, and any
    product feedback. Approve each item to write it to the account, or dismiss
    it. Drafting alone does not add anything to the account timeline.
 
-Rigour parses files in the browser and sends the spoken text for extraction by
-the configured chat provider. Rigour does not store the raw transcript or file.
+Rigour parses files in the browser and sends the spoken text to the workspace
+for extraction by its configured chat provider. If that provider is external,
+the text leaves your infrastructure. Rigour does not store the raw transcript
+or file.
 Extracted drafts are stored for review and may contain quotes from the call.
 
 ## Search approved summaries
