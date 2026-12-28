@@ -330,7 +330,7 @@ export async function resetPassword(request: NextRequest) {
     );
 
   try {
-    if (!(await consumePasswordResetToken(token, await hashPassword(password))))
+    if (!(await consumePasswordResetToken(token, () => hashPassword(password))))
       return invalidLink();
     const response = json({ ok: true });
     response.cookies.set(SESSION_COOKIE, "", cookieOptions(request, 0));

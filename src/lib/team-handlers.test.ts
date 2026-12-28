@@ -184,7 +184,7 @@ describe("team endpoints", () => {
     ).toBe(200);
     expect(store.updateWorkspaceMemberRole).toHaveBeenCalledWith({
       workspaceId: actor.workspaceId,
-      actorRole: "owner",
+      actorUserId: actor.id,
       targetUserId: id,
       newRole: "viewer",
     });

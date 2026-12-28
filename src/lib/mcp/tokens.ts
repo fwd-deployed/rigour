@@ -1,8 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { withActiveWorkspaceDb, resolveWorkspaceId } from "@/db/workspaces";
-import { and, desc, eq, exists, gt, isNull, or, sql } from "drizzle-orm";
+import {
+  withActiveWorkspaceDb,
+  resolveWorkspaceId,
+  withWorkspaceDb,
+} from "@/db/workspaces";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import { apiTokens, workspaceMembers } from "@/db/schema";
+import type { WorkspaceRole } from "../auth-store";
 import { type TokenScope, tokenScopes } from "./scopes";
 
 const tokenPattern = /^rgr_[\w-]{43}$/;
@@ -56,11 +61,11 @@ export function listApiTokens(userId: string) {
   });
 }
 
-export async function revokeApiToken(userId: string, id: string) {
-  return withActiveWorkspaceDb(async (db) => {
+export async function revokeApiToken(workspaceId: string, id: string) {
+  return withWorkspaceDb(workspaceId, async (db) => {
     const [record] = await db
       .delete(apiTokens)
-      .where(and(eq(apiTokens.id, id), eq(apiTokens.userId, userId)))
+      .where(and(eq(apiTokens.id, id), eq(apiTokens.workspaceId, workspaceId)))
       .returning({ id: apiTokens.id });
     return Boolean(record);
   });
@@ -81,30 +86,35 @@ export async function findApiTokenWorkspace(token: string) {
  * Who a token acts as and what it may do. Undefined if it was never issued, was
  * revoked, has expired, or its owner is no longer a member of the workspace.
  */
-export async function authenticateToken(token: string) {
+export type TokenOwner = {
+  userId: string;
+  scopes: TokenScope[];
+  role: WorkspaceRole;
+};
+
+export async function authenticateToken(
+  token: string,
+): Promise<TokenOwner | undefined> {
   return withActiveWorkspaceDb(async (db) => {
     if (!tokenPattern.test(token)) return undefined;
-    const member = db
-      .select({ id: workspaceMembers.id })
-      .from(workspaceMembers)
-      .where(
-        and(
-          eq(workspaceMembers.workspaceId, apiTokens.workspaceId),
-          eq(workspaceMembers.userId, apiTokens.userId),
-        ),
-      );
     const [record] = await db
       .update(apiTokens)
       .set({ lastUsedAt: new Date() })
+      .from(workspaceMembers)
       .where(
         and(
           eq(apiTokens.workspaceId, resolveWorkspaceId()),
           eq(apiTokens.tokenHash, hash(token)),
           or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, sql`now()`)),
-          exists(member),
+          eq(workspaceMembers.workspaceId, apiTokens.workspaceId),
+          eq(workspaceMembers.userId, apiTokens.userId),
         ),
       )
-      .returning({ userId: apiTokens.userId, scopes: apiTokens.scopes });
+      .returning({
+        userId: apiTokens.userId,
+        scopes: apiTokens.scopes,
+        role: workspaceMembers.role,
+      });
     return record;
   });
 }

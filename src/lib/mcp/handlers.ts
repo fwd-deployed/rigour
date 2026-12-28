@@ -95,7 +95,7 @@ export function deleteApiToken(
 ) {
   return authenticated(request, "admin", failure, async (_body, user) => {
     const { id } = await params;
-    return isUuid(id) && (await revokeApiToken(user.id, id))
+    return isUuid(id) && (await revokeApiToken(user.workspaceId, id))
       ? json({ id })
       : error("Token not found.", 404);
   });

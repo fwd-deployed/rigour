@@ -221,7 +221,7 @@ export async function issuePasswordResetToken(email: string) {
 
 export async function consumePasswordResetToken(
   token: string,
-  passwordHash: string,
+  getPasswordHash: () => Promise<string>,
 ) {
   if (!isOpaqueToken(token)) return false;
   const tokenHash = hashOpaqueToken(token);
@@ -247,6 +247,7 @@ export async function consumePasswordResetToken(
       .returning({ id: passwordResetTokens.id });
     if (!used) return false;
 
+    const passwordHash = await getPasswordHash();
     await tx
       .update(users)
       .set({ passwordHash, updatedAt: now })
@@ -371,7 +372,7 @@ export async function revokeSessionByToken(token: string) {
     );
 }
 
-async function revokeUserSessions(
+export async function revokeUserSessions(
   db: Pick<ReturnType<typeof database>, "update">,
   userId: string,
 ) {

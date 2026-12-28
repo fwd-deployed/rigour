@@ -146,12 +146,12 @@ describe("password reset", () => {
     });
     expect(store.consumePasswordResetToken).toHaveBeenCalledExactlyOnceWith(
       token,
-      expect.stringMatching(/^scrypt:/),
+      expect.any(Function),
     );
     expect(
       await verifyPassword(
         password,
-        store.consumePasswordResetToken.mock.calls[0][1],
+        await store.consumePasswordResetToken.mock.calls[0][1](),
       ),
     ).toBe(true);
   });

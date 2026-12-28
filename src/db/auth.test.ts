@@ -271,8 +271,11 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
           hashOpaqueToken(expired.token),
         ),
       );
-    expect(await consumePasswordResetToken("malformed", "unused")).toBe(false);
-    expect(await consumePasswordResetToken(expired.token, "unused")).toBe(
+    const skippedHash = vi.fn(async () => "unused");
+    expect(await consumePasswordResetToken("malformed", skippedHash)).toBe(
+      false,
+    );
+    expect(await consumePasswordResetToken(expired.token, skippedHash)).toBe(
       false,
     );
     expect(await resolveSession(firstSession!)).not.toBeNull();
@@ -288,12 +291,16 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
 
     const tokens = [first.token, second.token];
     const passwords = ["new-hash-one", "new-hash-two"];
+    const hashers = passwords.map((hash) => vi.fn(async () => hash));
     const consumed = await Promise.all(
       tokens.map((token, index) =>
-        consumePasswordResetToken(token, passwords[index]),
+        consumePasswordResetToken(token, hashers[index]),
       ),
     );
     expect(consumed.filter(Boolean)).toHaveLength(1);
+    expect(hashers.map((hasher) => hasher.mock.calls.length)).toEqual(
+      consumed.map(Number),
+    );
     const [updated] = await db
       .select()
       .from(schema.users)
@@ -301,7 +308,8 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
     expect(updated.passwordHash).toBe(passwords[consumed.indexOf(true)]);
     expect(+updated.updatedAt).toBeGreaterThan(+before.updatedAt);
     for (const token of tokens)
-      expect(await consumePasswordResetToken(token, "unused")).toBe(false);
+      expect(await consumePasswordResetToken(token, skippedHash)).toBe(false);
+    expect(skippedHash).not.toHaveBeenCalled();
     expect(await resolveSession(firstSession!)).toBeNull();
     expect(await resolveSession(secondSession!)).toBeNull();
     expect(await resolveSession(otherSession!)).not.toBeNull();

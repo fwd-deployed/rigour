@@ -116,9 +116,8 @@ it.each(["admin", "owner"] as const)(
   "%s: assigning and demoting an owner",
   async (role) => {
     vi.mocked(resolveSession).mockResolvedValue({ ...actor, role });
-    vi.mocked(team.updateWorkspaceMemberRole).mockImplementation(
-      async ({ actorRole }) =>
-        actorRole === "owner" ? "updated" : "forbidden",
+    vi.mocked(team.updateWorkspaceMemberRole).mockResolvedValue(
+      role === "owner" ? "updated" : "forbidden",
     );
     for (const newRole of ["owner", "admin"] as const) {
       const response = await changeRole(
@@ -129,7 +128,7 @@ it.each(["admin", "owner"] as const)(
       expect(team.updateWorkspaceMemberRole).toHaveBeenLastCalledWith({
         workspaceId: actor.workspaceId,
         targetUserId: userId,
-        actorRole: role,
+        actorUserId: actor.id,
         newRole,
       });
     }

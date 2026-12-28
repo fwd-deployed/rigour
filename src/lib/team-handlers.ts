@@ -137,7 +137,7 @@ async function changeMember(
     if (!isUuid(targetUserId)) return error("Invalid member ID.", 400);
     const target = {
       workspaceId: auth.user.workspaceId,
-      actorRole: auth.user.role,
+      actorUserId: auth.user.id,
       targetUserId,
     };
     let status;
@@ -152,7 +152,8 @@ async function changeMember(
     } else {
       status = await removeWorkspaceMember(target);
     }
-    if (status === "forbidden") return forbidden();
+    if (status === "forbidden")
+      return error("You don't have permission to perform this action.", 403);
     if (status === "last_owner")
       return error("The workspace must have at least one owner.", 409);
     if (status === "not_found")

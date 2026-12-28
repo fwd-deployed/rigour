@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import {
+  apiTokens,
   sessions,
   users,
   workspaceInvites,
@@ -13,9 +14,14 @@ import {
   hashOpaqueToken,
   isOpaqueToken,
 } from "./auth";
-import { insertSession, type WorkspaceRole } from "./auth-store";
+import {
+  insertSession,
+  revokeUserSessions,
+  type WorkspaceRole,
+} from "./auth-store";
 import { isHostedMode } from "./deployment-mode";
 import type { Decision } from "./extensions/registry";
+import { hasWorkspaceRole } from "./rbac";
 
 function database() {
   const db = getSystemDb();
@@ -161,7 +167,7 @@ export async function getWorkspaceInviteByToken(token: string) {
       email: workspaceInvites.email,
       role: workspaceInvites.role,
       expiresAt: workspaceInvites.expiresAt,
-      existingUser: sql<boolean>`${users.id} is not null`,
+      existingUser: sql<boolean>`${users.emailVerifiedAt} is not null`,
     })
     .from(workspaceInvites)
     .innerJoin(workspaces, eq(workspaces.id, workspaceInvites.workspaceId))
@@ -213,14 +219,18 @@ export async function acceptWorkspaceInvite(
 
     const findUser = () =>
       tx
-        .select({ ...userFields, passwordHash: users.passwordHash })
+        .select({
+          ...userFields,
+          passwordHash: users.passwordHash,
+          emailVerifiedAt: users.emailVerifiedAt,
+        })
         .from(users)
         .where(eq(users.email, invite.email))
         .for("no key update");
     let [existing] = await findUser();
     if (existing?.passwordHash === DISABLED_PASSWORD_HASH)
       return { status: "invalid" } as const;
-    if (!existing && (!input.name || !input.passwordHash))
+    if (!existing?.emailVerifiedAt && (!input.name || !input.passwordHash))
       return { status: "needs_account" } as const;
 
     const [member] = existing
@@ -258,13 +268,23 @@ export async function acceptWorkspaceInvite(
     if (existing) {
       if (existing.passwordHash === DISABLED_PASSWORD_HASH)
         return { status: "invalid" } as const;
-      [user] = await tx
-        .update(users)
-        .set({
-          emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${now})`,
-        })
-        .where(eq(users.id, existing.id))
-        .returning(userFields);
+      if (existing.emailVerifiedAt) {
+        user = existing;
+      } else {
+        if (!input.name || !input.passwordHash)
+          return { status: "needs_account" } as const;
+        [user] = await tx
+          .update(users)
+          .set({
+            name: input.name,
+            passwordHash: input.passwordHash,
+            emailVerifiedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(users.id, existing.id))
+          .returning(userFields);
+        await revokeUserSessions(tx, existing.id);
+      }
     }
     if (!user) return { status: "invalid" } as const;
 
@@ -285,13 +305,23 @@ export async function acceptWorkspaceInvite(
 type MemberTarget = {
   workspaceId: string;
   targetUserId: string;
-  actorRole: WorkspaceRole;
+  actorUserId: string;
 };
 
 async function changeMember(input: MemberTarget, newRole?: WorkspaceRole) {
-  const { workspaceId, targetUserId, actorRole } = input;
+  const { workspaceId, targetUserId, actorUserId } = input;
   return database().transaction(async (tx) => {
     await lockWorkspace(tx, workspaceId);
+    const [actor] = await tx
+      .select({ role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, actorUserId),
+        ),
+      );
+    if (!actor || !hasWorkspaceRole(actor.role, "admin")) return "forbidden";
     const target = and(
       eq(workspaceMembers.workspaceId, workspaceId),
       eq(workspaceMembers.userId, targetUserId),
@@ -302,7 +332,7 @@ async function changeMember(input: MemberTarget, newRole?: WorkspaceRole) {
       .where(target);
     if (!member) return "not_found";
     if (
-      actorRole !== "owner" &&
+      actor.role !== "owner" &&
       (member.role === "owner" || newRole === "owner")
     )
       return "forbidden";
@@ -324,6 +354,14 @@ async function changeMember(input: MemberTarget, newRole?: WorkspaceRole) {
       return "updated";
     }
     await tx.delete(workspaceMembers).where(target);
+    await tx
+      .delete(apiTokens)
+      .where(
+        and(
+          eq(apiTokens.workspaceId, workspaceId),
+          eq(apiTokens.userId, targetUserId),
+        ),
+      );
     await tx
       .update(sessions)
       .set({ revokedAt: now })
