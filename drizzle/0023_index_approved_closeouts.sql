@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "index_approved_closeouts" boolean DEFAULT false NOT NULL;

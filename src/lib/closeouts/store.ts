@@ -5,7 +5,9 @@ import { parseActivityCreate } from "../activity-validation";
 import { createActivity } from "../activity-store";
 import { createAsk } from "../ask-store";
 import type { AskFields } from "../asks";
+import { indexCallSummary } from "../context-index/store";
 import type { Extracted } from "./extract";
+import { indexApprovedCloseouts } from "./settings";
 
 export async function findCloseout(key: string) {
   return withActiveWorkspaceDb(async (db) => {
@@ -200,6 +202,8 @@ export function reviewItem(id: string, approve: boolean, userId: string) {
           tx,
         );
         if (!activity) throw gone;
+        if (item.type === "call" && (await indexApprovedCloseouts(tx)))
+          await indexCallSummary(tx, activity);
       } else if (approve) {
         const ask = await createAsk(item.body as unknown as AskFields, tx);
         if (!ask) throw gone;

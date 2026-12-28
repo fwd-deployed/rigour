@@ -328,7 +328,7 @@ export function createMcpServer(
     "search_context",
     {
       description:
-        "Search records, Slack threads, meetings, and indexed documents, for one account or all of them.",
+        "Search records, Slack threads, meetings (including indexed approved call summaries), and indexed documents, for one account or all of them.",
       inputSchema: {
         query: z.string().trim().min(1).max(500),
         account: account.optional(),

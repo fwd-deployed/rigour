@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
 import { InvalidActivity } from "../activity-store";
 import { authenticated } from "../ai/handlers";
@@ -11,10 +12,7 @@ import {
   ReviewError,
   saveCloseout,
 } from "./store";
-
-// Several hours of talk.
-const maxLines = 5000;
-const maxLength = 300_000;
+import { maxTranscriptLength, maxTranscriptLines } from "./transcript-parser";
 
 const json = (body: object, status = 200) =>
   NextResponse.json(body, {
@@ -26,7 +24,11 @@ const id = (value: unknown): value is string =>
   typeof value === "string" && isUuid(value);
 
 function parseLines(input: unknown): Line[] | null {
-  if (!Array.isArray(input) || !input.length || input.length > maxLines)
+  if (
+    !Array.isArray(input) ||
+    !input.length ||
+    input.length > maxTranscriptLines
+  )
     return null;
   let length = 0;
   const lines: Line[] = [];
@@ -41,7 +43,7 @@ function parseLines(input: unknown): Line[] | null {
     length += text.length;
     lines.push({ speaker, text: text.replaceAll("\0", "").trim() });
   }
-  return length > maxLength ? null : lines;
+  return length > maxTranscriptLength ? null : lines;
 }
 
 /** Drafts a finished call's write-up for review. */
@@ -50,45 +52,47 @@ export function postCloseout(request: NextRequest) {
     request,
     "member",
     "No closeout: check that the configured AI provider is running.",
-    async (
-      { key, accountId, useCaseId = null, title, lines, endedAt },
-      user,
-    ) => {
-      const parsed = parseLines(lines);
-      const name =
-        typeof title === "string"
-          ? title.replaceAll("\0", "").trim().slice(0, 200)
-          : "";
-      if (!id(key) || !name || !parsed)
-        return json({ error: "Send a key, a title and the transcript." }, 400);
-      const scope =
-        id(accountId) && (useCaseId === null || id(useCaseId))
-          ? await callScope(accountId, useCaseId as string | null)
-          : undefined;
-      if (!scope) return json({ error: "Account or use case not found." }, 404);
-      const existing = await findCloseout(key);
-      if (existing) return json(existing);
-      // A retry says when the call really ended.
-      const now = Date.now();
-      const ended = new Date(
-        typeof endedAt === "number" && endedAt > 0 && endedAt < now
-          ? endedAt
-          : now,
-      );
-      return json(
-        await saveCloseout(
-          {
-            ...scope,
-            key,
-            title: name,
-            userId: user.id,
-            endedAt: ended,
-          },
-          await extractCall(parsed, ended),
-        ),
-        201,
-      );
-    },
+    ({ key, accountId, useCaseId = null, title, lines, endedAt }, user) =>
+      withWorkspaceDb(user.workspaceId, async () => {
+        const parsed = parseLines(lines);
+        const name =
+          typeof title === "string"
+            ? title.replaceAll("\0", "").trim().slice(0, 200)
+            : "";
+        if (!id(key) || !name || !parsed)
+          return json(
+            { error: "Send a key, a title and the transcript." },
+            400,
+          );
+        const scope =
+          id(accountId) && (useCaseId === null || id(useCaseId))
+            ? await callScope(accountId, useCaseId as string | null)
+            : undefined;
+        if (!scope)
+          return json({ error: "Account or use case not found." }, 404);
+        const existing = await findCloseout(key);
+        if (existing) return json(existing);
+        // A retry says when the call really ended.
+        const now = Date.now();
+        const ended = new Date(
+          typeof endedAt === "number" && endedAt > 0 && endedAt < now
+            ? endedAt
+            : now,
+        );
+        return json(
+          await saveCloseout(
+            {
+              ...scope,
+              key,
+              title: name,
+              userId: user.id,
+              endedAt: ended,
+            },
+            await extractCall(parsed, ended),
+          ),
+          201,
+        );
+      }),
   );
 }
 
@@ -108,7 +112,9 @@ export function postItemReview(
         return json({ error: "This item was not found." }, 404);
       try {
         return json({
-          status: await reviewItem(item, action === "approve", user.id),
+          status: await withWorkspaceDb(user.workspaceId, () =>
+            reviewItem(item, action === "approve", user.id),
+          ),
         });
       } catch (cause) {
         if (cause instanceof ReviewError)

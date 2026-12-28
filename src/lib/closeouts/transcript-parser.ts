@@ -1,0 +1,127 @@
+import type { Line } from "./extract";
+
+const formats = ["txt", "md", "vtt", "srt"] as const;
+
+export const transcriptFileTypes = formats
+  .map((format) => `.${format}`)
+  .join(",");
+export const maxTranscriptLines = 5000;
+export const maxTranscriptLength = 300_000;
+
+const vttTiming =
+  /^(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}[ \t]+-->[ \t]+(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:[ \t].*)?$/;
+const srtTiming =
+  /^\d{2,}:\d{2}:\d{2},\d{3}[ \t]+-->[ \t]+\d{2,}:\d{2}:\d{2},\d{3}(?:[ \t].*)?$/;
+const vttHeader = /^WEBVTT(?:[ \t].*)?$/;
+const speakerLabel = /^([\p{L}\p{N}][\p{L}\p{N} ._'’()-]{0,59}):\s+(.+)$/u;
+const ownLabels = new Set(["you", "me", "fde", "host"]);
+const vttEntities: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  nbsp: " ",
+  lrm: "\u200e",
+  rlm: "\u200f",
+};
+
+function speaker(label: string): Line["speaker"] {
+  return ownLabels.has(label.trim().toLowerCase()) ? "you" : "them";
+}
+
+function append(lines: Line[], line: string, continuation: boolean) {
+  const labeled = speakerLabel.exec(line.trim());
+  if (labeled)
+    lines.push({ speaker: speaker(labeled[1]), text: labeled[2].trim() });
+  else if (line.trim()) {
+    if (continuation && lines.length) lines.at(-1)!.text += ` ${line.trim()}`;
+    else lines.push({ speaker: "them", text: line.trim() });
+  }
+}
+
+function stripMarkdown(line: string) {
+  return line
+    .replace(/^\s*(?:#{1,6}\s+|>\s*|[-+*]\s+|\d+\.\s+)/, "")
+    .replace(/(\*\*|__|\*|_|\x60)(\S(?:.*?\S)?)\1/g, "$2");
+}
+
+function cueLines(payload: string[], format: "vtt" | "srt") {
+  const lines: Line[] = [];
+  if (format === "vtt") {
+    const parts = payload.join(" ").split(/<v(?:\.[^\s>]*)?[ \t]+([^>]+)>/gi);
+    for (let index = 0; index < parts.length; index += 2) {
+      const text = parts[index]
+        .replace(/<[^>]*>/g, "")
+        .replace(
+          /&(amp|lt|gt|nbsp|lrm|rlm);/g,
+          (_, key: string) => vttEntities[key],
+        )
+        .trim();
+      if (!text) continue;
+      if (index) lines.push({ speaker: speaker(parts[index - 1]), text });
+      else append(lines, text, false);
+    }
+  } else {
+    for (const line of payload)
+      append(
+        lines,
+        line.replace(/<\/?(?:b|i|u|font)(?:\s[^>]*)?>/gi, ""),
+        true,
+      );
+  }
+  return lines;
+}
+
+export function parseTranscript(input: string, filename?: string): Line[] {
+  const raw = input.replaceAll("\0", "").replace(/\r\n?/g, "\n").trim();
+  const rows = raw.split("\n");
+  const extension = filename?.split(".").at(-1)?.toLowerCase();
+  const format = filename
+    ? formats.find((item) => item === extension && filename.includes("."))
+    : vttHeader.test(rows[0]) ||
+        rows.some((line) => vttTiming.test(line.trim()))
+      ? "vtt"
+      : rows.some((line) => srtTiming.test(line.trim()))
+        ? "srt"
+        : "txt";
+  if (!format) throw new Error("Choose a .txt, .md, .vtt, or .srt file.");
+
+  const lines: Line[] = [];
+  const paragraphs = raw.split(/\n(?:[ \t]*\n)+/);
+  if (format === "vtt" || format === "srt") {
+    const timing = format === "vtt" ? vttTiming : srtTiming;
+    for (const paragraph of paragraphs) {
+      const block = paragraph.split("\n");
+      if (
+        format === "vtt" &&
+        (vttHeader.test(block[0]) ||
+          /^(?:NOTE|STYLE|REGION)(?:[ \t]|$)/.test(block[0]))
+      )
+        continue;
+      const start = timing.test(block[0].trim()) ? 0 : 1;
+      if (timing.test(block[start]?.trim() ?? ""))
+        lines.push(...cueLines(block.slice(start + 1), format));
+    }
+  } else {
+    for (const paragraph of paragraphs) {
+      let continuation = false;
+      for (const row of paragraph.split("\n")) {
+        const line = format === "md" ? stripMarkdown(row) : row;
+        if (!line.trim()) continue;
+        append(lines, line, continuation);
+        continuation = true;
+      }
+    }
+  }
+  return lines;
+}
+
+export function transcriptValidationError(lines: Line[]) {
+  if (!lines.length) return "No spoken text was found in the transcript.";
+  if (
+    lines.length > maxTranscriptLines ||
+    lines.reduce((length, line) => length + line.text.length, 0) >
+      maxTranscriptLength
+  )
+    return "Use a transcript with up to 5,000 lines and 300,000 characters of spoken text.";
+  return "";
+}

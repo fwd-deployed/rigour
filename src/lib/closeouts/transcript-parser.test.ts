@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  maxTranscriptLength,
+  maxTranscriptLines,
+  parseTranscript,
+  transcriptValidationError,
+} from "./transcript-parser";
+
+describe("parseTranscript", () => {
+  it("keeps plain paragraphs and splits labeled turns", () => {
+    expect(
+      parseTranscript(
+        "\uFEFFHOST: Welcome.\r\nLet's get started.\r\nÉlodie: Sure.\r\n\r\nAn unlabeled line\r\nwrapped in the export.\0",
+        "call.TXT",
+      ),
+    ).toEqual([
+      { speaker: "you", text: "Welcome. Let's get started." },
+      { speaker: "them", text: "Sure." },
+      { speaker: "them", text: "An unlabeled line wrapped in the export." },
+    ]);
+  });
+
+  it("strips light Markdown formatting before classifying speakers", () => {
+    expect(
+      parseTranscript(
+        "- **FDE:** Let's *begin*.\n- **Customer:** Sounds good.",
+        "call.md",
+      ),
+    ).toEqual([
+      { speaker: "you", text: "Let's begin." },
+      { speaker: "them", text: "Sounds good." },
+    ]);
+  });
+
+  it("extracts VTT voices and only retains spoken text", () => {
+    const vtt = [
+      "\uFEFFWEBVTT - exported\nKind: captions",
+      "NOTE transcript export\nnot spoken",
+      "STYLE\n::cue {color: lime}",
+      "REGION\nid:caption",
+      "speaker-intro\n00:00.100 --> 00:01.500 align:start\n<v Me><c.red>Hello</c> &amp; welcome\nto the call.</v>",
+      "00:00:02.000 --> 00:00:04.000\n<v Ada>Thank you.</v> <v Host><00:00:03.000>Of course!</v>",
+      "00:04.000 --> 00:05.000\nUnlabeled &lt;example&gt;",
+    ].join("\n\n");
+    const expected = [
+      { speaker: "you", text: "Hello & welcome to the call." },
+      { speaker: "them", text: "Thank you." },
+      { speaker: "you", text: "Of course!" },
+      { speaker: "them", text: "Unlabeled <example>" },
+    ];
+    expect(parseTranscript(vtt, "call.vtt")).toEqual(expected);
+    expect(parseTranscript(vtt)).toEqual(expected);
+  });
+
+  it("joins multiline SRT cues without sequence numbers or timings", () => {
+    const srt =
+      "1\r\n00:00:00,000 --> 00:00:02,010\r\n<i>You: Good</i> morning.\r\nHow are you?\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nCustomer: Ready.";
+    const expected = [
+      { speaker: "you", text: "Good morning. How are you?" },
+      { speaker: "them", text: "Ready." },
+    ];
+    expect(parseTranscript(srt, "call.srt")).toEqual(expected);
+    expect(parseTranscript(srt)).toEqual(expected);
+  });
+
+  it("returns no lines for empty or malformed cues and rejects unknown file extensions", () => {
+    expect(parseTranscript(" \r\n\0")).toEqual([]);
+    expect(
+      parseTranscript(
+        "WEBVTT\n\nNOTE nothing\n\n00:00.100 --> 00:01.000\n<v Me></v>",
+        "call.vtt",
+      ),
+    ).toEqual([]);
+    expect(parseTranscript("1\nwrong timestamp\nHello", "call.srt")).toEqual(
+      [],
+    );
+    expect(() => parseTranscript("Hello", "call.pdf")).toThrow("Choose a .txt");
+  });
+
+  it("enforces the API's transcript limits", () => {
+    const line = { speaker: "you", text: "Hello" } as const;
+    expect(transcriptValidationError([])).toContain("No spoken text");
+    expect(transcriptValidationError([line])).toBe("");
+    expect(
+      transcriptValidationError(Array(maxTranscriptLines + 1).fill(line)),
+    ).toContain("5,000 lines");
+    expect(
+      transcriptValidationError([
+        { ...line, text: "a".repeat(maxTranscriptLength + 1) },
+      ]),
+    ).toContain("300,000 characters");
+  });
+});
