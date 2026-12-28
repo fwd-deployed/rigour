@@ -36,6 +36,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("LINEAR_WEBHOOK_SECRET", secret);
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", secret);
   }, 15000);

@@ -1,5 +1,5 @@
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { withActiveWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
 import {
   accounts,
   contextChunks,
@@ -15,13 +15,7 @@ import { contextAdapters } from "./sources";
 
 export const indexedSources = ["github", "markdown", "deployment"];
 
-function database() {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db;
-}
-
-type Database = ReturnType<typeof database>;
+type Database = WorkspaceDb;
 type Executor =
   Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -144,208 +138,223 @@ export type IndexResult = {
 // Embeds chunks from any source that the current model has not, such as after
 // switching providers or while the model server was down.
 async function refreshEmbeddings(accountId: string) {
-  const model = embeddingIdentity(await aiConfig());
-  if (!model) return;
-  const db = database();
-  const stale = await db
-    .select({ id: contextChunks.id, content: contextChunks.content })
-    .from(contextChunks)
-    .where(
-      and(
-        eq(contextChunks.accountId, accountId),
-        sql`${contextChunks.embeddingModel} is distinct from ${model}`,
-      ),
-    );
-  if (!stale.length) return;
-  const embedded = await embedTexts(stale.map((row) => row.content));
-  for (const [index, { id }] of stale.entries()) {
-    const embedding = embedded.vectors[index];
-    if (embedding)
-      await db
-        .update(contextChunks)
-        .set({ embedding, embeddingModel: embedded.model })
-        .where(eq(contextChunks.id, id));
-  }
-}
-
-export async function indexAccount(accountId: string): Promise<IndexResult> {
-  const db = database();
-  const result: IndexResult = { documents: 0, errors: [] };
-  const [account] = await db
-    .select({
-      id: accounts.id,
-      name: accounts.name,
-      workspaceId: accounts.workspaceId,
-    })
-    .from(accounts)
-    .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
-  if (!account) return result;
-
-  const existing = await listChunks(db, accountId);
-  const loaded = new Set<string>();
-  const documents: Indexed[] = [];
-  for (const [id, unit] of await listUnits(db, account)) {
-    try {
-      for (const document of await unit.load()) {
-        const item: Indexed = {
-          unit,
-          document,
-          chunks: chunkDocument(document),
-        };
-        const rows = existing.filter(
-          (row) =>
-            row.source === unit.source && row.sourceId === document.sourceId,
-        );
-        if (!isCurrent(rows, item))
-          item.embedded = await embedTexts(item.chunks);
-        documents.push(item);
-      }
-      loaded.add(id);
-    } catch (cause) {
-      // The previous copy of a source that fails to load is kept.
-      result.errors.push({
-        source: unit.key,
-        message: cause instanceof Error ? cause.message : "Could not load.",
-      });
-    }
-  }
-
-  await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`context:${accountId}`}, 0))`,
-    );
-    // Sources may have been removed while they were loading.
-    const units = await listUnits(tx, account);
-    const rows = await listChunks(tx, accountId);
-    const stale = new Set(
-      rows
-        .filter((row) => !units.has(unitId(row.source, row.sourceId)))
-        .map((row) => row.id),
-    );
-    const inserts: (typeof contextChunks.$inferInsert)[] = [];
-    const seen = new Set<string>();
-    for (const item of documents) {
-      const { unit, document, chunks, embedded } = item;
-      if (!units.has(unitId(unit.source, unit.key))) continue;
-      seen.add(`${unit.source} ${document.sourceId}`);
-      result.documents++;
-      const current = rows.filter(
-        (row) =>
-          row.source === unit.source && row.sourceId === document.sourceId,
-      );
-      if (isCurrent(current, item)) continue;
-      for (const row of current) stale.add(row.id);
-      inserts.push(
-        ...chunks.map((content, chunkIndex) => ({
-          workspaceId: account.workspaceId,
-          accountId,
-          useCaseId: unit.useCaseId,
-          source: unit.source,
-          sourceId: document.sourceId,
-          sourceUrl: document.sourceUrl,
-          chunkIndex,
-          content,
-          embedding: embedded?.vectors[chunkIndex] ?? null,
-          embeddingModel: embedded?.vectors[chunkIndex] ? embedded.model : null,
-        })),
-      );
-    }
-    // Files that disappeared from a repository that loaded successfully.
-    for (const row of rows)
-      if (
-        loaded.has(unitId(row.source, row.sourceId)) &&
-        !seen.has(`${row.source} ${row.sourceId}`)
-      )
-        stale.add(row.id);
-    if (stale.size)
-      await tx
-        .delete(contextChunks)
-        .where(inArray(contextChunks.id, [...stale]));
-    for (let start = 0; start < inserts.length; start += 500)
-      await tx.insert(contextChunks).values(inserts.slice(start, start + 500));
-  });
-  await refreshEmbeddings(accountId);
-  return result;
-}
-
-export async function indexAllAccounts(): Promise<IndexResult> {
-  const total: IndexResult = { documents: 0, errors: [] };
-  const active = await database()
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(isNull(accounts.archivedAt));
-  for (const { id } of active) {
-    const result = await indexAccount(id);
-    total.documents += result.documents;
-    total.errors.push(...result.errors);
-  }
-  return total;
-}
-
-export async function listContextSources(accountId: string) {
-  const db = database();
-  const [sources, indexed] = await Promise.all([
-    db
-      .select({ id: contextSources.id, url: contextSources.url })
-      .from(contextSources)
-      .where(eq(contextSources.accountId, accountId))
-      .orderBy(asc(contextSources.url)),
-    db
-      .select({ source: contextChunks.source, chunks: count() })
+  return withActiveWorkspaceDb(async (db) => {
+    const model = embeddingIdentity(await aiConfig());
+    if (!model) return;
+    const stale = await db
+      .select({ id: contextChunks.id, content: contextChunks.content })
       .from(contextChunks)
       .where(
         and(
           eq(contextChunks.accountId, accountId),
-          inArray(contextChunks.source, indexedSources),
+          sql`${contextChunks.embeddingModel} is distinct from ${model}`,
         ),
-      )
-      .groupBy(contextChunks.source)
-      .orderBy(asc(contextChunks.source)),
-  ]);
-  return { sources, indexed };
+      );
+    if (!stale.length) return;
+    const embedded = await embedTexts(stale.map((row) => row.content));
+    for (const [index, { id }] of stale.entries()) {
+      const embedding = embedded.vectors[index];
+      if (embedding)
+        await db
+          .update(contextChunks)
+          .set({ embedding, embeddingModel: embedded.model })
+          .where(eq(contextChunks.id, id));
+    }
+  });
+}
+
+export async function indexAccount(accountId: string): Promise<IndexResult> {
+  return withActiveWorkspaceDb(async (db) => {
+    const result: IndexResult = { documents: 0, errors: [] };
+    const [account] = await db
+      .select({
+        id: accounts.id,
+        name: accounts.name,
+        workspaceId: accounts.workspaceId,
+      })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
+    if (!account) return result;
+
+    const existing = await listChunks(db, accountId);
+    const loaded = new Set<string>();
+    const documents: Indexed[] = [];
+    for (const [id, unit] of await listUnits(db, account)) {
+      try {
+        for (const document of await unit.load()) {
+          const item: Indexed = {
+            unit,
+            document,
+            chunks: chunkDocument(document),
+          };
+          const rows = existing.filter(
+            (row) =>
+              row.source === unit.source && row.sourceId === document.sourceId,
+          );
+          if (!isCurrent(rows, item))
+            item.embedded = await embedTexts(item.chunks);
+          documents.push(item);
+        }
+        loaded.add(id);
+      } catch (cause) {
+        // The previous copy of a source that fails to load is kept.
+        result.errors.push({
+          source: unit.key,
+          message: cause instanceof Error ? cause.message : "Could not load.",
+        });
+      }
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`context:${accountId}`}, 0))`,
+      );
+      // Sources may have been removed while they were loading.
+      const units = await listUnits(tx, account);
+      const rows = await listChunks(tx, accountId);
+      const stale = new Set(
+        rows
+          .filter((row) => !units.has(unitId(row.source, row.sourceId)))
+          .map((row) => row.id),
+      );
+      const inserts: (typeof contextChunks.$inferInsert)[] = [];
+      const seen = new Set<string>();
+      for (const item of documents) {
+        const { unit, document, chunks, embedded } = item;
+        if (!units.has(unitId(unit.source, unit.key))) continue;
+        seen.add(`${unit.source} ${document.sourceId}`);
+        result.documents++;
+        const current = rows.filter(
+          (row) =>
+            row.source === unit.source && row.sourceId === document.sourceId,
+        );
+        if (isCurrent(current, item)) continue;
+        for (const row of current) stale.add(row.id);
+        inserts.push(
+          ...chunks.map((content, chunkIndex) => ({
+            workspaceId: account.workspaceId,
+            accountId,
+            useCaseId: unit.useCaseId,
+            source: unit.source,
+            sourceId: document.sourceId,
+            sourceUrl: document.sourceUrl,
+            chunkIndex,
+            content,
+            embedding: embedded?.vectors[chunkIndex] ?? null,
+            embeddingModel: embedded?.vectors[chunkIndex]
+              ? embedded.model
+              : null,
+          })),
+        );
+      }
+      // Files that disappeared from a repository that loaded successfully.
+      for (const row of rows)
+        if (
+          loaded.has(unitId(row.source, row.sourceId)) &&
+          !seen.has(`${row.source} ${row.sourceId}`)
+        )
+          stale.add(row.id);
+      if (stale.size)
+        await tx
+          .delete(contextChunks)
+          .where(inArray(contextChunks.id, [...stale]));
+      for (let start = 0; start < inserts.length; start += 500)
+        await tx
+          .insert(contextChunks)
+          .values(inserts.slice(start, start + 500));
+    });
+    await refreshEmbeddings(accountId);
+    return result;
+  });
+}
+
+export async function indexAllAccounts(): Promise<IndexResult> {
+  return withActiveWorkspaceDb(async (db) => {
+    const total: IndexResult = { documents: 0, errors: [] };
+    const active = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(isNull(accounts.archivedAt));
+    for (const { id } of active) {
+      const result = await indexAccount(id);
+      total.documents += result.documents;
+      total.errors.push(...result.errors);
+    }
+    return total;
+  });
+}
+
+export async function listContextSources(accountId: string) {
+  return withActiveWorkspaceDb(async (db) => {
+    const [sources, indexed] = await Promise.all([
+      db
+        .select({ id: contextSources.id, url: contextSources.url })
+        .from(contextSources)
+        .where(eq(contextSources.accountId, accountId))
+        .orderBy(asc(contextSources.url)),
+      db
+        .select({ source: contextChunks.source, chunks: count() })
+        .from(contextChunks)
+        .where(
+          and(
+            eq(contextChunks.accountId, accountId),
+            inArray(contextChunks.source, indexedSources),
+          ),
+        )
+        .groupBy(contextChunks.source)
+        .orderBy(asc(contextChunks.source)),
+    ]);
+    return { sources, indexed };
+  });
 }
 
 export async function addContextSource(accountId: string, url: string) {
-  const db = database();
-  const [account] = await db
-    .select({ workspaceId: accounts.workspaceId })
-    .from(accounts)
-    .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
-  if (!account) return false;
-  await db
-    .insert(contextSources)
-    .values({ accountId, url, workspaceId: account.workspaceId })
-    .onConflictDoNothing();
-  return true;
+  return withActiveWorkspaceDb(async (db) => {
+    const [account] = await db
+      .select({ workspaceId: accounts.workspaceId })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNull(accounts.archivedAt)));
+    if (!account) return false;
+    await db
+      .insert(contextSources)
+      .values({ accountId, url, workspaceId: account.workspaceId })
+      .onConflictDoNothing();
+    return true;
+  });
 }
 
 export async function removeContextSource(accountId: string, id: string) {
-  return database().transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`context:${accountId}`}, 0))`,
-    );
-    const [removed] = await tx
-      .delete(contextSources)
-      .where(
-        and(eq(contextSources.id, id), eq(contextSources.accountId, accountId)),
-      )
-      .returning();
-    if (!removed) return false;
-    const [account] = await tx
-      .select({ id: accounts.id, name: accounts.name })
-      .from(accounts)
-      .where(eq(accounts.id, accountId));
-    const units = await listUnits(tx, account);
-    const stale = (await listChunks(tx, accountId)).filter(
-      (row) => !units.has(unitId(row.source, row.sourceId)),
-    );
-    if (stale.length)
-      await tx.delete(contextChunks).where(
-        inArray(
-          contextChunks.id,
-          stale.map((row) => row.id),
-        ),
+  return withActiveWorkspaceDb(async (db) => {
+    return db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`context:${accountId}`}, 0))`,
       );
-    return true;
+      const [removed] = await tx
+        .delete(contextSources)
+        .where(
+          and(
+            eq(contextSources.id, id),
+            eq(contextSources.accountId, accountId),
+          ),
+        )
+        .returning();
+      if (!removed) return false;
+      const [account] = await tx
+        .select({ id: accounts.id, name: accounts.name })
+        .from(accounts)
+        .where(eq(accounts.id, accountId));
+      const units = await listUnits(tx, account);
+      const stale = (await listChunks(tx, accountId)).filter(
+        (row) => !units.has(unitId(row.source, row.sourceId)),
+      );
+      if (stale.length)
+        await tx.delete(contextChunks).where(
+          inArray(
+            contextChunks.id,
+            stale.map((row) => row.id),
+          ),
+        );
+      return true;
+    });
   });
 }

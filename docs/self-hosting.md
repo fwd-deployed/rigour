@@ -16,7 +16,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    INTEGRATION_ENCRYPTION_KEY=<another generated secret>
    ```
 
-   `DATABASE_URL` is read by the app and migration tools. If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` is optional at startup but must be set to 64 hex characters before storing or reading integration tokens. Keep it stable and back it up separately, because existing tokens cannot be decrypted without the original key. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
+   If you supply your own password containing URL punctuation, percent-encode it in the URL. `SESSION_SECRET` must be at least 32 bytes; keep it stable across restarts. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` is optional at startup but must be set to 64 hex characters before storing or reading integration tokens. Keep it stable and back it up separately, because existing tokens cannot be decrypted without the original key. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
 
 2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app:
 
@@ -30,6 +30,12 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    The [production Compose stack](../compose.production.yml) uses `pgvector/pgvector:0.8.1-pg16`. It waits for the TCP `pg_isready` check before running the tools service, which enables the `vector` extension through [migration 0003](../drizzle/0003_pgvector_context_chunks.sql). App health should report `"database":"connected"`; this checks connectivity, not the migration state. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
 
 3. Configure a trusted reverse proxy to terminate TLS for `APP_URL` and forward to `http://127.0.0.1:3000` (or `RIGOUR_PORT`). Preserve the original Host and set `X-Forwarded-Proto: https` at the proxy rather than trusting a client-supplied value. Restrict access to the intended team. Do not expose the app port or PostgreSQL publicly. Open `/signup` over the private HTTPS route to create the first user; `/signup` then closes. Use `/login` thereafter.
+
+### Database roles and workspace mode
+
+- `DATABASE_URL` is the runtime connection. Migration 0016 creates the non-bypass `rigour_app` role; every workspace transaction sets that role and its workspace locally. For separate credentials, create a non-owner login with no elevated privileges, grant it `rigour_app`, and point this URL at that login. Do not grant this login the migration role.
+- `DATABASE_MIGRATION_URL` is the separate connection for migrations and system operations (health, default workspace discovery, and hosted webhook routing). For a split setup, point it at a trusted login such as `rigour_migrator`. Provision that login as the database/schema owner (including ownership of existing objects if upgrading), with permission to create or grant `rigour_app`. Install pgvector as an administrator if the login cannot install it. Hosted routing lookups require the system login to have `BYPASSRLS`; provision that attribute as a database administrator and keep this connection private. If this URL is unset, the system pool and migration CLI use `DATABASE_URL`; the standard single-workspace Compose setup can continue to use its database owner login for both pools.
+- `RIGOUR_DEPLOYMENT_MODE` defaults to `self_hosted`, using the Default workspace when none is explicitly selected. In `hosted` mode, tenant queries without an explicit workspace context fail closed. The core browser sign-in UI does not yet select a hosted workspace; do not set `hosted` for the standard self-hosted setup.
 
 ### Optional demo data
 

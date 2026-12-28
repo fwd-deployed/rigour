@@ -126,6 +126,7 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "ab".repeat(32));
     vi.stubEnv("EMBEDDINGS_API_KEY", "");
     vi.stubGlobal("fetch", slack);
@@ -151,6 +152,13 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
         })),
       )
       .returning();
+    await db.insert(schema.workspaceMembers).values(
+      [fde, owner].map(({ id: userId }) => ({
+        workspaceId,
+        userId,
+        role: "member" as const,
+      })),
+    );
     const [account] = await db
       .insert(schema.accounts)
       .values({

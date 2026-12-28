@@ -83,6 +83,7 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
     workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
   }, 15000);

@@ -1,5 +1,11 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { accounts, contextChunks, slackChannels } from "@/db/schema";
+import {
+  getCurrentWorkspaceId,
+  withActiveWorkspaceDb,
+  withWorkspaceDb,
+  type WorkspaceDb,
+} from "@/db/workspaces";
 import { embedTexts } from "./ai/embeddings";
 import {
   renderMessage,
@@ -14,7 +20,6 @@ import {
   findChannelMapping,
   getSlackConnection,
   saveChannelCursor,
-  slackDatabase,
 } from "./slack-store";
 
 const chunkSize = 4000;
@@ -85,10 +90,14 @@ type Target = {
   lookup: ReturnType<typeof userLookup>;
 };
 
-export function ingestThread(target: Target, threadTs: string) {
+export function ingestThread(
+  target: Target,
+  threadTs: string,
+  workspaceId = getCurrentWorkspaceId(),
+) {
   const { connectionId, channelId, token, lookup } = target;
   const sourceId = `${channelId}:${threadTs}`;
-  return inOrder(`${connectionId}:${sourceId}`, async () => {
+  const task = async (db: WorkspaceDb) => {
     if (!(await findChannelMapping({ connectionId, channelId }))) return;
     // Fetched inside the queue: an earlier snapshot could drop newer replies.
     const messages = (await fetchThread(token, channelId, threadTs)).filter(
@@ -116,7 +125,7 @@ export function ingestThread(target: Target, threadTs: string) {
         ).permalink
       : null;
 
-    await slackDatabase().transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       // Re-read under lock: the channel may have been unmapped meanwhile.
       const [mapping] = await tx
         .select({
@@ -177,7 +186,12 @@ export function ingestThread(target: Target, threadTs: string) {
         })
         .where(eq(accounts.id, mapping.accountId));
     });
-  });
+  };
+  return inOrder(`${connectionId}:${sourceId}`, () =>
+    workspaceId
+      ? withWorkspaceDb(workspaceId, task)
+      : withActiveWorkspaceDb(task),
+  );
 }
 
 // Backfills threads active since the channel's cursor. The history window is

@@ -4,9 +4,10 @@ import * as schema from "./schema";
 import { seedDatabase } from "./seed";
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString =
+    process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
   if (!connectionString) {
-    console.error("Set DATABASE_URL before seeding.");
+    console.error("Set DATABASE_MIGRATION_URL or DATABASE_URL before seeding.");
     process.exitCode = 1;
     return;
   }

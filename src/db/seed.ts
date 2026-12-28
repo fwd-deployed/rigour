@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "./schema";
 import { demoData } from "./seed-data";
@@ -8,6 +9,9 @@ export async function seedDatabase(db: NodePgDatabase<typeof schema>) {
 
   await db.transaction(async (tx) => {
     const workspaceId = await getDefaultWorkspaceId(tx);
+    await tx.execute(
+      sql`SELECT set_config('app.workspace_id', ${workspaceId}, true)`,
+    );
     const inWorkspace = <T>(row: T) => ({ ...row, workspaceId });
     await tx
       .insert(schema.users)

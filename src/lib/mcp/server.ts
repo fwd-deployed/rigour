@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { withActiveWorkspaceDb, withWorkspaceDb } from "@/db/workspaces";
 import { and, asc, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/db/schema";
 import { parseActivityCreate } from "../activity-validation";
 import { createActivity, InvalidActivity } from "../activity-store";
-import { database, rankRecords, recordSources, words } from "../agent/records";
+import { rankRecords, recordSources, words } from "../agent/records";
 import { chunkUrl, retrieveContext } from "../ai/rag";
 import { createAsk } from "../ask-store";
 import { parseAskFields } from "../ask-validation";
@@ -82,141 +83,150 @@ function pick<T extends { id: string }>(
 }
 
 async function findAccount(reference: string) {
-  const items = await database()
-    .select()
-    .from(accounts)
-    .where(isNull(accounts.archivedAt))
-    .orderBy(asc(accounts.name));
-  return pick("account", reference, items, (item) => [item.name, item.domain]);
+  return withActiveWorkspaceDb(async (db) => {
+    const items = await db
+      .select()
+      .from(accounts)
+      .where(isNull(accounts.archivedAt))
+      .orderBy(asc(accounts.name));
+    return pick("account", reference, items, (item) => [
+      item.name,
+      item.domain,
+    ]);
+  });
 }
 
 async function findUseCase(accountId: string, reference: string | undefined) {
-  if (reference === undefined) return null;
-  const items = await database()
-    .select({ id: useCases.id, title: useCases.title })
-    .from(useCases)
-    .where(eq(useCases.accountId, accountId));
-  return pick("use case", reference, items, (item) => [item.title]).id;
+  return withActiveWorkspaceDb(async (db) => {
+    if (reference === undefined) return null;
+    const items = await db
+      .select({ id: useCases.id, title: useCases.title })
+      .from(useCases)
+      .where(eq(useCases.accountId, accountId));
+    return pick("use case", reference, items, (item) => [item.title]).id;
+  });
 }
 
 async function accountContext(reference: string) {
-  const db = database();
-  const account = await findAccount(reference);
-  const [[owner], projects, topology, openAsks, people, recent] =
-    await Promise.all([
-      db
-        .select({ name: users.name, email: users.email })
-        .from(users)
-        .where(eq(users.id, account.fdeOwnerId)),
+  return withActiveWorkspaceDb(async (db) => {
+    const account = await findAccount(reference);
+    const [[owner], projects, topology, openAsks, people, recent] =
+      await Promise.all([
+        db
+          .select({ name: users.name, email: users.email })
+          .from(users)
+          .where(eq(users.id, account.fdeOwnerId)),
+        db
+          .select()
+          .from(useCases)
+          .where(eq(useCases.accountId, account.id))
+          .orderBy(asc(useCases.title)),
+        db
+          .select({
+            id: deployments.id,
+            name: deployments.name,
+            environment: deployments.environment,
+            status: deployments.status,
+          })
+          .from(deployments)
+          .where(eq(deployments.accountId, account.id))
+          .orderBy(asc(deployments.name)),
+        db
+          .select()
+          .from(asks)
+          .where(
+            and(
+              eq(asks.accountId, account.id),
+              notInArray(asks.status, ["Done", "Won't Do"]),
+            ),
+          )
+          .orderBy(asc(asks.priority), desc(asks.createdAt)),
+        db
+          .select({
+            name: contacts.name,
+            email: contacts.email,
+            roleTitle: contacts.roleTitle,
+            persona: contacts.persona,
+          })
+          .from(contacts)
+          .where(eq(contacts.accountId, account.id))
+          .orderBy(asc(contacts.name)),
+        db
+          .select({
+            kind: activities.kind,
+            summary: sql<string>`left(${activities.summary}, 2000)`,
+            useCaseId: activities.useCaseId,
+            occurredAt: activities.occurredAt,
+            dueAt: activities.dueAt,
+            completedAt: activities.completedAt,
+          })
+          .from(activities)
+          .where(eq(activities.accountId, account.id))
+          .orderBy(desc(activities.occurredAt))
+          .limit(15),
+      ]);
+    return {
+      account: {
+        id: account.id,
+        name: account.name,
+        domain: account.domain,
+        industry: account.industry,
+        tier: account.tier,
+        health: account.health,
+        arr: account.arr,
+        owner,
+        partnerOwner: account.partnerOwner,
+        environmentNotes: account.environmentNotes,
+        slackChannelUrl: account.slackChannelUrl,
+        docsUrl: account.docsUrl,
+        lastActivityAt: account.lastActivityAt,
+      },
+      useCases: projects.map((project) => ({
+        ...project,
+        openAsks: openAsks.filter((ask) => ask.useCaseId === project.id),
+      })),
+      openAsksWithoutUseCase: openAsks.filter((ask) => !ask.useCaseId),
+      deployments: topology,
+      contacts: people,
+      recentActivities: recent,
+    };
+  });
+}
+
+async function topologyOf(reference: string, environment?: string) {
+  return withActiveWorkspaceDb(async (db) => {
+    const account = await findAccount(reference);
+    const [rows, projects] = await Promise.all([
       db
         .select()
-        .from(useCases)
-        .where(eq(useCases.accountId, account.id))
-        .orderBy(asc(useCases.title)),
-      db
-        .select({
-          id: deployments.id,
-          name: deployments.name,
-          environment: deployments.environment,
-          status: deployments.status,
-        })
         .from(deployments)
         .where(eq(deployments.accountId, account.id))
         .orderBy(asc(deployments.name)),
       db
-        .select()
-        .from(asks)
-        .where(
-          and(
-            eq(asks.accountId, account.id),
-            notInArray(asks.status, ["Done", "Won't Do"]),
-          ),
-        )
-        .orderBy(asc(asks.priority), desc(asks.createdAt)),
-      db
         .select({
-          name: contacts.name,
-          email: contacts.email,
-          roleTitle: contacts.roleTitle,
-          persona: contacts.persona,
+          id: useCases.id,
+          title: useCases.title,
+          stage: useCases.stage,
+          deploymentId: useCases.deploymentId,
+          complianceNotes: useCases.complianceNotes,
         })
-        .from(contacts)
-        .where(eq(contacts.accountId, account.id))
-        .orderBy(asc(contacts.name)),
-      db
-        .select({
-          kind: activities.kind,
-          summary: sql<string>`left(${activities.summary}, 2000)`,
-          useCaseId: activities.useCaseId,
-          occurredAt: activities.occurredAt,
-          dueAt: activities.dueAt,
-          completedAt: activities.completedAt,
-        })
-        .from(activities)
-        .where(eq(activities.accountId, account.id))
-        .orderBy(desc(activities.occurredAt))
-        .limit(15),
+        .from(useCases)
+        .where(eq(useCases.accountId, account.id)),
     ]);
-  return {
-    account: {
-      id: account.id,
-      name: account.name,
-      domain: account.domain,
-      industry: account.industry,
-      tier: account.tier,
-      health: account.health,
-      arr: account.arr,
-      owner,
-      partnerOwner: account.partnerOwner,
-      environmentNotes: account.environmentNotes,
-      slackChannelUrl: account.slackChannelUrl,
-      docsUrl: account.docsUrl,
-      lastActivityAt: account.lastActivityAt,
-    },
-    useCases: projects.map((project) => ({
-      ...project,
-      openAsks: openAsks.filter((ask) => ask.useCaseId === project.id),
-    })),
-    openAsksWithoutUseCase: openAsks.filter((ask) => !ask.useCaseId),
-    deployments: topology,
-    contacts: people,
-    recentActivities: recent,
-  };
-}
-
-async function topologyOf(reference: string, environment?: string) {
-  const db = database();
-  const account = await findAccount(reference);
-  const [rows, projects] = await Promise.all([
-    db
-      .select()
-      .from(deployments)
-      .where(eq(deployments.accountId, account.id))
-      .orderBy(asc(deployments.name)),
-    db
-      .select({
-        id: useCases.id,
-        title: useCases.title,
-        stage: useCases.stage,
-        deploymentId: useCases.deploymentId,
-        complianceNotes: useCases.complianceNotes,
-      })
-      .from(useCases)
-      .where(eq(useCases.accountId, account.id)),
-  ]);
-  return {
-    account: {
-      id: account.id,
-      name: account.name,
-      environmentNotes: account.environmentNotes,
-    },
-    deployments: rows
-      .filter((row) => !environment || row.environment === environment)
-      .map((row) => ({
-        ...row,
-        useCases: projects.filter((item) => item.deploymentId === row.id),
-      })),
-  };
+    return {
+      account: {
+        id: account.id,
+        name: account.name,
+        environmentNotes: account.environmentNotes,
+      },
+      deployments: rows
+        .filter((row) => !environment || row.environment === environment)
+        .map((row) => ({
+          ...row,
+          useCases: projects.filter((item) => item.deploymentId === row.id),
+        })),
+    };
+  });
 }
 
 async function search(query: string, reference: string | undefined) {
@@ -263,7 +273,9 @@ const read = { readOnlyHint: true };
 const write = { readOnlyHint: false, destructiveHint: false };
 
 /** The tools, acting as one workspace user. */
-export function createMcpServer(userId: string) {
+export function createMcpServer(userId: string, workspaceId: string) {
+  const scopedAnswer = (action: () => Promise<object>) =>
+    answer(() => withWorkspaceDb(workspaceId, action));
   const server = new McpServer(
     { name: "rigour", version: "0.1.0" },
     {
@@ -280,7 +292,7 @@ export function createMcpServer(userId: string) {
       inputSchema: { account },
       annotations: read,
     },
-    ({ account }) => answer(() => accountContext(account)),
+    ({ account }) => scopedAnswer(() => accountContext(account)),
   );
 
   server.registerTool(
@@ -295,7 +307,7 @@ export function createMcpServer(userId: string) {
       annotations: read,
     },
     ({ account, environment }) =>
-      answer(() => topologyOf(account, environment)),
+      scopedAnswer(() => topologyOf(account, environment)),
   );
 
   server.registerTool(
@@ -309,7 +321,7 @@ export function createMcpServer(userId: string) {
       },
       annotations: read,
     },
-    ({ query, account }) => answer(() => search(query, account)),
+    ({ query, account }) => scopedAnswer(() => search(query, account)),
   );
 
   server.registerTool(
@@ -329,7 +341,7 @@ export function createMcpServer(userId: string) {
       annotations: write,
     },
     ({ account, useCase, ...input }) =>
-      answer(async () => {
+      scopedAnswer(async () => {
         const { id: accountId } = await findAccount(account);
         const useCaseId = await findUseCase(accountId, useCase);
         const fields = valid(() =>
@@ -358,7 +370,7 @@ export function createMcpServer(userId: string) {
       annotations: write,
     },
     ({ account, useCase, summary, occurredAt }) =>
-      answer(async () => {
+      scopedAnswer(async () => {
         const { id: accountId } = await findAccount(account);
         const useCaseId = await findUseCase(accountId, useCase);
         const activity = await createActivity(

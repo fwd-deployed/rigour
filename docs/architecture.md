@@ -15,7 +15,7 @@ flowchart LR
         Session["Session verification and user lookup"]
         Queries["Record stores and read models"]
         Health["GET /api/health — Node.js route"]
-        Db["Drizzle ORM and pg connection pool"]
+        Db["Drizzle ORM and separate pg pools"]
         subgraph Context["Integration ingestion and context retrieval"]
             Connections["Integration store"]
             Tokens["Token encryption"]
@@ -42,8 +42,8 @@ flowchart LR
     Connections -->|"Encrypt and decrypt tokens"| Tokens
     Connections -->|"Credentials and sync cursors"| Db
     Search -->|"Vector distance and full-text ranking"| Db
-    Health -->|"getDb() when DATABASE_URL is set"| Db
-    Db -->|"Application queries and SELECT 1 health probe"| Postgres
+    Health -->|"getSystemDb()"| Db
+    Db -->|"Workspace transactions and system queries"| Postgres
 ```
 
 The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session cookie to look up the user. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
@@ -86,13 +86,13 @@ Account DELETE archives rather than deleting the row. Activity entries can link 
 
 ### Health check
 
-The public [`GET /api/health` handler](../src/app/api/health/route.ts) uses [`getDb()`](../src/db/index.ts), which creates a `pg` pool lazily and reuses it within the server process. The production Compose app healthcheck calls the route directly.
+The public [`GET /api/health` handler](../src/app/api/health/route.ts) uses [`getSystemDb()`](../src/db/index.ts), which creates a separate `pg` pool lazily using `DATABASE_MIGRATION_URL` or falling back to `DATABASE_URL`. The production Compose app healthcheck calls the route directly.
 
-| `DATABASE_URL` and probe result | HTTP  | JSON `status` | JSON `database`  |
-| ------------------------------- | ----- | ------------- | ---------------- |
-| No connection string            | `200` | `ok`          | `not_configured` |
-| `SELECT 1` succeeds             | `200` | `ok`          | `connected`      |
-| Connection or query fails       | `503` | `error`       | `error`          |
+| System connection and probe result | HTTP  | JSON `status` | JSON `database`  |
+| ---------------------------------- | ----- | ------------- | ---------------- |
+| No connection string               | `200` | `ok`          | `not_configured` |
+| `SELECT 1` succeeds                | `200` | `ok`          | `connected`      |
+| Connection or query fails          | `503` | `error`       | `error`          |
 
 The response is not cached and also includes the app name, package version, and timestamp. The probe does not read any CRM tables, so it can report `connected` before migrations are applied.
 

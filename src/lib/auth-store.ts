@@ -1,5 +1,5 @@
 import { eq, ne, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getSystemDb } from "@/db";
 import { users, workspaceMembers } from "@/db/schema";
 import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { DISABLED_PASSWORD_HASH } from "./auth";
@@ -9,7 +9,7 @@ const publicFields = { id: users.id, name: users.name, email: users.email };
 export type WorkspaceUser = { id: string; name: string; email: string };
 
 function database() {
-  const db = getDb();
+  const db = getSystemDb();
   if (!db) throw new Error("Database unavailable");
   return db;
 }

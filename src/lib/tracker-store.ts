@@ -1,5 +1,5 @@
 import { and, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { withActiveWorkspaceDb } from "@/db/workspaces";
 import { accounts, activities, asks, users } from "@/db/schema";
 import type { CompletedItem, TrackerAdapter } from "./trackers/adapter";
 
@@ -9,10 +9,8 @@ export function completeLinkedAsks(
   adapter: TrackerAdapter,
   item: CompletedItem,
 ) {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  return db.transaction(async (tx) => {
-    const candidates = await tx
+  return withActiveWorkspaceDb(async (db) => {
+    const candidates = await db
       .select({ id: asks.id, externalUrl: asks.externalUrl })
       .from(asks)
       .where(ilike(asks.externalUrl, `%${hosts[adapter.provider]}/%`));
@@ -21,7 +19,7 @@ export function completeLinkedAsks(
       .map((ask) => ask.id);
     if (!ids.length) return 0;
     // Only asks that change here get a milestone, so redeliveries are no-ops.
-    const completed = await tx
+    const completed = await db
       .update(asks)
       .set({ status: "Done", updatedAt: sql`now()` })
       .where(
@@ -30,7 +28,7 @@ export function completeLinkedAsks(
           ne(asks.status, "Done"),
           inArray(
             asks.accountId,
-            tx
+            db
               .select({ id: accounts.id })
               .from(accounts)
               .where(isNull(accounts.archivedAt)),
@@ -39,21 +37,21 @@ export function completeLinkedAsks(
       )
       .returning();
     const [actor] = item.actorEmail
-      ? await tx
+      ? await db
           .select({ id: users.id })
           .from(users)
           .where(sql`lower(${users.email}) = lower(${item.actorEmail})`)
       : [];
     const occurredAt = sql`${item.completedAt.toISOString()}::timestamptz`;
     for (const ask of completed) {
-      const [account] = await tx
+      const [account] = await db
         .update(accounts)
         .set({
           lastActivityAt: sql`GREATEST(COALESCE(${accounts.lastActivityAt}, ${occurredAt}), ${occurredAt})`,
         })
         .where(eq(accounts.id, ask.accountId))
         .returning({ fdeOwnerId: accounts.fdeOwnerId });
-      await tx.insert(activities).values({
+      await db.insert(activities).values({
         workspaceId: ask.workspaceId,
         accountId: ask.accountId,
         useCaseId: ask.useCaseId,

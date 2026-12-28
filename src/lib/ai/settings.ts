@@ -1,6 +1,5 @@
-import { getDb } from "@/db";
 import { aiSettings } from "@/db/schema";
-import { getDefaultWorkspaceId } from "@/db/workspaces";
+import { withActiveWorkspaceDb, resolveWorkspaceId } from "@/db/workspaces";
 import { encryptToken } from "../token-encryption";
 import {
   aiConfig,
@@ -63,19 +62,22 @@ function key(value: unknown, name: string) {
 }
 
 export async function saveAiSettings(input: Record<string, unknown>) {
-  const db = getDb();
-  if (!db) throw new Error("Database unavailable");
-  const values = {
-    llmProvider: provider(input.llmProvider, llmProviders),
-    llmModel: text(input.llmModel),
-    embeddingsProvider: provider(input.embeddingsProvider, embeddingsProviders),
-    embeddingsModel: text(input.embeddingsModel),
-    anthropicKey: key(input.anthropicApiKey, "anthropic"),
-    openaiKey: key(input.openaiApiKey, "openai"),
-    updatedAt: new Date(),
-  };
-  await db
-    .insert(aiSettings)
-    .values({ workspaceId: await getDefaultWorkspaceId(db), ...values })
-    .onConflictDoUpdate({ target: aiSettings.workspaceId, set: values });
+  return withActiveWorkspaceDb(async (db) => {
+    const values = {
+      llmProvider: provider(input.llmProvider, llmProviders),
+      llmModel: text(input.llmModel),
+      embeddingsProvider: provider(
+        input.embeddingsProvider,
+        embeddingsProviders,
+      ),
+      embeddingsModel: text(input.embeddingsModel),
+      anthropicKey: key(input.anthropicApiKey, "anthropic"),
+      openaiKey: key(input.openaiApiKey, "openai"),
+      updatedAt: new Date(),
+    };
+    await db
+      .insert(aiSettings)
+      .values({ workspaceId: resolveWorkspaceId(), ...values })
+      .onConflictDoUpdate({ target: aiSettings.workspaceId, set: values });
+  });
 }

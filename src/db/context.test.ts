@@ -38,6 +38,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
+    vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "ab".repeat(32));
   }, 15000);
 
