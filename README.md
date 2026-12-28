@@ -103,7 +103,7 @@ npx playwright install chromium
 E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
 ```
 
-On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts separate self-hosted (`127.0.0.1:3022`) and hosted (`127.0.0.1:3024`) instances, each with a disposable, migrated database. It seeds the self-hosted database and normally drops both databases at shutdown. It does not alter the database named by the connection URL.
 
 The [theme workflow](e2e/theme.spec.ts) checks both theme switches, reload persistence, and the Command Center follow-up dialog at a mobile viewport.
 
