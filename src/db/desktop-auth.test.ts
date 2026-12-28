@@ -16,7 +16,7 @@ import {
 import { POST as exchange } from "@/app/api/auth/desktop/exchange/route";
 import { GET as start } from "@/app/api/auth/desktop/start/route";
 import { createOpaqueToken, hashPassword, SESSION_COOKIE } from "@/lib/auth";
-import { createFirstUser } from "@/lib/auth-store";
+import { createFirstUser, revokeAllUserSessions } from "@/lib/auth-store";
 import { DESKTOP_FLOW_COOKIE } from "@/lib/desktop-auth-handlers";
 import { computeCodeChallenge } from "@/lib/desktop-auth-store";
 import { resolveSession } from "@/lib/session";
@@ -193,5 +193,37 @@ describe.skipIf(!connectionString)("Desktop PKCE auth (Postgres)", () => {
       }),
     );
     expect(expired.status).toBe(401);
+  });
+
+  it("invalidates pending desktop codes when user sessions are revoked", async () => {
+    const first = await createFirstUser({
+      name: "Ada Byron",
+      email: "ada@rigour.test",
+      passwordHash: await hashPassword("correct horse battery staple"),
+    });
+    const verifier = createOpaqueToken();
+    const challenge = computeCodeChallenge(verifier);
+    const state = createOpaqueToken();
+
+    const started = await start(
+      new NextRequest(
+        `${app}/api/auth/desktop/start?code_challenge=${challenge}&code_challenge_method=S256&state=${state}`,
+        { headers: { cookie: `${SESSION_COOKIE}=${first!.token}` } },
+      ),
+    );
+    const code = new URL(
+      started.headers.get("location") ?? "",
+    ).searchParams.get("code")!;
+
+    await revokeAllUserSessions(first!.user.id);
+
+    const revoked = await exchange(
+      new NextRequest(`${app}/api/auth/desktop/exchange`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, code_verifier: verifier }),
+      }),
+    );
+    expect(revoked.status).toBe(401);
   });
 });
