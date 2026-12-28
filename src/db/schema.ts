@@ -74,6 +74,8 @@ export const integrationAuthType = pgEnum("integration_auth_type", [
   "api_token",
 ]);
 
+export const aiMode = pgEnum("ai_mode", ["managed", "byok", "ollama"]);
+
 export const embeddingDimensions = 1536;
 
 const tsvector = customType<{ data: string }>({
@@ -695,13 +697,16 @@ export const closeoutItems = pgTable(
   ],
 );
 
-// A single row of workspace overrides; empty fields follow the environment.
+// One row per workspace; empty fields follow the deployment or environment default.
 export const aiSettings = pgTable("ai_settings", {
   workspaceId: workspaceIdColumn().primaryKey(),
+  mode: aiMode("mode"),
   llmProvider: text("llm_provider"),
   llmModel: text("llm_model"),
+  llmBaseUrl: text("llm_base_url"),
   embeddingsProvider: text("embeddings_provider"),
   embeddingsModel: text("embeddings_model"),
+  embeddingsBaseUrl: text("embeddings_base_url"),
   anthropicKey: text("anthropic_key"),
   openaiKey: text("openai_key"),
   ...timestamps(),

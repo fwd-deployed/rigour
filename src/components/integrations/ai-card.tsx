@@ -17,6 +17,11 @@ const names = {
   mock: "Mock",
   none: "Off (keyword search only)",
 };
+const modeNames = {
+  managed: "Managed (default)",
+  byok: "Bring your own key (BYOK)",
+  ollama: "Ollama (local)",
+};
 
 function keyHint({ saved, environment }: Settings["keys"]["openai"]) {
   if (saved) return "Saved. Leave blank to keep it.";
@@ -27,7 +32,7 @@ export function AiCard({ settings }: { settings: Settings }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const { active, keys } = settings;
+  const { active, keys, hosted } = settings;
 
   async function save(body: object, form?: HTMLFormElement) {
     setBusy(true);
@@ -44,7 +49,11 @@ export function AiCard({ settings }: { settings: Settings }) {
       form
         ?.querySelectorAll<HTMLInputElement>("input[type=password]")
         .forEach((input) => (input.value = ""));
-      setMessage("AI settings saved.");
+      setMessage(
+        result.reembedTriggered
+          ? "AI settings saved. Re-embedding workspace context in the background."
+          : "AI settings saved.",
+      );
       router.refresh();
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Could not save.");
@@ -61,9 +70,23 @@ export function AiCard({ settings }: { settings: Settings }) {
 
   // The stored choices, so removing a key does not submit unsaved edits.
   function current() {
-    const { llmProvider, llmModel, embeddingsProvider, embeddingsModel } =
-      settings;
-    return { llmProvider, llmModel, embeddingsProvider, embeddingsModel };
+    const {
+      mode,
+      llmProvider,
+      llmModel,
+      llmBaseUrl,
+      embeddingsProvider,
+      embeddingsModel,
+      embeddingsBaseUrl,
+    } = settings;
+    return {
+      mode,
+      llmProvider,
+      llmModel,
+      ...(hosted ? {} : { llmBaseUrl, embeddingsBaseUrl }),
+      embeddingsProvider,
+      embeddingsModel,
+    };
   }
 
   const select = (
@@ -74,7 +97,9 @@ export function AiCard({ settings }: { settings: Settings }) {
     <label>
       {label}
       <select name={name} defaultValue={settings[name]} className={field}>
-        <option value="">Environment default</option>
+        <option value="">
+          {hosted ? "Mode default" : "Environment default"}
+        </option>
         {options.map((option) => (
           <option key={option} value={option}>
             {names[option]}
@@ -84,12 +109,23 @@ export function AiCard({ settings }: { settings: Settings }) {
     </label>
   );
 
+  const modeOptions: (keyof typeof modeNames)[] = hosted
+    ? ["managed", "byok"]
+    : ["ollama", "byok", "managed"];
+  const llmOptions: (keyof typeof names)[] = hosted
+    ? ["anthropic", "openai"]
+    : ["ollama", "anthropic", "openai"];
+  const embeddingOptions: (keyof typeof names)[] = hosted
+    ? ["openai", "none"]
+    : ["ollama", "openai", "none"];
+
   return (
     <Card className="p-5">
       <h2 className="font-semibold">AI provider</h2>
       <p className="mt-2 text-sm text-muted-foreground">
-        Answers use {names[active.llm.provider]} ({active.llm.model}).
-        Embeddings use {names[active.embeddings.provider]}
+        Mode: {modeNames[settings.activeMode]}. Answers use{" "}
+        {names[active.llm.provider]} ({active.llm.model}). Embeddings use{" "}
+        {names[active.embeddings.provider]}
         {active.embeddings.model && ` (${active.embeddings.model})`}. Anthropic
         and OpenAI receive the questions and indexed customer content.
       </p>
@@ -97,11 +133,20 @@ export function AiCard({ settings }: { settings: Settings }) {
         onSubmit={submit}
         className="mt-3 grid gap-3 text-sm sm:grid-cols-2"
       >
-        {select("llmProvider", "Chat provider", [
-          "ollama",
-          "anthropic",
-          "openai",
-        ])}
+        <label className="sm:col-span-2">
+          AI mode
+          <select name="mode" defaultValue={settings.mode} className={field}>
+            <option value="">
+              {hosted ? "Hosted default (Managed)" : "Environment default"}
+            </option>
+            {modeOptions.map((option) => (
+              <option key={option} value={option}>
+                {modeNames[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {select("llmProvider", "Chat provider", llmOptions)}
         <label>
           Chat model
           <input
@@ -111,11 +156,7 @@ export function AiCard({ settings }: { settings: Settings }) {
             className={field}
           />
         </label>
-        {select("embeddingsProvider", "Embeddings provider", [
-          "ollama",
-          "openai",
-          "none",
-        ])}
+        {select("embeddingsProvider", "Embeddings provider", embeddingOptions)}
         <label>
           Embeddings model
           <input
@@ -125,6 +166,28 @@ export function AiCard({ settings }: { settings: Settings }) {
             className={field}
           />
         </label>
+        {!hosted && (
+          <>
+            <label>
+              Chat base URL
+              <input
+                name="llmBaseUrl"
+                defaultValue={settings.llmBaseUrl}
+                placeholder="Provider default"
+                className={field}
+              />
+            </label>
+            <label>
+              Embeddings base URL
+              <input
+                name="embeddingsBaseUrl"
+                defaultValue={settings.embeddingsBaseUrl}
+                placeholder="Provider default"
+                className={field}
+              />
+            </label>
+          </>
+        )}
         {(
           [
             ["anthropic", "Anthropic API key"],
@@ -164,7 +227,7 @@ export function AiCard({ settings }: { settings: Settings }) {
         </div>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">
-        After changing embeddings, run Index all accounts.
+        Switching the embeddings model triggers a background workspace re-embed.
       </p>
       {message && (
         <p role="status" className="mt-2 text-sm">

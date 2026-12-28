@@ -6,17 +6,20 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { answerQuestion } from "@/lib/ai/rag";
-import { getSettings, postAnswer, putSettings } from "@/lib/ai/handlers";
 import { aiConfig } from "@/lib/ai/config";
-import { addContextSource, indexAccount } from "@/lib/context-index/store";
+import { getSettings, postAnswer, putSettings } from "@/lib/ai/handlers";
+import { answerQuestion } from "@/lib/ai/rag";
+import { getReembedStatus, resetReembedJobs } from "@/lib/ai/reembed";
+import { SESSION_COOKIE } from "@/lib/auth";
+import { createSession } from "@/lib/auth-store";
 import { mockMarkdownUrl } from "@/lib/context-index/mock";
+import { addContextSource, indexAccount } from "@/lib/context-index/store";
 import { searchContext } from "@/lib/context-search";
+import { sessionCookie } from "./auth-test-fixture";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
-import { sessionCookie } from "./auth-test-fixture";
-import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
+import { getDefaultWorkspaceId, withWorkspaceDb } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -215,5 +218,251 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
       expect(
         (await putSettings(await request("PUT", { llmProvider }))).status,
       ).toBe(400);
+  });
+
+  async function workspaceAdminRequest(
+    wsId: string,
+    email: string,
+    method: string,
+    body?: object,
+  ) {
+    const [existing] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    const userId =
+      existing?.id ??
+      (
+        await db
+          .insert(schema.users)
+          .values({
+            name: email.split("@")[0]!,
+            email,
+            passwordHash: "test-fixture",
+            emailVerifiedAt: new Date(),
+          })
+          .returning({ id: schema.users.id })
+      )[0]!.id;
+    await db
+      .insert(schema.workspaceMembers)
+      .values({ workspaceId: wsId, userId, role: "admin" })
+      .onConflictDoNothing();
+    const token = await createSession(userId);
+    if (!token) throw new Error("Could not create workspace session.");
+    return new NextRequest("http://localhost/api/settings/ai", {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        cookie: `${SESSION_COOKIE}=${token}`,
+      },
+      body: body && JSON.stringify(body),
+    });
+  }
+
+  it("isolates workspace A BYOK keys from workspace B (RLS + workspace-bound encryption)", async () => {
+    vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "b".repeat(64));
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+
+    const [wsA] = await db
+      .insert(schema.workspaces)
+      .values({ slug: `ws-a-${randomUUID().slice(0, 8)}`, name: "Workspace A" })
+      .returning();
+    const [wsB] = await db
+      .insert(schema.workspaces)
+      .values({ slug: `ws-b-${randomUUID().slice(0, 8)}`, name: "Workspace B" })
+      .returning();
+
+    const saveA = await putSettings(
+      await workspaceAdminRequest(wsA!.id, "admin-a@example.com", "PUT", {
+        mode: "byok",
+        llmProvider: "anthropic",
+        anthropicApiKey: "sk-ws-a-only-secret",
+        embeddingsProvider: "openai",
+        openaiApiKey: "sk-ws-a-openai-secret",
+      }),
+    );
+    expect(saveA.status).toBe(200);
+    const bodyA = await saveA.json();
+    expect(bodyA.activeMode).toBe("byok");
+    expect(bodyA.keys.anthropic.saved).toBe(true);
+    expect(bodyA.keys.openai.saved).toBe(true);
+
+    // Workspace B sees no saved keys and cannot read Workspace A's BYOK secrets.
+    const getB = await getSettings(
+      await workspaceAdminRequest(wsB!.id, "admin-b@example.com", "GET"),
+    );
+    expect(getB.status).toBe(200);
+    const bodyB = await getB.json();
+    expect(bodyB.keys.anthropic.saved).toBe(false);
+    expect(bodyB.keys.openai.saved).toBe(false);
+
+    const [configA, configB] = await Promise.all([
+      withWorkspaceDb(wsA!.id, () => aiConfig()),
+      withWorkspaceDb(wsB!.id, () => aiConfig()),
+    ]);
+    expect(configA.anthropicKey()).toBe("sk-ws-a-only-secret");
+    expect(configA.openaiKey()).toBe("sk-ws-a-openai-secret");
+    expect(configB.anthropicKey()).toBe("");
+    expect(configB.openaiKey()).toBe("");
+
+    // Even if Workspace A's encrypted ciphertext were copied to Workspace B,
+    // workspace-bound AES-256-GCM AAD prevents Workspace B from decrypting it.
+    const [rowA] = await db
+      .select()
+      .from(schema.aiSettings)
+      .where(eq(schema.aiSettings.workspaceId, wsA!.id));
+    expect(rowA?.anthropicKey).toBeTruthy();
+    await db
+      .insert(schema.aiSettings)
+      .values({
+        workspaceId: wsB!.id,
+        mode: "byok",
+        llmProvider: "anthropic",
+        anthropicKey: rowA!.anthropicKey,
+      })
+      .onConflictDoUpdate({
+        target: schema.aiSettings.workspaceId,
+        set: { anthropicKey: rowA!.anthropicKey },
+      });
+    const stolenConfigB = await withWorkspaceDb(wsB!.id, () => aiConfig());
+    expect(() => stolenConfigB.anthropicKey()).toThrow();
+  });
+
+  it("rejects arbitrary base URLs and Ollama in hosted mode via PUT /api/settings/ai", async () => {
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "b".repeat(64));
+
+    const [ws] = await db
+      .insert(schema.workspaces)
+      .values({
+        slug: `ws-ssrf-${randomUUID().slice(0, 8)}`,
+        name: "Hosted SSRF Workspace",
+      })
+      .returning();
+
+    for (const payload of [
+      { llmBaseUrl: "http://169.254.169.254/latest/meta-data" },
+      { embeddingsBaseUrl: "https://attacker.example/v1" },
+      { baseUrl: "http://127.0.0.1:11434" },
+      { mode: "ollama" },
+      { llmProvider: "ollama" },
+      { embeddingsProvider: "ollama" },
+    ]) {
+      const res = await putSettings(
+        await workspaceAdminRequest(ws!.id, "ssrf-admin@example.com", "PUT", payload),
+      );
+      expect(res.status).toBe(400);
+    }
+
+    const managed = await putSettings(
+      await workspaceAdminRequest(ws!.id, "ssrf-admin@example.com", "PUT", {
+        mode: "managed",
+      }),
+    );
+    expect(managed.status).toBe(200);
+    const json = await managed.json();
+    expect(json.hosted).toBe(true);
+    expect(json.activeMode).toBe("managed");
+  });
+
+  it("triggers an async workspace re-embed job when the embedding model changes", async () => {
+    resetReembedJobs();
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
+    vi.stubEnv("EMBEDDINGS_MODEL", "v1");
+
+    const [wsA] = await db
+      .insert(schema.workspaces)
+      .values({
+        slug: `ws-reembed-a-${randomUUID().slice(0, 8)}`,
+        name: "Reembed A",
+      })
+      .returning();
+    const [wsB] = await db
+      .insert(schema.workspaces)
+      .values({
+        slug: `ws-reembed-b-${randomUUID().slice(0, 8)}`,
+        name: "Reembed B",
+      })
+      .returning();
+
+    const [owner] = await db.select().from(schema.users);
+    const [acctA] = await db
+      .insert(schema.accounts)
+      .values({
+        workspaceId: wsA!.id,
+        name: "Reembed Account A",
+        tier: "Enterprise",
+        fdeOwnerId: owner!.id,
+      })
+      .returning();
+    const [acctB] = await db
+      .insert(schema.accounts)
+      .values({
+        workspaceId: wsB!.id,
+        name: "Reembed Account B",
+        tier: "Enterprise",
+        fdeOwnerId: owner!.id,
+      })
+      .returning();
+
+    await db.insert(schema.contextChunks).values([
+      {
+        workspaceId: wsA!.id,
+        accountId: acctA!.id,
+        source: "markdown",
+        sourceId: "doc-a",
+        chunkIndex: 0,
+        content: "Workspace A context chunk",
+        embeddingModel: "mock:v1",
+      },
+      {
+        workspaceId: wsB!.id,
+        accountId: acctB!.id,
+        source: "markdown",
+        sourceId: "doc-b",
+        chunkIndex: 0,
+        content: "Workspace B context chunk",
+        embeddingModel: "mock:v1",
+      },
+    ]);
+
+    const deferred: Array<() => void | Promise<void>> = [];
+    const res = await putSettings(
+      await workspaceAdminRequest(wsA!.id, "reembed-a@example.com", "PUT", {
+        mode: "byok",
+        embeddingsModel: "v2",
+      }),
+      (task) => deferred.push(task),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.reembedTriggered).toBe(true);
+    expect(deferred).toHaveLength(1);
+
+    await deferred[0]!();
+
+    const status = getReembedStatus(wsA!.id);
+    expect(status).toMatchObject({
+      status: "completed",
+      targetModel: "mock:v2",
+      total: 1,
+      updated: 1,
+    });
+
+    const [chunkA] = await db
+      .select()
+      .from(schema.contextChunks)
+      .where(eq(schema.contextChunks.workspaceId, wsA!.id));
+    const [chunkB] = await db
+      .select()
+      .from(schema.contextChunks)
+      .where(eq(schema.contextChunks.workspaceId, wsB!.id));
+    expect(chunkA?.embeddingModel).toBe("mock:v2");
+    expect(chunkA?.embedding).toBeTruthy();
+    // Workspace B's chunks remain untouched.
+    expect(chunkB?.embeddingModel).toBe("mock:v1");
   });
 });

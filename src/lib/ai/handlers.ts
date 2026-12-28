@@ -1,8 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getDb } from "@/db";
+import { withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
 import type { SessionUser, WorkspaceRole } from "../auth-store";
 import { requireWorkspaceRole } from "../rbac";
+import { AiQuotaError, AiSecurityError } from "./http";
 import { answerQuestion } from "./rag";
+import { enqueueWorkspaceReembed } from "./reembed";
 import { getAiSettings, saveAiSettings, SettingsError } from "./settings";
 
 const headers = { "Cache-Control": "no-store" };
@@ -33,7 +37,9 @@ export async function authenticated(
     if (!body || typeof body !== "object") return error("Invalid JSON.");
     return await action(body as Record<string, unknown>, auth.user);
   } catch (cause) {
-    if (cause instanceof SettingsError) return error(cause.message);
+    if (cause instanceof SettingsError || cause instanceof AiSecurityError)
+      return error(cause.message, 400);
+    if (cause instanceof AiQuotaError) return error(cause.message, 429);
     console.error(failure, cause instanceof Error ? cause.message : "");
     return error(failure, 503);
   }
@@ -44,19 +50,21 @@ export function postAnswer(request: NextRequest) {
     request,
     "viewer",
     "No answer: check that the configured AI provider is running.",
-    async ({ question, accountId, useCaseId }) => {
+    async ({ question, accountId, useCaseId }, user) => {
       const query = typeof question === "string" ? question.trim() : "";
       if (!query || query.length > 500)
         return error("Enter a question of up to 500 characters.");
       for (const id of [accountId, useCaseId])
         if (id !== undefined && (typeof id !== "string" || !isUuid(id)))
           return error("Account or use case not found.", 404);
-      return json(
-        await answerQuestion({
+      const run = () =>
+        answerQuestion({
           query,
           accountId: accountId as string | undefined,
           useCaseId: useCaseId as string | undefined,
-        }),
+        });
+      return json(
+        getDb() ? await withWorkspaceDb(user.workspaceId, run) : await run(),
       );
     },
   );
@@ -67,18 +75,27 @@ export function getSettings(request: NextRequest) {
     request,
     "admin",
     "AI settings are unavailable.",
-    async () => json(await getAiSettings()),
+    async (_body, user) => json(await getAiSettings(user.workspaceId)),
   );
 }
 
-export function putSettings(request: NextRequest) {
+export function putSettings(
+  request: NextRequest,
+  defer?: (task: () => void | Promise<void>) => void,
+) {
   return authenticated(
     request,
     "admin",
     "AI settings could not be saved.",
-    async (body) => {
-      await saveAiSettings(body);
-      return json(await getAiSettings());
+    async (body, user) => {
+      const saved = await saveAiSettings(body, user.workspaceId);
+      if (saved?.reembedTriggered) {
+        enqueueWorkspaceReembed(saved.workspaceId, defer);
+      }
+      return json({
+        ...(await getAiSettings(user.workspaceId)),
+        reembedTriggered: Boolean(saved?.reembedTriggered),
+      });
     },
   );
 }

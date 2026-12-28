@@ -1,9 +1,16 @@
 import { eq } from "drizzle-orm";
-import { withActiveWorkspaceDb, resolveWorkspaceId } from "@/db/workspaces";
+import {
+  getCurrentWorkspaceId,
+  resolveWorkspaceId,
+  withActiveWorkspaceDb,
+} from "@/db/workspaces";
 import { getDb } from "@/db";
 import { aiSettings } from "@/db/schema";
+import { isHostedMode } from "../deployment-mode";
 import { decryptToken } from "../token-encryption";
+import { AiSecurityError } from "./http";
 
+export const aiModes = ["managed", "byok", "ollama"] as const;
 export const llmProviders = ["ollama", "anthropic", "openai", "mock"] as const;
 export const embeddingsProviders = [
   "ollama",
@@ -12,6 +19,7 @@ export const embeddingsProviders = [
   "none",
 ] as const;
 
+export type AiMode = (typeof aiModes)[number];
 export type LlmProvider = (typeof llmProviders)[number];
 export type EmbeddingsProvider = (typeof embeddingsProviders)[number];
 
@@ -39,6 +47,20 @@ export async function readAiSettings() {
   });
 }
 
+async function readWorkspaceAiSettings() {
+  if (!getDb()) {
+    return { workspaceId: getCurrentWorkspaceId(), row: undefined };
+  }
+  return withActiveWorkspaceDb(async (db) => {
+    const workspaceId = resolveWorkspaceId();
+    const [row] = await db
+      .select()
+      .from(aiSettings)
+      .where(eq(aiSettings.workspaceId, workspaceId));
+    return { workspaceId, row };
+  });
+}
+
 function oneOf<T extends string>(
   values: readonly T[],
   value: string | undefined,
@@ -63,16 +85,37 @@ function choose<T extends string>(
   return { provider, model };
 }
 
-function envProviders() {
+function envProviders(hosted: boolean) {
   const env = process.env;
+  const envLlm = oneOf(llmProviders, env.LLM_PROVIDER);
+  const envEmbeddings = oneOf(embeddingsProviders, env.EMBEDDINGS_PROVIDER);
+  if (hosted) {
+    return {
+      llm: {
+        provider:
+          envLlm && envLlm !== "ollama" ? envLlm : ("openai" as const),
+        model: envLlm && envLlm !== "ollama" ? env.LLM_MODEL : undefined,
+      },
+      embeddings: {
+        provider:
+          envEmbeddings && envEmbeddings !== "ollama"
+            ? envEmbeddings
+            : ("openai" as const),
+        model:
+          envEmbeddings && envEmbeddings !== "ollama"
+            ? env.EMBEDDINGS_MODEL
+            : undefined,
+      },
+    };
+  }
   return {
     llm: {
-      provider: oneOf(llmProviders, env.LLM_PROVIDER) ?? ("ollama" as const),
+      provider: envLlm ?? ("ollama" as const),
       model: env.LLM_MODEL,
     },
     embeddings: {
       provider:
-        oneOf(embeddingsProviders, env.EMBEDDINGS_PROVIDER) ??
+        envEmbeddings ??
         // Deployments configured before providers existed only set a key.
         (env.EMBEDDINGS_API_KEY ? ("openai" as const) : ("ollama" as const)),
       model: env.EMBEDDINGS_MODEL,
@@ -80,38 +123,176 @@ function envProviders() {
   };
 }
 
+function decryptAiKey(
+  value: string | null | undefined,
+  workspaceId: string | undefined,
+  name: string,
+) {
+  if (!value) return "";
+  if (workspaceId) {
+    try {
+      return decryptToken(value, `ai:${workspaceId}:${name}`);
+    } catch {
+      // Fallback for keys encrypted before workspace-bound AAD.
+    }
+  }
+  return decryptToken(value, `ai:${name}`);
+}
+
+function resolveMode(
+  saved: typeof aiSettings.$inferSelect | undefined,
+  hosted: boolean,
+  env: ReturnType<typeof envProviders>,
+): AiMode {
+  if (saved?.mode) {
+    if (hosted && saved.mode === "ollama")
+      throw new AiSecurityError("Ollama is not available in hosted mode.");
+    return saved.mode;
+  }
+  if (hosted) {
+    if (
+      saved?.anthropicKey ||
+      saved?.openaiKey ||
+      saved?.llmProvider === "anthropic" ||
+      saved?.llmProvider === "openai" ||
+      saved?.embeddingsProvider === "openai"
+    ) {
+      return "byok";
+    }
+    return "managed";
+  }
+  if (
+    saved?.llmProvider === "anthropic" ||
+    saved?.llmProvider === "openai" ||
+    saved?.embeddingsProvider === "openai" ||
+    saved?.anthropicKey ||
+    saved?.openaiKey
+  ) {
+    return "byok";
+  }
+  if (
+    saved?.llmProvider === "ollama" ||
+    saved?.embeddingsProvider === "ollama" ||
+    env.llm.provider === "ollama"
+  ) {
+    return "ollama";
+  }
+  return "byok";
+}
+
 export async function aiConfig() {
-  const saved = await readAiSettings();
-  const env = envProviders();
+  const { workspaceId, row: saved } = await readWorkspaceAiSettings();
+  const hosted = isHostedMode();
+  const env = envProviders(hosted);
+
+  if (hosted) {
+    if (
+      saved?.mode === "ollama" ||
+      saved?.llmProvider === "ollama" ||
+      saved?.embeddingsProvider === "ollama"
+    ) {
+      throw new AiSecurityError("Ollama is not available in hosted mode.");
+    }
+    if (saved?.llmBaseUrl || saved?.embeddingsBaseUrl) {
+      throw new AiSecurityError(
+        "Custom AI base URLs are blocked in hosted mode.",
+      );
+    }
+  }
+
+  const mode = resolveMode(saved, hosted, env);
   const stored = (value: string | null | undefined, name: string) =>
-    value ? decryptToken(value, `ai:${name}`) : "";
+    decryptAiKey(value, workspaceId, name);
+
+  const explicitOllama = saved?.mode === "ollama";
+  const llm = explicitOllama
+    ? choose(
+        llmProviders,
+        llmModels,
+        { provider: "ollama", model: saved?.llmModel },
+        env.llm,
+      )
+    : choose(
+        llmProviders,
+        llmModels,
+        {
+          provider: mode === "managed" ? null : saved?.llmProvider,
+          model: mode === "managed" ? null : saved?.llmModel,
+        },
+        env.llm,
+      );
+
+  const embeddings = explicitOllama
+    ? choose(
+        embeddingsProviders,
+        embeddingModels,
+        {
+          provider:
+            saved?.embeddingsProvider === "none" ? "none" : "ollama",
+          model: saved?.embeddingsModel,
+        },
+        env.embeddings,
+      )
+    : choose(
+        embeddingsProviders,
+        embeddingModels,
+        {
+          provider: mode === "managed" ? null : saved?.embeddingsProvider,
+          model: mode === "managed" ? null : saved?.embeddingsModel,
+        },
+        env.embeddings,
+      );
+
+  const llmBaseUrl =
+    saved?.llmBaseUrl ||
+    (llm.provider === "ollama"
+      ? process.env.OLLAMA_BASE_URL
+      : llm.provider === "openai"
+        ? process.env.OPENAI_BASE_URL
+        : undefined) ||
+    undefined;
+
+  const embeddingsBaseUrl =
+    saved?.embeddingsBaseUrl ||
+    (embeddings.provider === "ollama"
+      ? process.env.OLLAMA_BASE_URL
+      : embeddings.provider === "openai"
+        ? process.env.EMBEDDINGS_BASE_URL || process.env.OPENAI_BASE_URL
+        : undefined) ||
+    undefined;
+
   return {
-    llm: choose(
-      llmProviders,
-      llmModels,
-      { provider: saved?.llmProvider, model: saved?.llmModel },
-      env.llm,
-    ),
-    embeddings: choose(
-      embeddingsProviders,
-      embeddingModels,
-      { provider: saved?.embeddingsProvider, model: saved?.embeddingsModel },
-      env.embeddings,
-    ),
-    anthropicKey: () =>
-      stored(saved?.anthropicKey, "anthropic") ||
-      process.env.ANTHROPIC_API_KEY ||
-      "",
-    openaiKey: () =>
-      stored(saved?.openaiKey, "openai") || process.env.OPENAI_API_KEY || "",
-    // A custom embeddings endpoint only ever receives its own key.
-    embeddingsKey: () =>
-      process.env.EMBEDDINGS_BASE_URL
-        ? (process.env.EMBEDDINGS_API_KEY ?? "")
-        : stored(saved?.openaiKey, "openai") ||
-          process.env.EMBEDDINGS_API_KEY ||
-          process.env.OPENAI_API_KEY ||
-          "",
+    workspaceId,
+    mode,
+    llm: { ...llm, baseUrl: llmBaseUrl },
+    embeddings: { ...embeddings, baseUrl: embeddingsBaseUrl },
+    anthropicKey: () => {
+      if (mode === "managed") return "";
+      const workspaceKey = stored(saved?.anthropicKey, "anthropic");
+      if (hosted) return workspaceKey;
+      return workspaceKey || process.env.ANTHROPIC_API_KEY || "";
+    },
+    openaiKey: () => {
+      if (mode === "managed") return "";
+      const workspaceKey = stored(saved?.openaiKey, "openai");
+      if (hosted) return workspaceKey;
+      return workspaceKey || process.env.OPENAI_API_KEY || "";
+    },
+    // A custom embeddings endpoint from env only ever receives its own key.
+    embeddingsKey: () => {
+      if (mode === "managed") return "";
+      const workspaceKey = stored(saved?.openaiKey, "openai");
+      if (hosted) return workspaceKey;
+      if (!saved?.embeddingsBaseUrl && process.env.EMBEDDINGS_BASE_URL) {
+        return process.env.EMBEDDINGS_API_KEY ?? "";
+      }
+      return (
+        workspaceKey ||
+        process.env.EMBEDDINGS_API_KEY ||
+        process.env.OPENAI_API_KEY ||
+        ""
+      );
+    },
   };
 }
 
