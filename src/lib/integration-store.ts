@@ -17,7 +17,7 @@ export type ConnectionCredentials = {
   scopes?: string[];
 };
 
-function tokenContext(
+export function tokenContext(
   connection: { provider: string; externalAccountId: string },
   kind: "access" | "refresh",
 ) {

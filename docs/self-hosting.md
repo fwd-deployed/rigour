@@ -147,15 +147,7 @@ When upgrading to the v3 workspace schema, apply [migration 0015](../drizzle/001
 
 ## Slack
 
-Set `INTEGRATION_ENCRYPTION_KEY`, then:
-
-1. Create an app at <https://api.slack.com/apps>. Under **OAuth & Permissions**, add the bot scopes `app_mentions:read`, `channels:history`, `channels:read`, `chat:write`, `groups:history`, `groups:read`, `im:history`, `reactions:read`, `users:read`, and `users:read.email`. Keep token rotation off.
-2. Set `SLACK_SIGNING_SECRET` from **Basic Information**.
-3. Under **Event Subscriptions**, set the request URL to `https://<your-host>/api/slack/events` and subscribe to the bot events `message.channels`, `message.groups`, `reaction_added`, and `channel_id_changed`.
-4. Connect in one of two ways on the **Integrations** page. For **Add to Slack**, set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` and register `<APP_URL>/api/slack/oauth/callback` as a redirect URL. Otherwise install the app from Slack and paste its bot token.
-5. Invite the app to each channel, including Slack Connect channels, and map the channel to an account.
-
-Slack must reach `/api/slack/events` from the internet. Allow that one path through your access layer; it rejects requests without a valid Slack signature. Everything else can stay private.
+Create the Slack app from the [manifest, scopes, and token rotation guide](integrations.md#slack), set `INTEGRATION_ENCRYPTION_KEY` and the Slack credentials, connect the workspace on the **Integrations** page, and map each channel, including Slack Connect channels, to an account.
 
 React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
 

@@ -5,6 +5,7 @@ import { answerSlackQuestion } from "./slack-bot";
 import { captureKind, captureReaction } from "./slack-capture";
 import { ingestThread } from "./slack-ingest";
 import {
+  findSlackConnection,
   findSlackWorkspace,
   getSlackConnection,
   renameChannel,
@@ -91,7 +92,7 @@ export async function handleSlackEvent(
     const { old_channel_id: from, new_channel_id: to } = event;
     if (from && to)
       await withWorkspaceDb(workspaceId, async () => {
-        const connection = await getSlackConnection({ teamId });
+        const connection = await findSlackConnection({ teamId });
         if (connection) await renameChannel(connection.id, from, to);
       });
     return;

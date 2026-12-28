@@ -109,7 +109,7 @@ const failureMessages: Record<Job["kind"], string> = {
 function jobError(job: Job, cause: unknown) {
   if (
     cause instanceof SlackError &&
-    /^(invalid_auth|token_revoked|not_in_channel|channel_not_found|missing_scope|http_\d{3})$/.test(
+    /^(invalid_auth|token_revoked|token_expired|invalid_refresh_token|not_in_channel|channel_not_found|missing_scope|http_\d{3})$/.test(
       cause.code,
     )
   )

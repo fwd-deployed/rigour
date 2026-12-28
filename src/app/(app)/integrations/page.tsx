@@ -11,6 +11,7 @@ import { calendarMode } from "@/lib/calendar";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { listSyncHealth } from "@/lib/job-store";
+import { getExtensions } from "@/lib/extensions/registry";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listApiTokens } from "@/lib/mcp/tokens";
@@ -60,6 +61,7 @@ export default async function Integrations({
       canManageSettings ? listApiTokens(user.id) : [],
       listSyncHealth(user.workspaceId),
     ]);
+  const slackApp = await getExtensions().oauth.getConfig("slack");
   const health = new Map(runs.map((run) => [run.integrationKey, run]));
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
@@ -116,13 +118,12 @@ export default async function Integrations({
             <SlackPanel
               workspaces={workspaces}
               accounts={accounts}
-              oauth={Boolean(
-                process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
-              )}
+              oauth={Boolean(slackApp?.clientId && slackApp.clientSecret)}
               missing={[
-                "INTEGRATION_ENCRYPTION_KEY",
-                "SLACK_SIGNING_SECRET",
-              ].filter((name) => !process.env[name])}
+                !process.env.INTEGRATION_ENCRYPTION_KEY &&
+                  "INTEGRATION_ENCRYPTION_KEY",
+                !slackApp?.signingSecret && "SLACK_SIGNING_SECRET",
+              ].filter((name) => name !== false)}
             />
             <AiCard settings={ai} />
             <McpCard tokens={tokens} />

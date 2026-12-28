@@ -1,7 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { withWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "./accounts";
+import type { SessionUser } from "./auth-store";
+import { getExtensions } from "./extensions/registry";
 import { saveConnection } from "./integration-store";
 import { enqueueJob, recordWebhookDelivery } from "./job-store";
 import { readLimited } from "./read-limited";
@@ -20,6 +22,7 @@ import {
   findSlackWorkspace,
   getSlackConnection,
 } from "./slack-store";
+import { decryptToken, encryptToken } from "./token-encryption";
 
 export const slackScopes = [
   "app_mentions:read",
@@ -34,6 +37,8 @@ export const slackScopes = [
   "users:read.email",
 ];
 const stateCookie = "rigour_slack_state";
+const stateContext = "slack_oauth_state";
+const stateTtlSeconds = 600;
 const headers = { "Cache-Control": "no-store" };
 const maxEventBytes = 1024 * 1024;
 
@@ -45,8 +50,12 @@ function error(message: string, status: number) {
   return json({ error: message }, status);
 }
 
+function slackApp() {
+  return getExtensions().oauth.getConfig("slack");
+}
+
 export async function postSlackEvent(request: NextRequest) {
-  const secret = process.env.SLACK_SIGNING_SECRET;
+  const secret = (await slackApp())?.signingSecret;
   if (!secret) return error("Slack is not configured.", 503);
   const body = await readLimited(request, maxEventBytes);
   if (body === null) return error("Request is too large.", 413);
@@ -98,11 +107,13 @@ export async function postSlackEvent(request: NextRequest) {
 
 async function authenticated(
   request: NextRequest,
-  action: (workspaceId: string) => Promise<Response>,
+  action: (workspaceId: string, user: SessionUser) => Promise<Response>,
 ) {
   try {
     const auth = await requireWorkspaceRole(request, "admin");
-    return auth.ok ? await action(auth.user.workspaceId) : auth.response;
+    return auth.ok
+      ? await action(auth.user.workspaceId, auth.user)
+      : auth.response;
   } catch (cause) {
     if (cause instanceof SlackError)
       return error(`Slack rejected the request (${cause.code}).`, 502);
@@ -126,31 +137,46 @@ async function readBody(request: NextRequest) {
   }
 }
 
-type Installation = { team_id: string; scopes?: string[] };
+type Installation = {
+  token: string;
+  authType: "oauth" | "api_token";
+  teamId: string;
+  scopes?: string[];
+  refreshToken?: string;
+  expiresAt?: Date;
+};
 
 async function saveSlackToken(
-  token: string,
-  authType: "oauth" | "api_token",
-  { team_id, scopes }: Installation,
+  workspaceId: string,
+  { token, authType, teamId, scopes, refreshToken, expiresAt }: Installation,
 ) {
-  await saveConnection({
-    provider: "slack",
-    externalAccountId: team_id,
-    authType,
-    accessToken: token,
-    scopes,
-  });
+  await withWorkspaceDb(workspaceId, () =>
+    saveConnection({
+      provider: "slack",
+      externalAccountId: teamId,
+      authType,
+      accessToken: token,
+      // Null clears what a rotating installation left behind.
+      refreshToken: refreshToken ?? null,
+      tokenExpiresAt: expiresAt ?? null,
+      scopes,
+    }),
+  );
 }
 
 export function postSlackConnection(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, async (workspaceId) => {
     const body = await readBody(request);
     if (body instanceof Response) return body;
     const token = typeof body.token === "string" ? body.token.trim() : "";
     if (!/^xoxb-[\w-]{10,250}$/.test(token))
       return error("Enter a Slack bot token (it starts with xoxb-).", 400);
     const identity = await slackApi<{ team_id: string }>("auth.test", token);
-    await saveSlackToken(token, "api_token", identity);
+    await saveSlackToken(workspaceId, {
+      token,
+      authType: "api_token",
+      teamId: identity.team_id,
+    });
     return json({ ok: true }, 201);
   });
 }
@@ -269,15 +295,50 @@ function finish(request: NextRequest, result: "connected" | "failed") {
   return response;
 }
 
+// Encrypted and authenticated, so the callback can trust who started the flow.
+function createState({ workspaceId, id }: SessionUser) {
+  return encryptToken(
+    JSON.stringify({
+      workspaceId,
+      userId: id,
+      expiresAt: Date.now() + stateTtlSeconds * 1000,
+    }),
+    stateContext,
+  );
+}
+
+function isOwnState(request: NextRequest, user: SessionUser) {
+  const state = request.nextUrl.searchParams.get("state") ?? "";
+  const actual = Buffer.from(state);
+  // The cookie ties the flow to the browser that started it.
+  const expected = Buffer.from(request.cookies.get(stateCookie)?.value ?? "");
+  if (
+    !expected.length ||
+    actual.length !== expected.length ||
+    !timingSafeEqual(actual, expected)
+  )
+    return false;
+  try {
+    const claims = JSON.parse(decryptToken(state, stateContext));
+    return (
+      claims.workspaceId === user.workspaceId &&
+      claims.userId === user.id &&
+      claims.expiresAt > Date.now()
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function startSlackOAuth(request: NextRequest) {
-  return authenticated(request, async () => {
-    const clientId = process.env.SLACK_CLIENT_ID;
-    if (!clientId || !process.env.SLACK_CLIENT_SECRET)
+  return authenticated(request, async (_workspaceId, user) => {
+    const app = await slackApp();
+    if (!app?.clientId || !app.clientSecret)
       return error("Slack OAuth is not configured.", 503);
-    const state = randomBytes(24).toString("base64url");
+    const state = createState(user);
     const url = new URL(slackUrl("/oauth/v2/authorize"));
     url.search = new URLSearchParams({
-      client_id: clientId,
+      client_id: app.clientId,
       scope: slackScopes.join(","),
       redirect_uri: redirectUri(request),
       state,
@@ -288,41 +349,42 @@ export function startSlackOAuth(request: NextRequest) {
       sameSite: "lax",
       secure: appOrigin(request).startsWith("https:"),
       path: "/api/slack/oauth",
-      maxAge: 600,
+      maxAge: stateTtlSeconds,
     });
     return response;
   });
 }
 
 export function finishSlackOAuth(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, async (workspaceId, user) => {
     const code = request.nextUrl.searchParams.get("code");
-    const state = Buffer.from(request.nextUrl.searchParams.get("state") ?? "");
-    const expected = Buffer.from(request.cookies.get(stateCookie)?.value ?? "");
-    if (
-      !code ||
-      !expected.length ||
-      state.length !== expected.length ||
-      !timingSafeEqual(state, expected)
-    )
-      return finish(request, "failed");
+    if (!code || !isOwnState(request, user)) return finish(request, "failed");
     try {
+      const app = await slackApp();
       const result = await slackApi<{
         access_token: string;
+        refresh_token?: string;
         expires_in?: number;
         scope: string;
         team: { id: string };
       }>("oauth.v2.access", null, {
-        client_id: process.env.SLACK_CLIENT_ID ?? "",
-        client_secret: process.env.SLACK_CLIENT_SECRET ?? "",
+        client_id: app?.clientId ?? "",
+        client_secret: app?.clientSecret ?? "",
         code,
         redirect_uri: redirectUri(request),
       });
-      // Token rotation is not supported; an expiring token would stop working.
-      if (result.expires_in) return finish(request, "failed");
-      await saveSlackToken(result.access_token, "oauth", {
-        team_id: result.team.id,
+      // An expiring token without a way to refresh it would stop working.
+      if (result.expires_in && !result.refresh_token)
+        return finish(request, "failed");
+      await saveSlackToken(workspaceId, {
+        token: result.access_token,
+        authType: "oauth",
+        teamId: result.team.id,
         scopes: result.scope.split(","),
+        refreshToken: result.refresh_token,
+        expiresAt: result.expires_in
+          ? new Date(Date.now() + result.expires_in * 1000)
+          : undefined,
       });
       return finish(request, "connected");
     } catch {
