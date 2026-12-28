@@ -19,7 +19,7 @@ The types are in [`types.ts`](../src/lib/extensions/types.ts) and the defaults i
 | `audit`        | `AuditSink`             | Writes one JSON line per event to stdout.                                |
 | `settingsNav`  | `SettingsNavExtension`  | Lists the Integrations page.                                             |
 
-The core app does not call these hooks yet: registering an extension has no effect on its behavior until the corresponding feature reads it.
+Registering an extension only affects features that read its hook; Slack reads its app credentials through `oauth`.
 
 ## Writing a module
 

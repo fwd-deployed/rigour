@@ -103,7 +103,7 @@ Run `npm run dev` and, in another terminal, `npm run slack:mock`. Then:
 2. Map `#ext-acme` to an account. Its sample thread is synced into the account.
 3. Open <http://127.0.0.1:3030> to post or delete messages and add `rigour` or `rigour_followup` reactions. The Ask or Follow-up appears on the account. React as Fiona; reactions from the customer user are ignored.
 
-The mock keeps messages in memory, so restarting it resets them. Events go to `APP_URL`, or `http://127.0.0.1:3000` when it is blank. Leave `SLACK_BASE_URL` unset to use Slack itself.
+Set `SLACK_MOCK_TOKEN_ROTATION=true` for the mock to issue rotating tokens. The mock keeps messages in memory, so restarting it resets them. Events go to `APP_URL`, or `http://127.0.0.1:3000` when it is blank. Leave `SLACK_BASE_URL` unset to use Slack itself.
 
 Leave `APP_URL` blank for local development. When deploying, set it to your public origin (for example, `https://crm.example.com`) so link previews can resolve the Open Graph image. For the separate production Compose stack and its environment settings, see [Self-host Rigour](self-hosting.md).
 

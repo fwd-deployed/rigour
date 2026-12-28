@@ -42,14 +42,35 @@ function page<T>(items: T[], params: Params) {
   };
 }
 
+export const tokenLifetimeSeconds = 12 * 60 * 60;
+
 export function createSlackMock(options: {
   appUrl: string;
   signingSecret: string;
+  /** Issue expiring bot tokens with single-use refresh tokens. */
+  tokenRotation?: boolean;
 }) {
   const messages: MockMessage[] = seedMessages();
   const directMessages: { channel: string; text: string; ts: string }[] = [];
   let lastTs = 0;
   let notice = "";
+  const accessTokens = new Set([botToken]);
+  const refreshTokens = new Set<string>();
+  let refreshes = 0;
+  let issued = 0;
+
+  function rotatedTokens() {
+    issued++;
+    const access = `xoxe.xoxb-mock-${issued}`;
+    const refresh = `xoxe-1-mock-${issued}`;
+    accessTokens.add(access);
+    refreshTokens.add(refresh);
+    return {
+      access_token: access,
+      refresh_token: refresh,
+      expires_in: tokenLifetimeSeconds,
+    };
+  }
 
   function nextTs() {
     lastTs = Math.max(Date.now() * 1000, lastTs + 1);
@@ -110,11 +131,20 @@ export function createSlackMock(options: {
       user_id: botUserId,
       bot_id: "B0MOCK001",
     }),
-    "oauth.v2.access": ({ code, client_id, client_secret }) => {
+    "oauth.v2.access": (params) => {
+      const { client_id, client_secret, grant_type } = params;
       if (!client_id || !client_secret) fail("invalid_client_id");
-      if (code !== "mock-code") fail("invalid_code");
+      if (grant_type === "refresh_token") {
+        if (!refreshTokens.delete(params.refresh_token))
+          fail("invalid_refresh_token");
+        refreshes++;
+        return { token_type: "bot", ...rotatedTokens() };
+      }
+      if (params.code !== "mock-code") fail("invalid_code");
       return {
-        access_token: botToken,
+        ...(options.tokenRotation
+          ? rotatedTokens()
+          : { access_token: botToken }),
         token_type: "bot",
         scope:
           "app_mentions:read,channels:history,channels:read,chat:write,groups:history,groups:read,im:history,reactions:read,users:read,users:read.email",
@@ -217,9 +247,13 @@ export function createSlackMock(options: {
   }
 
   function deliver(channel: string, event: object, shared?: boolean) {
+    const author = users.find(
+      (user) => "user" in event && user.id === event.user,
+    );
     return send({
       token: "mock-verification-token",
-      team_id: teamId,
+      // Slack Connect events may name the other organization here.
+      team_id: author?.team_id ?? teamId,
       api_app_id: appId,
       type: "event_callback",
       event_id: `Ev${randomUUID().replaceAll("-", "").slice(0, 10)}`,
@@ -413,7 +447,9 @@ export function createSlackMock(options: {
         if (!Object.hasOwn(methods, name)) fail("unknown_method");
         if (
           name !== "oauth.v2.access" &&
-          request.headers.authorization !== `Bearer ${botToken}`
+          !accessTokens.has(
+            request.headers.authorization?.replace(/^Bearer /, "") ?? "",
+          )
         )
           fail("invalid_auth");
         return json(200, { ok: true, ...methods[name](params) });
@@ -437,5 +473,8 @@ export function createSlackMock(options: {
       });
     }
   });
-  return Object.assign(server, { directMessages });
+  return Object.assign(server, {
+    directMessages,
+    refreshCount: () => refreshes,
+  });
 }

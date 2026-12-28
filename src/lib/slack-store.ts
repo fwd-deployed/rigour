@@ -8,7 +8,8 @@ import {
   slackCaptures,
   slackChannels,
 } from "@/db/schema";
-import { getConnectionTokens, setSyncCursor } from "./integration-store";
+import { setSyncCursor } from "./integration-store";
+import { getValidAccessToken } from "./token-refresh";
 
 export async function findSlackWorkspace(teamId: string) {
   if ((process.env.RIGOUR_DEPLOYMENT_MODE ?? "self_hosted") === "self_hosted")
@@ -51,12 +52,13 @@ export function listSlackConnections() {
 export async function getSlackConnection(
   by: { id: string } | { teamId: string },
 ) {
-  return withActiveWorkspaceDb(async (db) => {
+  const found = await withActiveWorkspaceDb(async (db) => {
     const [connection] = await db
       .select({
         id: integrationConnections.id,
         teamId: integrationConnections.externalAccountId,
         syncCursors: integrationConnections.syncCursors,
+        workspaceId: integrationConnections.workspaceId,
       })
       .from(integrationConnections)
       .where(
@@ -67,10 +69,12 @@ export async function getSlackConnection(
             : eq(integrationConnections.externalAccountId, by.teamId),
         ),
       );
-    if (!connection) return undefined;
-    const tokens = await getConnectionTokens(connection.id);
-    return tokens && { ...connection, token: tokens.accessToken };
+    return connection;
   });
+  if (!found) return undefined;
+  const { workspaceId, ...connection } = found;
+  const token = await getValidAccessToken(workspaceId, connection.id);
+  return token ? { ...connection, token } : undefined;
 }
 
 export async function deleteSlackConnection(id: string) {
