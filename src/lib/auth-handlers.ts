@@ -23,6 +23,7 @@ import {
 import { isHostedMode } from "./deployment-mode";
 import { sendPasswordResetEmail, sendVerificationEmail } from "./email";
 import { resolveSession } from "./session";
+import { checkRateLimit, rateLimitResponse } from "./rate-limit";
 
 function json(body: object, status = 200) {
   return NextResponse.json(body, {
@@ -229,6 +230,12 @@ export async function signup(request: NextRequest) {
 export async function login(request: NextRequest) {
   const input = await credentials(request);
   if (input instanceof Response) return input;
+
+  const accountLimit = checkRateLimit("auth/login:account", input.email, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (!accountLimit.allowed) return rateLimitResponse(accountLimit);
 
   try {
     const user = await findUserForLogin(input.email);
