@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { AiCard, chooseProvider, providerOptions } from "./ai-card";
+import { AiCard, chooseProvider, fitChoice, providerOptions } from "./ai-card";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -127,4 +127,18 @@ it("restores the saved Ollama model after embeddings were off", () => {
 it("drops the model when the provider changes outside Ollama mode", () => {
   const current = { provider: "", model: "custom" };
   expect(chooseProvider("byok", current, current, "ollama").model).toBe("");
+});
+
+it("drops a cloud default's model on the way to Ollama", () => {
+  const { llm } = providerOptions("ollama", false);
+  const saved = { provider: "", model: "gpt-4o" };
+  const switched = fitChoice(saved, "ollama", llm, false);
+  expect(switched).toEqual({ provider: "", model: "" });
+  expect(chooseProvider("ollama", switched, switched, "ollama").model).toBe("");
+});
+
+it("keeps the model when the environment default is already Ollama", () => {
+  const { llm } = providerOptions("ollama", false);
+  const saved = { provider: "", model: "qwen3" };
+  expect(fitChoice(saved, "ollama", llm, true)).toEqual(saved);
 });
