@@ -19,6 +19,7 @@ import {
   consumePasswordResetToken,
   createFirstUser,
   createHostedUser,
+  insertSession,
   issuePasswordResetToken,
 } from "@/lib/auth-store";
 import { googleCallback, startGoogleSignIn } from "@/lib/google-auth-handlers";
@@ -218,6 +219,28 @@ describe.skipIf(!connectionString)("Google sign-in", () => {
     expect((await signIn({ email: "someone@gmail.com" })).user).toMatchObject({
       email: "someone@gmail.com",
     });
+  });
+
+  it("returns to the team that was joined last", async () => {
+    const own = await signIn({ email: "joiner@example.test", sub: "1" });
+    const team = (await createHostedUser(
+      password("lead@example.test"),
+      "Team",
+    ))!;
+    await db.insert(schema.workspaceMembers).values({
+      workspaceId: team.workspace.id,
+      userId: own.user!.id,
+      role: "member",
+    });
+    expect(
+      (await signIn({ sub: "1", email: "joiner@example.test" })).user,
+    ).toMatchObject({ workspaceId: own.user!.workspaceId });
+
+    // Accepting an invitation opens a session in the joined workspace.
+    await insertSession(db, own.user!.id, team.workspace.id);
+    expect(
+      (await signIn({ sub: "1", email: "joiner@example.test" })).user,
+    ).toMatchObject({ workspaceId: team.workspace.id, role: "member" });
   });
 
   it("limits self-hosted sign-up to the first owner, but links members", async () => {

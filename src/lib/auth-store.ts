@@ -324,7 +324,12 @@ export async function createSession(
             : eq(workspaceMembers.workspaceId, await getDefaultWorkspaceId(tx)),
         ),
       )
-      .orderBy(workspaceMembers.createdAt, workspaceMembers.id)
+      // Return to the workspace of the latest session, such as a joined team.
+      .orderBy(
+        sql`(select max(${sessions.createdAt}) from ${sessions} where ${sessions.userId} = ${users.id} and ${sessions.workspaceId} = ${workspaceMembers.workspaceId}) desc nulls last`,
+        workspaceMembers.createdAt,
+        workspaceMembers.id,
+      )
       .limit(1)
       .for("share", { of: users });
     return member ? insertSession(tx, userId, member.workspaceId) : null;
