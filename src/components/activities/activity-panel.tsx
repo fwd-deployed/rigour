@@ -54,6 +54,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 type Option = { id: string; title: string };
 type Props = {
+  canEdit: boolean;
   accountId: string;
   useCaseId?: string;
   toolbar: ReactNode;
@@ -66,6 +67,7 @@ type Props = {
 };
 
 export function ActivityPanel({
+  canEdit,
   accountId,
   useCaseId,
   toolbar,
@@ -205,14 +207,16 @@ export function ActivityPanel({
                         )}
                       </div>
                     </div>
-                    <button
-                      className={secondary}
-                      type="button"
-                      onClick={() => void complete(followup.id)}
-                      {...tooltip("Mark follow-up done")}
-                    >
-                      <Check aria-hidden className="size-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        className={secondary}
+                        type="button"
+                        onClick={() => void complete(followup.id)}
+                        {...tooltip("Mark follow-up done")}
+                      >
+                        <Check aria-hidden className="size-4" />
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -231,9 +235,11 @@ export function ActivityPanel({
       <section aria-label="Activity timeline">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {toolbar}
-          <button className={primary} type="button" onClick={open}>
-            <Plus aria-hidden className="size-4" /> Log activity
-          </button>
+          {canEdit && (
+            <button className={primary} type="button" onClick={open}>
+              <Plus aria-hidden className="size-4" /> Log activity
+            </button>
+          )}
         </div>
         <Card className="overflow-hidden">
           {timeline.length ? (
@@ -311,7 +317,7 @@ export function ActivityPanel({
         }}
         className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/40"
       >
-        {showForm && (
+        {canEdit && showForm && (
           <form className="space-y-4" onSubmit={log}>
             <h2
               id="activity-dialog-heading"

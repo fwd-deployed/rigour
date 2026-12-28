@@ -18,6 +18,7 @@ import {
   deploymentFacets,
 } from "@/lib/deployment-topology";
 import { queryHref, toSearchParams } from "@/lib/filter-query";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { getUseCase } from "@/lib/use-case-store";
 
@@ -28,7 +29,9 @@ export default async function DeploymentDetail({
   params: Promise<{ id: string }>;
   searchParams: DetailSearch;
 }) {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const deployment = await getDeployment(id);
@@ -62,7 +65,7 @@ export default async function DeploymentDetail({
             {deployment.account.name}
           </Link>
         </div>
-        <DeploymentActions deployment={deployment} accounts={[]} />
+        {canEdit && <DeploymentActions deployment={deployment} accounts={[]} />}
       </header>
       <div className="space-y-3">
         <Card className="p-5">

@@ -51,6 +51,7 @@ beforeEach(() => {
     name: "Maya",
     email: "maya@rigour.example",
     workspaceId: "test-workspace",
+    role: "member",
     emailVerifiedAt: null,
   });
 });

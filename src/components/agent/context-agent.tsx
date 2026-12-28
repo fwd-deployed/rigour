@@ -39,7 +39,7 @@ const serverShortcutHint = () => "Ctrl+J";
 const shortcutHintForPlatform = () =>
   /^(Mac|iPhone|iPad|iPod)/i.test(navigator.platform) ? "⌘J" : "Ctrl+J";
 
-export function ContextAgent() {
+export function ContextAgent({ canEdit }: { canEdit: boolean }) {
   const pathname = usePathname();
   const scope = agentScope(pathname);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -103,6 +103,7 @@ export function ContextAgent() {
       >
         {/* Keyed by scope, so a conversation never carries across records. */}
         <Conversation
+          canEdit={canEdit}
           key={scope ? `${scope.type}:${scope.id}` : "workspace"}
           scope={scope}
           open={open}
@@ -114,10 +115,12 @@ export function ContextAgent() {
 }
 
 function Conversation({
+  canEdit,
   scope,
   open,
   close,
 }: {
+  canEdit: boolean;
   scope: AgentScope | undefined;
   open: boolean;
   close: () => void;
@@ -245,9 +248,10 @@ function Conversation({
                   ))}
                 </ul>
               )}
-              {turn.drafts.map((draft, position) => (
-                <DraftCard key={position} draft={draft} onNavigate={close} />
-              ))}
+              {canEdit &&
+                turn.drafts.map((draft, position) => (
+                  <DraftCard key={position} draft={draft} onNavigate={close} />
+                ))}
             </div>
           ),
         )}

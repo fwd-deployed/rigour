@@ -21,11 +21,13 @@ function askTabFilters(query: Awaited<DetailSearch>): AskFilters {
 }
 
 export async function ScopedAsks({
+  canEdit,
   accountId,
   useCaseId,
   path,
   query,
 }: {
+  canEdit: boolean;
   accountId: string;
   useCaseId?: string;
   path: string;
@@ -38,6 +40,7 @@ export async function ScopedAsks({
   ]);
   return (
     <AsksPanel
+      canEdit={canEdit}
       asks={asks}
       accountId={accountId}
       useCaseId={useCaseId}

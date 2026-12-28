@@ -3,9 +3,11 @@ import { and, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import {
   emailVerificationTokens,
+  passwordResetTokens,
   sessions,
   users,
   workspaceMembers,
+  workspaceRole,
   workspaces,
 } from "@/db/schema";
 import { getDefaultWorkspaceId } from "@/db/workspaces";
@@ -21,8 +23,10 @@ import { isHostedMode } from "./deployment-mode";
 const publicFields = { id: users.id, name: users.name, email: users.email };
 
 export type WorkspaceUser = { id: string; name: string; email: string };
+export type WorkspaceRole = (typeof workspaceRole.enumValues)[number];
 export type SessionUser = WorkspaceUser & {
   workspaceId: string;
+  role: WorkspaceRole;
   emailVerifiedAt: Date | null;
 };
 
@@ -182,6 +186,86 @@ export async function consumeVerificationToken(token: string) {
   });
 }
 
+export async function issuePasswordResetToken(email: string) {
+  return database().transaction(async (tx) => {
+    const [user] = await tx
+      .select(publicFields)
+      .from(users)
+      .where(and(eq(users.email, email.trim().toLowerCase()), enabledUser))
+      .for("no key update");
+    if (!user) return null;
+    const [recent] = await tx
+      .select({ id: passwordResetTokens.id })
+      .from(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.userId, user.id),
+          gt(
+            passwordResetTokens.createdAt,
+            sql`clock_timestamp() - interval '60 seconds'`,
+          ),
+        ),
+      )
+      .limit(1);
+    if (recent) return null;
+
+    const token = createOpaqueToken();
+    await tx.insert(passwordResetTokens).values({
+      userId: user.id,
+      tokenHash: hashOpaqueToken(token),
+      expiresAt: sql`now() + interval '1 hour'`,
+    });
+    return { user, token };
+  });
+}
+
+export async function consumePasswordResetToken(
+  token: string,
+  getPasswordHash: () => Promise<string>,
+) {
+  if (!isOpaqueToken(token)) return false;
+  const tokenHash = hashOpaqueToken(token);
+  return database().transaction(async (tx) => {
+    const [user] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(passwordResetTokens, eq(passwordResetTokens.userId, users.id))
+      .where(and(eq(passwordResetTokens.tokenHash, tokenHash), enabledUser))
+      .for("no key update", { of: users });
+    if (!user) return false;
+
+    const [used] = await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(passwordResetTokens.tokenHash, tokenHash),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, sql`clock_timestamp()`),
+        ),
+      )
+      .returning({ id: passwordResetTokens.id });
+    if (!used) return false;
+
+    const passwordHash = await getPasswordHash();
+    await tx
+      .update(users)
+      .set({ passwordHash, updatedAt: now })
+      .where(eq(users.id, user.id));
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(passwordResetTokens.userId, user.id),
+          isNull(passwordResetTokens.usedAt),
+        ),
+      );
+    await revokeUserSessions(tx, user.id);
+    return true;
+  });
+}
+
 export async function findUserForLogin(email: string) {
   const [user] = await database()
     .select({
@@ -195,7 +279,7 @@ export async function findUserForLogin(email: string) {
   return user ?? null;
 }
 
-async function insertSession(
+export async function insertSession(
   db: AuthWriter,
   userId: string,
   workspaceId: string,
@@ -210,7 +294,10 @@ async function insertSession(
   return token;
 }
 
-export async function createSession(userId: string) {
+export async function createSession(
+  userId: string,
+  expectedPasswordHash?: string,
+) {
   return database().transaction(async (tx) => {
     const hosted = isHostedMode();
     const [member] = await tx
@@ -221,6 +308,9 @@ export async function createSession(userId: string) {
         and(
           eq(workspaceMembers.userId, userId),
           enabledUser,
+          expectedPasswordHash === undefined
+            ? undefined
+            : eq(users.passwordHash, expectedPasswordHash),
           hosted ? isNotNull(users.emailVerifiedAt) : undefined,
           hosted
             ? undefined
@@ -228,7 +318,8 @@ export async function createSession(userId: string) {
         ),
       )
       .orderBy(workspaceMembers.createdAt, workspaceMembers.id)
-      .limit(1);
+      .limit(1)
+      .for("share", { of: users });
     return member ? insertSession(tx, userId, member.workspaceId) : null;
   });
 }
@@ -240,6 +331,7 @@ export async function findSessionUser(
     .select({
       ...publicFields,
       workspaceId: sessions.workspaceId,
+      role: workspaceMembers.role,
       emailVerifiedAt: users.emailVerifiedAt,
     })
     .from(sessions)
@@ -280,9 +372,16 @@ export async function revokeSessionByToken(token: string) {
     );
 }
 
-export async function revokeAllUserSessions(userId: string) {
-  await database()
+export async function revokeUserSessions(
+  db: Pick<ReturnType<typeof database>, "update">,
+  userId: string,
+) {
+  await db
     .update(sessions)
     .set({ revokedAt: now })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
+export function revokeAllUserSessions(userId: string) {
+  return revokeUserSessions(database(), userId);
 }

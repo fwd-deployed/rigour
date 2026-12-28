@@ -61,7 +61,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          cookie: await sessionCookie(db, user.id),
+          cookie: await sessionCookie(db, user.id, "admin"),
         }),
       },
       body: body && JSON.stringify(body),

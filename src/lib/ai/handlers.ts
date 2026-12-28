@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "../accounts";
-import { SESSION_COOKIE } from "../auth";
-import { resolveSession } from "../session";
+import type { SessionUser, WorkspaceRole } from "../auth-store";
+import { requireWorkspaceRole } from "../rbac";
 import { answerQuestion } from "./rag";
 import { getAiSettings, saveAiSettings, SettingsError } from "./settings";
 
@@ -13,13 +13,17 @@ const error = (message: string, status = 400) =>
 
 export async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   failure: string,
-  action: (body: Record<string, unknown>) => Promise<Response>,
+  action: (
+    body: Record<string, unknown>,
+    user: SessionUser,
+  ) => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
-      return error("Sign in to continue.", 401);
-    if (request.method === "GET") return await action({});
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
+    if (request.method === "GET") return await action({}, auth.user);
     if (
       request.headers.get("content-type")?.split(";")[0].trim() !==
       "application/json"
@@ -27,7 +31,7 @@ export async function authenticated(
       return error("Expected a JSON request.", 415);
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return error("Invalid JSON.");
-    return await action(body as Record<string, unknown>);
+    return await action(body as Record<string, unknown>, auth.user);
   } catch (cause) {
     if (cause instanceof SettingsError) return error(cause.message);
     console.error(failure, cause instanceof Error ? cause.message : "");
@@ -38,6 +42,7 @@ export async function authenticated(
 export function postAnswer(request: NextRequest) {
   return authenticated(
     request,
+    "viewer",
     "No answer: check that the configured AI provider is running.",
     async ({ question, accountId, useCaseId }) => {
       const query = typeof question === "string" ? question.trim() : "";
@@ -58,14 +63,18 @@ export function postAnswer(request: NextRequest) {
 }
 
 export function getSettings(request: NextRequest) {
-  return authenticated(request, "AI settings are unavailable.", async () =>
-    json(await getAiSettings()),
+  return authenticated(
+    request,
+    "admin",
+    "AI settings are unavailable.",
+    async () => json(await getAiSettings()),
   );
 }
 
 export function putSettings(request: NextRequest) {
   return authenticated(
     request,
+    "admin",
     "AI settings could not be saved.",
     async (body) => {
       await saveAiSettings(body);

@@ -187,7 +187,7 @@ it.skipIf(!connectionString)(
         const user = vi.spyOn(session, "currentUser").mockResolvedValue(null);
         try {
           expect(await loadStatusExport("useCase", safety.id)).toBeNull();
-          user.mockResolvedValue({ ...maya, workspaceId });
+          user.mockResolvedValue({ ...maya, workspaceId, role: "viewer" });
           expect(await loadStatusExport("account", "invalid")).toBeNull();
           const accountExport = await loadStatusExport(
             "account",

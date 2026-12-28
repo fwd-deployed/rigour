@@ -182,7 +182,7 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
     vi.stubEnv("SLACK_CLIENT_ID", "mock-client");
     vi.stubEnv("SLACK_CLIENT_SECRET", "mock-secret");
     const [user] = await db.select().from(schema.users);
-    const session = await sessionCookie(db, user.id);
+    const session = await sessionCookie(db, user.id, "admin");
     // Next.js reports its own hostname in the URL, whatever the browser used.
     const browser = (path: string, cookie = session) =>
       new NextRequest(`http://localhost:3000${path}`, {

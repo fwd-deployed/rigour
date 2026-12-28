@@ -60,6 +60,7 @@ beforeEach(() => {
     name: "FDE User",
     email: "fde@example.com",
     workspaceId: "test-workspace",
+    role: "member",
     emailVerifiedAt: null,
   });
   vi.mocked(withActiveContactAccount).mockImplementation(async (_, action) =>

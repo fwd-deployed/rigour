@@ -24,11 +24,13 @@ async function loadActivity(
 }
 
 export async function ScopedActivity({
+  canEdit,
   accountId,
   useCaseId,
   path,
   query,
 }: {
+  canEdit: boolean;
   accountId: string;
   useCaseId?: string;
   path: string;
@@ -42,6 +44,7 @@ export async function ScopedActivity({
   );
   return (
     <ActivityPanel
+      canEdit={canEdit}
       timeline={timeline}
       followups={followups}
       accountId={accountId}

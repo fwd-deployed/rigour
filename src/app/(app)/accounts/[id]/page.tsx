@@ -37,6 +37,7 @@ import {
 } from "@/lib/accounts";
 import { withActiveContactAccount } from "@/lib/contact-store";
 import { listUseCases } from "@/lib/use-case-store";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 export default async function AccountDetail({
@@ -46,7 +47,9 @@ export default async function AccountDetail({
   params: Promise<{ id: string }>;
   searchParams: DetailSearch;
 }) {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const account = await getAccount(id);
@@ -92,7 +95,9 @@ export default async function AccountDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusExportActions kind="account" id={account.id} />
-          <AccountActions account={account} owners={owners} detail />
+          {canEdit && (
+            <AccountActions account={account} owners={owners} detail />
+          )}
         </div>
       </header>
       <DetailTabs path={path} active={query.tab} includeDeployments />
@@ -102,14 +107,24 @@ export default async function AccountDetail({
     return (
       <>
         {heading}
-        <ScopedAsks accountId={id} path={path} query={query} />
+        <ScopedAsks
+          canEdit={canEdit}
+          accountId={id}
+          path={path}
+          query={query}
+        />
       </>
     );
   if (showingActivity)
     return (
       <>
         {heading}
-        <ScopedActivity accountId={account.id} path={path} query={query} />
+        <ScopedActivity
+          canEdit={canEdit}
+          accountId={account.id}
+          path={path}
+          query={query}
+        />
       </>
     );
 
@@ -117,7 +132,11 @@ export default async function AccountDetail({
     return (
       <>
         {heading}
-        <AccountContext accountId={id} {...await listContextSources(id)} />
+        <AccountContext
+          canEdit={canEdit}
+          accountId={id}
+          {...await listContextSources(id)}
+        />
       </>
     );
 
@@ -133,7 +152,9 @@ export default async function AccountDetail({
             <h2 id="account-deployments" className="font-semibold">
               Deployments
             </h2>
-            <DeploymentActions accounts={[{ id, name: account.name }]} />
+            {canEdit && (
+              <DeploymentActions accounts={[{ id, name: account.name }]} />
+            )}
           </div>
           <DeploymentList
             deployments={await listDeployments({ accountId: id })}
@@ -231,7 +252,9 @@ export default async function AccountDetail({
           )}
         </Card>
       </section>
-      {contacts && <ContactsPanel accountId={id} contacts={contacts} />}
+      {contacts && (
+        <ContactsPanel canEdit={canEdit} accountId={id} contacts={contacts} />
+      )}
       <section className="mt-6" aria-labelledby="account-use-cases-heading">
         <Card className="overflow-hidden">
           <h2

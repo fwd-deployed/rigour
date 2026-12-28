@@ -19,7 +19,9 @@ import { createAsk } from "../ask-store";
 import { parseAskFields } from "../ask-validation";
 import { askKinds, askPriorities, askWaitingOnOptions } from "../asks";
 import { deploymentEnvironments } from "../deployment-topology";
+import { hasWorkspaceRole } from "../rbac";
 import type { TokenScope } from "./scopes";
+import type { TokenOwner } from "./tokens";
 
 /** A message the calling agent can act on. Other errors stay on the server. */
 class ToolError extends Error {}
@@ -275,13 +277,17 @@ const write = { readOnlyHint: false, destructiveHint: false };
 
 /** The tools, acting as one workspace user within a token's scopes. */
 export function createMcpServer(
-  { userId, scopes }: { userId: string; scopes: TokenScope[] },
+  { userId, scopes, role }: TokenOwner,
   workspaceId: string,
 ) {
   const scopedAnswer = (scope: TokenScope, action: () => Promise<object>) =>
     answer(() => {
       if (!scopes.includes(scope))
         throw new ToolError(`This token does not have the ${scope} scope.`);
+      if (scope === "write" && !hasWorkspaceRole(role, "member"))
+        throw new ToolError(
+          "Forbidden: writing requires the member role or higher.",
+        );
       return withWorkspaceDb(workspaceId, action);
     });
   const server = new McpServer(

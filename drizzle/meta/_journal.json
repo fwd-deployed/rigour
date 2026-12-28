@@ -134,6 +134,13 @@
       "when": 1798447334450,
       "tag": "0018_sessions_and_email_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798449299402,
+      "tag": "0019_team_invites_and_password_reset",
+      "breakpoints": true
     }
   ]
 }

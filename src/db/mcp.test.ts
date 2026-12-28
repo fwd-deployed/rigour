@@ -41,7 +41,7 @@ describe.skipIf(!connectionString)("MCP server", () => {
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: userId }] = await db.select().from(schema.users);
-    cookie = await sessionCookie(db, userId);
+    cookie = await sessionCookie(db, userId, "admin");
     const created = await postApiToken(
       session("/api/settings/tokens", "POST", { name: "Test agent" }),
     );
@@ -250,6 +250,38 @@ describe.skipIf(!connectionString)("MCP server", () => {
     await reader.close();
   });
 
+  it("lets a demoted token owner read but not write", async () => {
+    await db
+      .update(schema.workspaceMembers)
+      .set({ role: "viewer" })
+      .where(eq(schema.workspaceMembers.userId, userId));
+    try {
+      const read = await client.callTool({
+        name: "get_account_context",
+        arguments: { account: "Northstar Health" },
+      });
+      expect(read.isError).toBeFalsy();
+      for (const [name, args] of [
+        ["create_ask", { title: "Blocked" }],
+        ["log_milestone", { summary: "Blocked" }],
+      ] as const) {
+        const result = await client.callTool({
+          name,
+          arguments: { account: "Northstar Health", ...args },
+        });
+        expect(result.isError).toBe(true);
+        expect(result.content).toEqual([
+          { type: "text", text: expect.stringContaining("Forbidden") },
+        ]);
+      }
+    } finally {
+      await db
+        .update(schema.workspaceMembers)
+        .set({ role: "admin" })
+        .where(eq(schema.workspaceMembers.userId, userId));
+    }
+  });
+
   it("refuses an expired token", async () => {
     const created = await issue({ expiresInDays: 30 });
     expect(created).toMatchObject({ status: 201, expired: false });
@@ -363,8 +395,21 @@ describe.skipIf(!connectionString)("MCP server", () => {
     expect(stored.tokenHash).not.toContain(token);
     expect(stored.lastUsedAt).toBeTruthy();
 
+    const [adminUser] = await db
+      .insert(schema.users)
+      .values({
+        name: "Another Admin",
+        email: "other-admin@example.test",
+        passwordHash: "fixture",
+      })
+      .returning();
+    const otherCookie = await sessionCookie(db, adminUser.id, "admin");
     const revoked = await deleteApiToken(
-      session(`/api/settings/tokens/${tokenId}`, "DELETE", {}),
+      new NextRequest(`http://localhost/api/settings/tokens/${tokenId}`, {
+        method: "DELETE",
+        headers: { Cookie: otherCookie, "Content-Type": "application/json" },
+        body: "{}",
+      }),
       { params: Promise.resolve({ id: tokenId }) },
     );
     expect(revoked.status).toBe(200);

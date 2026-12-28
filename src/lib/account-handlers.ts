@@ -8,9 +8,9 @@ import {
 } from "./account-store";
 import { isUuid, type AccountFields } from "./accounts";
 import { parseAccountFields, parseAccountFilters } from "./account-validation";
-import { SESSION_COOKIE } from "./auth";
 import type { WorkspaceUser } from "./auth-store";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 
 function json(data: object, status = 200) {
   return NextResponse.json(data, {
@@ -39,13 +39,12 @@ function failure(cause: unknown) {
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: (user: WorkspaceUser) => Promise<Response>,
 ) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    return user ? await action(user) : error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    return auth.ok ? await action(auth.user) : auth.response;
   } catch (cause) {
     return failure(cause);
   }
@@ -75,7 +74,7 @@ async function readFields(request: NextRequest) {
 }
 
 export function getAccounts(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     let filters;
     try {
       filters = parseAccountFilters(request.nextUrl.searchParams);
@@ -90,7 +89,7 @@ export function getAccounts(request: NextRequest) {
 }
 
 export function postAccount(request: NextRequest) {
-  return authenticated(request, async (user) => {
+  return authenticated(request, "member", async (user) => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     if (!fields.name || !fields.tier)
@@ -119,9 +118,10 @@ type Context = { params: Promise<{ id: string }> };
 function withAccountId(
   request: NextRequest,
   context: Context,
+  minRole: WorkspaceRole,
   action: (id: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, minRole, async () => {
     const { id } = await context.params;
     return isUuid(id) ? action(id) : error("Invalid account ID.", 400);
   });
@@ -130,14 +130,14 @@ function withAccountId(
 const notFound = () => error("Account not found.", 404);
 
 export function getAccountById(request: NextRequest, context: Context) {
-  return withAccountId(request, context, async (id) => {
+  return withAccountId(request, context, "viewer", async (id) => {
     const account = await getAccount(id);
     return account ? json({ account }) : notFound();
   });
 }
 
 export function patchAccount(request: NextRequest, context: Context) {
-  return withAccountId(request, context, async (id) => {
+  return withAccountId(request, context, "member", async (id) => {
     const fields: Partial<AccountFields> | Response = await readFields(request);
     if (fields instanceof Response) return fields;
     if (Object.keys(fields).length === 0)
@@ -148,7 +148,7 @@ export function patchAccount(request: NextRequest, context: Context) {
 }
 
 export function deleteAccount(request: NextRequest, context: Context) {
-  return withAccountId(request, context, async (id) => {
+  return withAccountId(request, context, "member", async (id) => {
     if (!(await archiveAccount(id))) return notFound();
     return new NextResponse(null, {
       status: 204,

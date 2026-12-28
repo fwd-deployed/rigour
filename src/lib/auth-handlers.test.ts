@@ -1,12 +1,19 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as forgotPassword } from "@/app/api/auth/forgot-password/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { GET as me } from "@/app/api/auth/me/route";
 import { POST as resendVerification } from "@/app/api/auth/resend-verification/route";
+import { POST as resetPassword } from "@/app/api/auth/reset-password/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { POST as verifyEmail } from "@/app/api/auth/verify-email/route";
-import { createOpaqueToken, hashPassword, SESSION_COOKIE } from "./auth";
+import {
+  createOpaqueToken,
+  hashPassword,
+  SESSION_COOKIE,
+  verifyPassword,
+} from "./auth";
 
 const store = vi.hoisted(() => ({
   createFirstUser: vi.fn(),
@@ -16,12 +23,15 @@ const store = vi.hoisted(() => ({
   findSessionUser: vi.fn(),
   consumeVerificationToken: vi.fn(),
   issueVerificationToken: vi.fn(),
+  issuePasswordResetToken: vi.fn(),
+  consumePasswordResetToken: vi.fn(),
   revokeSessionByToken: vi.fn(),
 }));
 const { createFirstUser, findUserForLogin, findSessionUser } = store;
 const sendVerificationEmail = vi.hoisted(() => vi.fn());
+const sendPasswordResetEmail = vi.hoisted(() => vi.fn());
 vi.mock("./auth-store", () => store);
-vi.mock("./email", () => ({ sendVerificationEmail }));
+vi.mock("./email", () => ({ sendVerificationEmail, sendPasswordResetEmail }));
 
 const user = {
   id: "7269676f-7572-4000-8000-000000000001",
@@ -33,9 +43,119 @@ const workspace = { id: "workspace-id", name: "Team", slug: "team-unique" };
 const sessionUser = {
   ...user,
   workspaceId: workspace.id,
+  role: "owner",
   emailVerifiedAt: new Date(),
 };
 const password = "a test passphrase";
+
+describe("password reset", () => {
+  it("normalizes the email and returns the same response for sent and unknown addresses", async () => {
+    vi.stubEnv("APP_URL", "https://rigour.example");
+    store.issuePasswordResetToken
+      .mockResolvedValueOnce({ user, token })
+      .mockResolvedValueOnce(null);
+    const sent = await forgotPassword(
+      post("forgot-password", { email: ` ${user.email.toUpperCase()} ` }),
+    );
+    const unknown = await forgotPassword(
+      post("forgot-password", { email: "unknown@example.test" }),
+    );
+    expect(store.issuePasswordResetToken).toHaveBeenNthCalledWith(
+      1,
+      user.email,
+    );
+    expect(sendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith({
+      to: user.email,
+      name: user.name,
+      resetUrl: `https://rigour.example/reset-password?token=${token}`,
+    });
+    expect(sent.status).toBe(200);
+    expect(unknown.status).toBe(200);
+    const expected = {
+      ok: true,
+      message:
+        "If an account exists for that email, we’ve sent a password reset link.",
+    };
+    expect(await sent.json()).toEqual(expected);
+    expect(await unknown.json()).toEqual(expected);
+  });
+
+  it("rejects invalid emails and returns 503 on delivery failure", async () => {
+    vi.stubEnv("APP_URL", "");
+    expect(
+      (await forgotPassword(post("forgot-password", { email: "invalid" })))
+        .status,
+    ).toBe(400);
+    expect(store.issuePasswordResetToken).not.toHaveBeenCalled();
+    store.issuePasswordResetToken.mockResolvedValueOnce({ user, token });
+    sendPasswordResetEmail.mockRejectedValueOnce(
+      new Error("delivery unavailable"),
+    );
+    expect(
+      (await forgotPassword(post("forgot-password", { email: user.email })))
+        .status,
+    ).toBe(503);
+    expect(sendPasswordResetEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resetUrl: `http://localhost/reset-password?token=${token}`,
+      }),
+    );
+  });
+
+  it.each([undefined, "short", "é".repeat(65)])(
+    "rejects invalid passwords before consuming a token (%j)",
+    async (password) => {
+      expect(
+        (await resetPassword(post("reset-password", { token, password })))
+          .status,
+      ).toBe(400);
+      expect(store.consumePasswordResetToken).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns 400 without clearing the cookie when the link is missing or expired", async () => {
+    const missing = await resetPassword(post("reset-password", { password }));
+    expect(store.consumePasswordResetToken).not.toHaveBeenCalled();
+    store.consumePasswordResetToken.mockResolvedValueOnce(false);
+    const expired = await resetPassword(
+      post("reset-password", { token, password }),
+    );
+    for (const response of [missing, expired]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: "This password reset link is invalid or has expired.",
+      });
+      expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
+    }
+  });
+
+  it("passes the new password hash to the store and expires the session cookie", async () => {
+    store.consumePasswordResetToken.mockResolvedValueOnce(true);
+    const response = await resetPassword(
+      post("reset-password", { token, password }, "https:"),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.cookies.get(SESSION_COOKIE)).toMatchObject({
+      value: "",
+      maxAge: 0,
+      path: "/",
+      httpOnly: true,
+      secure: true,
+    });
+    expect(store.consumePasswordResetToken).toHaveBeenCalledExactlyOnceWith(
+      token,
+      expect.any(Function),
+    );
+    expect(
+      await verifyPassword(
+        password,
+        await store.consumePasswordResetToken.mock.calls[0][1](),
+      ),
+    ).toBe(true);
+  });
+});
 
 function post(
   path: string,

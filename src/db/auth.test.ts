@@ -7,10 +7,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createOpaqueToken, hashOpaqueToken, SESSION_TTL } from "@/lib/auth";
 import {
   consumeVerificationToken,
+  consumePasswordResetToken,
   createFirstUser,
   createHostedUser,
   createSession,
   issueVerificationToken,
+  issuePasswordResetToken,
   revokeAllUserSessions,
   revokeSessionByToken,
   signupAvailable,
@@ -53,6 +55,17 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
     await admin?.end();
   });
 
+  it.each(["password_reset_tokens", "workspace_invites"])(
+    "does not grant the workspace role access to %s",
+    async (table) => {
+      const { rows } = await pool.query(
+        `SELECT has_table_privilege('rigour_app', $1, 'SELECT,INSERT,UPDATE,DELETE') AS allowed`,
+        [table],
+      );
+      expect(rows).toEqual([{ allowed: false }]);
+    },
+  );
+
   it("admits only one concurrent self-hosted owner and verifies that owner", async () => {
     vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "self_hosted");
     await db
@@ -73,6 +86,7 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
     expect(await resolveSession(token)).toMatchObject({
       ...user,
       workspaceId,
+      role: "owner",
       emailVerifiedAt: expect.any(Date),
     });
     const [stored] = await db.select().from(schema.sessions);
@@ -154,8 +168,14 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
     expect(await resolveSession(token)).toMatchObject({
       ...first.user,
       workspaceId: first.workspace.id,
+      role: "owner",
       emailVerifiedAt: expect.any(Date),
     });
+    await db
+      .update(schema.workspaceMembers)
+      .set({ role: "viewer" })
+      .where(eq(schema.workspaceMembers.workspaceId, first.workspace.id));
+    expect(await resolveSession(token)).toMatchObject({ role: "viewer" });
     vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "self_hosted");
     expect(await resolveSession(token)).toBeNull();
   });
@@ -194,5 +214,110 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
       .where(eq(schema.workspaceMembers.workspaceId, workspace.id));
     expect(await resolveSession(former)).toBeNull();
     expect(await createSession(user.id)).toBeNull();
+  });
+
+  it("issues only one hashed reset token per minute for an enabled account", async () => {
+    const email = "reset-throttle@example.test";
+    const { user } = (await createHostedUser(input(email), "Reset"))!;
+    expect(
+      await issuePasswordResetToken("does-not-exist@example.test"),
+    ).toBeNull();
+    expect(await issuePasswordResetToken("demo@example.test")).toBeNull();
+    const results = await Promise.all([
+      issuePasswordResetToken(email),
+      issuePasswordResetToken(` ${email.toUpperCase()} `),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const result = results.find((value) => value !== null)!;
+    expect(result.user).toEqual(user);
+    const [stored] = await db
+      .select()
+      .from(schema.passwordResetTokens)
+      .where(eq(schema.passwordResetTokens.userId, user.id));
+    expect(stored.tokenHash).toBe(hashOpaqueToken(result.token));
+    expect(+stored.expiresAt - +stored.createdAt).toBe(60 * 60 * 1000);
+  });
+
+  it("consumes just one reset, invalidates other links and revokes only that user's sessions", async () => {
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    const email = "reset-consume@example.test";
+    const account = (await createHostedUser(input(email), "Reset"))!;
+    const other = (await createHostedUser(
+      input("reset-other@example.test"),
+      "Other",
+    ))!;
+    expect(await consumeVerificationToken(account.token)).toBe(true);
+    expect(await consumeVerificationToken(other.token)).toBe(true);
+    const [firstSession, secondSession, otherSession] = await Promise.all([
+      createSession(account.user.id),
+      createSession(account.user.id),
+      createSession(other.user.id),
+    ]);
+    expect(await resolveSession(firstSession!)).not.toBeNull();
+    expect(await resolveSession(secondSession!)).not.toBeNull();
+
+    const expireThrottle = () =>
+      db
+        .update(schema.passwordResetTokens)
+        .set({ createdAt: sql`now() - interval '61 seconds'` })
+        .where(eq(schema.passwordResetTokens.userId, account.user.id));
+    const expired = (await issuePasswordResetToken(email))!;
+    await db
+      .update(schema.passwordResetTokens)
+      .set({ expiresAt: sql`now() - interval '1 second'` })
+      .where(
+        eq(
+          schema.passwordResetTokens.tokenHash,
+          hashOpaqueToken(expired.token),
+        ),
+      );
+    const skippedHash = vi.fn(async () => "unused");
+    expect(await consumePasswordResetToken("malformed", skippedHash)).toBe(
+      false,
+    );
+    expect(await consumePasswordResetToken(expired.token, skippedHash)).toBe(
+      false,
+    );
+    expect(await resolveSession(firstSession!)).not.toBeNull();
+    await expireThrottle();
+    const first = (await issuePasswordResetToken(email))!;
+    await expireThrottle();
+    const second = (await issuePasswordResetToken(email))!;
+    const [before] = await db
+      .update(schema.users)
+      .set({ updatedAt: sql`now() - interval '1 second'` })
+      .where(eq(schema.users.id, account.user.id))
+      .returning();
+
+    const tokens = [first.token, second.token];
+    const passwords = ["new-hash-one", "new-hash-two"];
+    const hashers = passwords.map((hash) => vi.fn(async () => hash));
+    const consumed = await Promise.all(
+      tokens.map((token, index) =>
+        consumePasswordResetToken(token, hashers[index]),
+      ),
+    );
+    expect(consumed.filter(Boolean)).toHaveLength(1);
+    expect(hashers.map((hasher) => hasher.mock.calls.length)).toEqual(
+      consumed.map(Number),
+    );
+    const [updated] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.id, account.user.id));
+    expect(updated.passwordHash).toBe(passwords[consumed.indexOf(true)]);
+    expect(+updated.updatedAt).toBeGreaterThan(+before.updatedAt);
+    for (const token of tokens)
+      expect(await consumePasswordResetToken(token, skippedHash)).toBe(false);
+    expect(skippedHash).not.toHaveBeenCalled();
+    expect(await resolveSession(firstSession!)).toBeNull();
+    expect(await resolveSession(secondSession!)).toBeNull();
+    expect(await resolveSession(otherSession!)).not.toBeNull();
+    expect(
+      await createSession(account.user.id, before.passwordHash),
+    ).toBeNull();
+    expect(
+      await createSession(account.user.id, updated.passwordHash),
+    ).not.toBeNull();
   });
 });

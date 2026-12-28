@@ -9,8 +9,8 @@ import {
   updateAsk,
 } from "./ask-store";
 import { parseAskFields, parseAskFilters } from "./ask-validation";
-import { SESSION_COOKIE } from "./auth";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 import { pushAskStatus } from "./trackers";
 
 const headers = { "Cache-Control": "no-store" };
@@ -23,11 +23,12 @@ function error(message: string, status = 400) {
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
-      return error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
     return await action();
   } catch (cause) {
     if (cause instanceof InvalidAskUseCase)
@@ -56,7 +57,7 @@ async function readFields(request: NextRequest) {
 }
 
 export function getAsks(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     let filters;
     try {
       filters = parseAskFilters(request.nextUrl.searchParams);
@@ -68,7 +69,7 @@ export function getAsks(request: NextRequest) {
 }
 
 export function postAsk(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     const { accountId, title, kind, waitingOn, status, priority } = fields;
@@ -98,7 +99,7 @@ function withId(
   context: Context,
   action: (id: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const { id } = await context.params;
     return isUuid(id) ? action(id) : error("Invalid ask ID.");
   });

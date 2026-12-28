@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ContextAgent } from "./agent/context-agent";
 import { isWithin, workspaceLinks } from "./workspace-sidebar";
 
-export function WorkspaceTopbar() {
+export function WorkspaceTopbar({ canEdit }: { canEdit: boolean }) {
   const pathname = usePathname();
   const section = workspaceLinks.find(({ href }) => isWithin(pathname, href));
 
@@ -18,7 +18,7 @@ export function WorkspaceTopbar() {
           {section?.label ?? (pathname === "/briefs" && "Pre-call briefs")}
         </span>
       </p>
-      <ContextAgent />
+      <ContextAgent canEdit={canEdit} />
     </header>
   );
 }

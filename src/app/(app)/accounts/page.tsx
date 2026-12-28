@@ -15,6 +15,7 @@ import { listAccountOwners, listAccounts } from "@/lib/account-store";
 import { parseAccountFilters } from "@/lib/account-validation";
 import { formatArr, healthValues, tierValues } from "@/lib/accounts";
 import { toSearchParams } from "@/lib/filter-query";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 const columns = [
@@ -34,6 +35,7 @@ export default async function Accounts({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const query = toSearchParams(await searchParams);
   let filters;
   try {
@@ -75,7 +77,9 @@ export default async function Accounts({
       <WorkspaceHeading
         title="Accounts"
         description="Customer health, owners, and activity"
-        actions={<AccountActions owners={owners} defaultOwner={user.id} />}
+        actions={
+          canEdit && <AccountActions owners={owners} defaultOwner={user.id} />
+        }
       />
       <div className="mt-4 mb-2">
         <FilterToolbar
@@ -151,7 +155,9 @@ export default async function Accounts({
                       />
                     </td>
                     <td className="px-3 py-3 pe-4">
-                      <AccountActions account={account} owners={owners} />
+                      {canEdit && (
+                        <AccountActions account={account} owners={owners} />
+                      )}
                     </td>
                   </tr>
                 ))}

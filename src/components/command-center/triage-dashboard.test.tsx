@@ -12,6 +12,7 @@ it.each([
   (scope, label, icon) => {
     const markup = renderToStaticMarkup(
       <TriageDashboard
+        canEdit
         data={{
           now: new Date("2027-01-01"),
           followups: [],

@@ -2,9 +2,11 @@ import { Card } from "@/components/ui/card";
 import { IndexButton } from "./index-button";
 
 export function ContextCard({
+  canEdit,
   mode,
   minutes,
 }: {
+  canEdit: boolean;
   mode: "mock" | "live";
   minutes: number;
 }) {
@@ -21,7 +23,7 @@ export function ContextCard({
           ? `Scheduled every ${minutes} minutes.`
           : "No schedule set."}
       </p>
-      <IndexButton label="Index all accounts" />
+      {canEdit && <IndexButton label="Index all accounts" />}
     </Card>
   );
 }

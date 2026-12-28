@@ -1,9 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "./accounts";
-import { SESSION_COOKIE } from "./auth";
 import { type ContactStore, withActiveContactAccount } from "./contact-store";
 import { parseContactFields } from "./contacts";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -22,6 +22,7 @@ type RequestParams = { id: string; contactId?: string };
 async function withContactAccount<T extends RequestParams>(
   request: NextRequest,
   context: { params: Promise<T> },
+  minRole: WorkspaceRole,
   action: (
     store: ContactStore,
     params: T,
@@ -29,10 +30,8 @@ async function withContactAccount<T extends RequestParams>(
   ) => Promise<Response>,
 ) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    if (!user) return error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
     const params = await context.params;
     if (!isUuid(params.id)) return error("Invalid account ID.", 400);
     if (params.contactId !== undefined && !isUuid(params.contactId))
@@ -75,7 +74,7 @@ async function readFields(request: NextRequest) {
 }
 
 export function getContacts(request: NextRequest, context: Collection) {
-  return withContactAccount(request, context, async (store) =>
+  return withContactAccount(request, context, "viewer", async (store) =>
     json({ contacts: await store.list() }),
   );
 }
@@ -84,6 +83,7 @@ export function postContact(request: NextRequest, context: Collection) {
   return withContactAccount(
     request,
     context,
+    "member",
     async (store, _params, fields) => {
       if (fields instanceof Response) return fields;
       if (!fields.name || !fields.persona)
@@ -104,6 +104,7 @@ export function patchContact(request: NextRequest, context: Item) {
   return withContactAccount(
     request,
     context,
+    "member",
     async (store, { contactId }, fields) => {
       if (fields instanceof Response) return fields;
       if (!Object.keys(fields).length)
@@ -115,9 +116,14 @@ export function patchContact(request: NextRequest, context: Item) {
 }
 
 export function deleteContact(request: NextRequest, context: Item) {
-  return withContactAccount(request, context, async (store, { contactId }) => {
-    if (!(await store.remove(contactId)))
-      return error("Contact not found.", 404);
-    return new NextResponse(null, { status: 204, headers });
-  });
+  return withContactAccount(
+    request,
+    context,
+    "member",
+    async (store, { contactId }) => {
+      if (!(await store.remove(contactId)))
+        return error("Contact not found.", 404);
+      return new NextResponse(null, { status: 204, headers });
+    },
+  );
 }

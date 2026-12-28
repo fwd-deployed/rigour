@@ -29,7 +29,7 @@ type Command = { key: string; label: string; subtitle?: string | null } & (
   { href: string } | { kind: QuickAddKind }
 );
 
-const actions: Command[] = [
+const commands: Command[] = [
   { key: "log", kind: "activity", label: quickAddLabels.activity },
   { key: "ask", kind: "ask", label: quickAddLabels.ask },
   { key: "account", kind: "account", label: quickAddLabels.account },
@@ -53,7 +53,7 @@ const serverShortcutHint = () => "Ctrl+K";
 const shortcutHintForPlatform = () =>
   /^(Mac|iPhone|iPad|iPod)/i.test(navigator.platform) ? "⌘K" : "Ctrl+K";
 
-export function CommandPalette() {
+export function CommandPalette({ canEdit }: { canEdit: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -83,6 +83,9 @@ export function CommandPalette() {
       key: `${key}:${item.id}`,
     })),
   }));
+  const actions = canEdit
+    ? commands
+    : commands.filter((item) => !("kind" in item));
   const items = [...actions, ...matched.flatMap(({ items }) => items)];
   const selected =
     items.find(({ key }) => key === activeKey) ??
@@ -120,14 +123,16 @@ export function CommandPalette() {
         if (!saving.current) dialog.current.close();
       } else show();
     }
-    const newFollowUp = () => show("activity");
+    const newFollowUp = () => {
+      if (canEdit) show("activity");
+    };
     window.addEventListener("keydown", shortcut);
     window.addEventListener(newFollowUpEvent, newFollowUp);
     return () => {
       window.removeEventListener("keydown", shortcut);
       window.removeEventListener(newFollowUpEvent, newFollowUp);
     };
-  }, []);
+  }, [canEdit]);
 
   useEffect(() => {
     if (!open || form) return;
@@ -252,7 +257,9 @@ export function CommandPalette() {
       </button>
       <dialog
         ref={dialog}
-        aria-label={form ? quickAddLabels[form] : "Search and quick add"}
+        aria-label={
+          canEdit && form ? quickAddLabels[form] : "Search and quick add"
+        }
         onCancel={(event) => {
           if (saving.current) event.preventDefault();
         }}
@@ -268,7 +275,7 @@ export function CommandPalette() {
         className="inset-x-0 top-[min(12dvh,6rem)] mx-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-xl overflow-auto rounded-xl border border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/45"
       >
         {open &&
-          (form ? (
+          (canEdit && form ? (
             <QuickAdd
               key={form}
               kind={form}

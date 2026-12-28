@@ -23,10 +23,12 @@ export function StageProgress({ stage }: { stage: UseCaseStage }) {
 }
 
 export function StageSelect({
+  canEdit,
   id,
   title,
   stage,
 }: {
+  canEdit: boolean;
   id: string;
   title: string;
   stage: UseCaseStage;
@@ -56,6 +58,14 @@ export function StageSelect({
       }
     });
   }
+
+  if (!canEdit)
+    return (
+      <div className="text-xs">
+        {stage}
+        <StageProgress stage={stage} />
+      </div>
+    );
 
   return (
     <div>

@@ -37,9 +37,11 @@ const textFields = [
 ] as const;
 
 export function ContactsPanel({
+  canEdit,
   accountId,
   contacts,
 }: {
+  canEdit: boolean;
   accountId: string;
   contacts: ContactRow[];
 }) {
@@ -111,13 +113,15 @@ export function ContactsPanel({
           >
             <ContactsIcon aria-hidden className="size-4 text-link" /> Contacts
           </h2>
-          <button
-            type="button"
-            onClick={() => open({ kind: "add" })}
-            className={`${button} bg-primary text-primary-foreground hover:brightness-95`}
-          >
-            <Plus aria-hidden className="size-4" /> Add contact
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => open({ kind: "add" })}
+              className={`${button} bg-primary text-primary-foreground hover:brightness-95`}
+            >
+              <Plus aria-hidden className="size-4" /> Add contact
+            </button>
+          )}
         </div>
         {contacts.length ? (
           <ul className="rows divide-y divide-border border-t border-border">
@@ -151,22 +155,26 @@ export function ContactsPanel({
                   )}
                 </div>
                 <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    {...tooltip("Edit", `Edit ${row.name}`)}
-                    onClick={() => open({ kind: "edit", contact: row })}
-                    className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
-                  >
-                    <Pencil aria-hidden className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    {...tooltip("Delete", `Delete ${row.name}`)}
-                    onClick={() => open({ kind: "delete", contact: row })}
-                    className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      {...tooltip("Edit", `Edit ${row.name}`)}
+                      onClick={() => open({ kind: "edit", contact: row })}
+                      className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
+                    >
+                      <Pencil aria-hidden className="size-4" />
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      {...tooltip("Delete", `Delete ${row.name}`)}
+                      onClick={() => open({ kind: "delete", contact: row })}
+                      className="rounded-md p-2 text-muted-foreground hover:bg-secondary"
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  )}
                 </div>
               </li>
             ))}
@@ -190,7 +198,7 @@ export function ContactsPanel({
         onClose={() => setMode(null)}
         className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-xl border border-border bg-card text-foreground shadow-xl backdrop:bg-black/35"
       >
-        {mode && (
+        {canEdit && mode && (
           <form method="post" onSubmit={submit} className="p-5 sm:p-6">
             <div className="mb-5 flex items-center justify-between gap-3">
               <h2 className="text-xl font-semibold tracking-tight">{title}</h2>

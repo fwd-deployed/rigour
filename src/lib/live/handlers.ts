@@ -23,6 +23,7 @@ const json = (body: object, status = 200) =>
 export function postLiveContext(request: NextRequest) {
   return authenticated(
     request,
+    "viewer",
     "Context cards are unavailable.",
     async ({ accountId, useCaseId = null, lines, model }) => {
       if (
@@ -84,6 +85,7 @@ const maxQuestion = 500;
 export function postLiveQuery(request: NextRequest) {
   return authenticated(
     request,
+    "viewer",
     "No answer: check that the configured AI provider is running.",
     async ({ accountId, question }) => {
       const query = typeof question === "string" ? question.trim() : "";

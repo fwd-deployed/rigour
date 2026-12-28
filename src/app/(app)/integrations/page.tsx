@@ -10,6 +10,7 @@ import { contextIndexMode } from "@/lib/context-index/sources";
 import { calendarMode } from "@/lib/calendar";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listApiTokens } from "@/lib/mcp/tokens";
 import { slackPages } from "@/lib/slack-api";
@@ -45,15 +46,17 @@ export default async function Integrations({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
+  const canManageSettings = hasWorkspaceRole(user.role, "admin");
   const [{ slack }, connections, mappings, accounts, calls, ai, tokens] =
     await Promise.all([
       searchParams,
-      listSlackConnections(),
-      listChannelMappings(),
-      listUseCaseAccounts(),
+      canManageSettings ? listSlackConnections() : [],
+      canManageSettings ? listChannelMappings() : [],
+      canManageSettings ? listUseCaseAccounts() : [],
       countCalendarEvents(),
-      getAiSettings(),
-      listApiTokens(user.id),
+      canManageSettings ? getAiSettings() : null,
+      canManageSettings ? listApiTokens(user.id) : [],
     ]);
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
@@ -104,24 +107,34 @@ export default async function Integrations({
         </p>
       )}
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
-        <SlackPanel
-          workspaces={workspaces}
-          accounts={accounts}
-          oauth={Boolean(
-            process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
-          )}
-          missing={[
-            "INTEGRATION_ENCRYPTION_KEY",
-            "SLACK_SIGNING_SECRET",
-          ].filter((name) => !process.env[name])}
-        />
-        <AiCard settings={ai} />
-        <McpCard tokens={tokens} />
+        {canManageSettings && ai ? (
+          <>
+            <SlackPanel
+              workspaces={workspaces}
+              accounts={accounts}
+              oauth={Boolean(
+                process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
+              )}
+              missing={[
+                "INTEGRATION_ENCRYPTION_KEY",
+                "SLACK_SIGNING_SECRET",
+              ].filter((name) => !process.env[name])}
+            />
+            <AiCard settings={ai} />
+            <McpCard tokens={tokens} />
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            AI, Slack, and MCP settings are read-only for your role. Ask an
+            admin or owner to make changes.
+          </p>
+        )}
         <ContextCard
+          canEdit={canEdit}
           mode={contextIndexMode()}
           minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}
         />
-        <CalendarCard mode={calendarMode()} matched={calls} />
+        <CalendarCard canEdit={canEdit} mode={calendarMode()} matched={calls} />
         <TrackerCard
           mode={trackerMode()}
           trackers={(

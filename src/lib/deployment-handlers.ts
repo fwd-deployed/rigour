@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "./accounts";
-import { SESSION_COOKIE } from "./auth";
 import {
   createDeployment,
   deleteDeployment,
@@ -14,7 +13,8 @@ import {
   parseDeploymentFields,
   parseDeploymentFilters,
 } from "./deployment-validation";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 
 const headers = { "Cache-Control": "no-store" };
 const json = (body: object, status = 200) =>
@@ -25,11 +25,12 @@ const notFound = () => error("Deployment not found.", 404);
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
-      return error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
     return await action();
   } catch (cause) {
     if (cause instanceof InvalidDeploymentAccount)
@@ -58,7 +59,7 @@ async function readFields(request: NextRequest) {
 }
 
 export function getDeployments(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     let filters;
     try {
       filters = parseDeploymentFilters(request.nextUrl.searchParams);
@@ -70,7 +71,7 @@ export function getDeployments(request: NextRequest) {
 }
 
 export function postDeployment(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     const {
@@ -110,16 +111,17 @@ type Context = { params: Promise<{ id: string }> };
 function byId(
   request: NextRequest,
   context: Context,
+  minRole: WorkspaceRole,
   action: (id: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, minRole, async () => {
     const { id } = await context.params;
     return isUuid(id) ? action(id) : error("Invalid deployment ID.");
   });
 }
 
 export function getDeploymentById(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
+  return byId(request, context, "viewer", async (id) => {
     const deployment = await getDeployment(id);
     if (!deployment) return notFound();
     return json({
@@ -130,7 +132,7 @@ export function getDeploymentById(request: NextRequest, context: Context) {
 }
 
 export function patchDeployment(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
+  return byId(request, context, "member", async (id) => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     if (fields.accountId)
@@ -143,7 +145,7 @@ export function patchDeployment(request: NextRequest, context: Context) {
 }
 
 export function removeDeployment(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) =>
+  return byId(request, context, "member", async (id) =>
     (await deleteDeployment(id))
       ? new NextResponse(null, { status: 204, headers })
       : notFound(),

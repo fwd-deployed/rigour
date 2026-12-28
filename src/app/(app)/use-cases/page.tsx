@@ -22,6 +22,7 @@ import {
 import { parseUseCaseFilters } from "@/lib/use-case-validation";
 import { useCaseStages } from "@/lib/use-cases";
 import { queryHref, toSearchParams, withoutFilters } from "@/lib/filter-query";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 function UseCaseSummary({
@@ -49,11 +50,18 @@ function UseCaseSummary({
   );
 }
 
-function BoardCard({ useCase }: { useCase: UseCaseDetails }) {
+function BoardCard({
+  useCase,
+  canEdit,
+}: {
+  useCase: UseCaseDetails;
+  canEdit: boolean;
+}) {
   return (
     <Card className="space-y-2 p-2.5">
       <UseCaseSummary useCase={useCase} compact />
       <StageSelect
+        canEdit={canEdit}
         id={useCase.id}
         title={useCase.title}
         stage={useCase.stage}
@@ -69,6 +77,7 @@ export default async function UseCases({
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const query = toSearchParams(await searchParams);
   let filters;
   try {
@@ -118,12 +127,14 @@ export default async function UseCases({
         title="Use Cases"
         description="Track stages and go-live dates"
         actions={
-          <UseCaseActions
-            deployments={deployments}
-            accounts={accounts}
-            owners={owners}
-            defaultOwner={user.id}
-          />
+          canEdit && (
+            <UseCaseActions
+              deployments={deployments}
+              accounts={accounts}
+              owners={owners}
+              defaultOwner={user.id}
+            />
+          )
         }
       />
       <div className="mt-6 mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -202,7 +213,11 @@ export default async function UseCases({
                     <div className="rows space-y-2">
                       {items.length ? (
                         items.map((useCase) => (
-                          <BoardCard key={useCase.id} useCase={useCase} />
+                          <BoardCard
+                            canEdit={canEdit}
+                            key={useCase.id}
+                            useCase={useCase}
+                          />
                         ))
                       ) : (
                         <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
@@ -249,6 +264,7 @@ export default async function UseCases({
                       <td className="w-px px-4 py-3 text-end align-top">
                         <div className="w-36">
                           <StageSelect
+                            canEdit={canEdit}
                             id={useCase.id}
                             title={useCase.title}
                             stage={useCase.stage}

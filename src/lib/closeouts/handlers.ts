@@ -3,8 +3,6 @@ import { isUuid } from "../accounts";
 import { InvalidActivity } from "../activity-store";
 import { authenticated } from "../ai/handlers";
 import { InvalidAskUseCase } from "../ask-store";
-import { SESSION_COOKIE } from "../auth";
-import { resolveSession } from "../session";
 import { extractCall, type Line } from "./extract";
 import {
   callScope,
@@ -23,9 +21,6 @@ const json = (body: object, status = 200) =>
     status,
     headers: { "Cache-Control": "no-store" },
   });
-
-const userId = async (request: NextRequest) =>
-  (await resolveSession(request.cookies.get(SESSION_COOKIE)?.value))!.id;
 
 const id = (value: unknown): value is string =>
   typeof value === "string" && isUuid(value);
@@ -53,8 +48,12 @@ function parseLines(input: unknown): Line[] | null {
 export function postCloseout(request: NextRequest) {
   return authenticated(
     request,
+    "member",
     "No closeout: check that the configured AI provider is running.",
-    async ({ key, accountId, useCaseId = null, title, lines, endedAt }) => {
+    async (
+      { key, accountId, useCaseId = null, title, lines, endedAt },
+      user,
+    ) => {
       const parsed = parseLines(lines);
       const name =
         typeof title === "string"
@@ -82,7 +81,7 @@ export function postCloseout(request: NextRequest) {
             ...scope,
             key,
             title: name,
-            userId: await userId(request),
+            userId: user.id,
             endedAt: ended,
           },
           await extractCall(parsed, ended),
@@ -99,8 +98,9 @@ export function postItemReview(
 ) {
   return authenticated(
     request,
+    "member",
     "The item could not be saved.",
-    async ({ action }) => {
+    async ({ action }, user) => {
       const { id: item } = await params;
       if (action !== "approve" && action !== "dismiss")
         return json({ error: "Choose approve or dismiss." }, 400);
@@ -108,11 +108,7 @@ export function postItemReview(
         return json({ error: "This item was not found." }, 404);
       try {
         return json({
-          status: await reviewItem(
-            item,
-            action === "approve",
-            await userId(request),
-          ),
+          status: await reviewItem(item, action === "approve", user.id),
         });
       } catch (cause) {
         if (cause instanceof ReviewError)

@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
 function render(theme: Theme = "light") {
   return renderToStaticMarkup(
     <WorkspaceSidebar
+      canEdit
       user={{ id: "user-1", name: "Field Lead", email: "lead@example.com" }}
       initialTheme={theme}
     />,
@@ -24,6 +25,7 @@ it("shows complete account details inside the menu even for long identities", ()
   const email = "alexandra.montgomery-wellington@example.com";
   const markup = renderToStaticMarkup(
     <WorkspaceSidebar
+      canEdit
       user={{ id: "user-1", name, email }}
       initialTheme="light"
     />,
@@ -83,7 +85,8 @@ it("does not match a partial segment", () => {
 it("uses decorative pixel icons for each workspace navigation link", () => {
   const nav = render().match(/<nav[^>]+>.*?<\/nav>/)?.[0];
   const links = nav?.match(/<a\b.*?<\/a>/g) ?? [];
-  expect(links).toHaveLength(8);
+  expect(links).toHaveLength(9);
+  expect(nav).toContain('href="/settings/team"');
   for (const link of links) {
     expect(link).toMatch(/<svg[^>]+shape-rendering="crispEdges"/);
     expect(link).toMatch(/<svg[^>]+aria-hidden="true"/);

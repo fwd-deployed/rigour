@@ -3,8 +3,6 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getDefaultWorkspaceId, withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
 import { authenticated } from "../ai/handlers";
-import { SESSION_COOKIE } from "../auth";
-import { resolveSession } from "../session";
 import { createMcpServer } from "./server";
 import {
   createApiToken,
@@ -59,8 +57,6 @@ export async function postMcp(request: NextRequest) {
 }
 
 const failure = "Access tokens are unavailable. Try again shortly.";
-const signedIn = (request: NextRequest) =>
-  resolveSession(request.cookies.get(SESSION_COOKIE)?.value);
 
 const validScopes = (value: unknown): value is TokenScope[] =>
   Array.isArray(value) &&
@@ -68,7 +64,7 @@ const validScopes = (value: unknown): value is TokenScope[] =>
   value.every((scope) => tokenScopes.includes(scope));
 
 export function postApiToken(request: NextRequest) {
-  return authenticated(request, failure, async (body) => {
+  return authenticated(request, "admin", failure, async (body, user) => {
     const { name, scopes, expiresInDays } = body;
     const label = typeof name === "string" ? name.trim() : "";
     if (!label || label.length > 80 || label.includes("\0"))
@@ -85,8 +81,7 @@ export function postApiToken(request: NextRequest) {
       )
     )
       return error(`Expiry must be 1 to ${maxTokenDays} whole days.`);
-    const user = await signedIn(request);
-    const record = await createApiToken(user!.id, label, {
+    const record = await createApiToken(user.id, label, {
       scopes: scopes && [...new Set(scopes)],
       expiresInDays: expiresInDays as number | null | undefined,
     });
@@ -98,10 +93,9 @@ export function deleteApiToken(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return authenticated(request, failure, async () => {
+  return authenticated(request, "admin", failure, async (_body, user) => {
     const { id } = await params;
-    const user = await signedIn(request);
-    return isUuid(id) && (await revokeApiToken(user!.id, id))
+    return isUuid(id) && (await revokeApiToken(user.workspaceId, id))
       ? json({ id })
       : error("Token not found.", 404);
   });

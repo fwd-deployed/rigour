@@ -158,9 +158,11 @@ function AccountLink({ account }: { account: { id: string; name: string } }) {
 }
 
 export function TriageDashboard({
+  canEdit,
   data,
   scope,
 }: {
+  canEdit: boolean;
   data: CommandCenterData;
   scope: TriageScope;
 }) {
@@ -273,13 +275,15 @@ export function TriageDashboard({
               <ScopeIcon aria-hidden className="size-4" />
             </Link>
           </nav>
-          <button
-            type="button"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-110"
-            onClick={() => window.dispatchEvent(new Event(newFollowUpEvent))}
-          >
-            <Plus aria-hidden className="size-4" /> New follow-up
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:brightness-110"
+              onClick={() => window.dispatchEvent(new Event(newFollowUpEvent))}
+            >
+              <Plus aria-hidden className="size-4" /> New follow-up
+            </button>
+          )}
         </div>
       </header>
       {Object.entries(errors).map(
@@ -353,14 +357,16 @@ export function TriageDashboard({
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  {...tooltip("Mark Done")}
-                  className={button}
-                  onClick={() => void dismiss("followups", item.id)}
-                >
-                  <Check aria-hidden className="size-3.5" />
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    {...tooltip("Mark Done")}
+                    className={button}
+                    onClick={() => void dismiss("followups", item.id)}
+                  >
+                    <Check aria-hidden className="size-3.5" />
+                  </button>
+                )}
               </li>
             ))}
           </Queue>
@@ -405,14 +411,16 @@ export function TriageDashboard({
                     <span>Waiting on {item.waitingOn}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  {...tooltip("Resolve")}
-                  className={button}
-                  onClick={() => void dismiss("blockers", item.id)}
-                >
-                  <Check aria-hidden className="size-3.5" />
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    {...tooltip("Resolve")}
+                    className={button}
+                    onClick={() => void dismiss("blockers", item.id)}
+                  >
+                    <Check aria-hidden className="size-3.5" />
+                  </button>
+                )}
               </li>
             ))}
           </Queue>
