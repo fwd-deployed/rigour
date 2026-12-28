@@ -20,7 +20,7 @@ import { createMockGitHubApp, mockApp } from "../../mock-github/app";
 import { githubMerged, githubRequest } from "../../mock-trackers/fixtures";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
-import { withWorkspaceDb } from "./workspaces";
+import { runDetached, withWorkspaceDb } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 const secret = "app-webhook-secret";
@@ -344,6 +344,45 @@ describe.skipIf(!connectionString)("GitHub App", () => {
     expect((await index(acme)).errors).toHaveLength(1);
     expect(await chunks()).toEqual([]);
     acmeInstall.repos["acme/private_app"] = files;
+  });
+
+  it("does not restore content revoked while it was loading", async () => {
+    let revoked = false;
+    vi.stubGlobal("fetch", (async (input, init) => {
+      const response = await github.fetch(input, init);
+      // The last file that indexing downloads.
+      if (!revoked && String(input).endsWith("/contents/docs/design.md")) {
+        revoked = true;
+        delete acmeInstall.repos["acme/private_app"];
+        await runDetached(() =>
+          deliver(
+            {
+              action: "removed",
+              installation: { id: 101 },
+              repositories_removed: [{ full_name: "acme/private_app" }],
+            },
+            "installation_repositories",
+          ),
+        );
+      }
+      return response;
+    }) satisfies typeof fetch);
+    try {
+      expect(await index(acme)).toEqual({
+        documents: 0,
+        errors: [
+          {
+            source: "acme/private_app",
+            message: "The GitHub App is not installed on acme/private_app.",
+          },
+        ],
+      });
+      expect(revoked).toBe(true);
+      expect(await chunks()).toEqual([]);
+    } finally {
+      vi.stubGlobal("fetch", github.fetch);
+      acmeInstall.repos["acme/private_app"] = files;
+    }
   });
 
   it("unlinks on disconnect and on uninstall", async () => {

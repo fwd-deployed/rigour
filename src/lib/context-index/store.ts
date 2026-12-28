@@ -10,6 +10,7 @@ import {
 import { aiConfig } from "../ai/config";
 import { embeddingIdentity, embedTexts } from "../ai/embeddings";
 import { getExtensions } from "../extensions/registry";
+import { lockRepositoryAccess } from "../github-app";
 import { repoKey, type SourceDocument } from "./adapters";
 import { chunkDocument, deploymentDocument } from "./documents";
 import { contextAdapters, githubDocs, RepoNotInstalledError } from "./sources";
@@ -234,6 +235,32 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`context:${accountId}`}, 0))`,
       );
+      // Access may be revoked while sources load. Locked before any delete, so
+      // that revoking cannot deadlock with this transaction.
+      if (
+        documents.some(({ unit }) => unit.connectionId) ||
+        existing.some((row) => row.connectionId)
+      )
+        await lockRepositoryAccess(tx);
+      const denied = new Set<string>();
+      for (const { unit } of documents) {
+        const id = unitId(unit.source, unit.key);
+        if (!unit.connectionId || denied.has(id) || !loaded.has(id)) continue;
+        try {
+          const access = await githubDocs(account.workspaceId, unit.key);
+          if (access.connectionId !== unit.connectionId)
+            throw new RepoNotInstalledError(unit.key);
+          continue;
+        } catch (cause) {
+          if (cause instanceof RepoNotInstalledError) revoked.add(id);
+          result.errors.push({
+            source: unit.key,
+            message: cause instanceof Error ? cause.message : "Could not load.",
+          });
+        }
+        denied.add(id);
+        loaded.delete(id);
+      }
       // Sources may have been removed while they were loading.
       const units = await listUnits(tx, account);
       const rows = await listChunks(tx, accountId);
@@ -246,7 +273,8 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
       const seen = new Set<string>();
       for (const item of documents) {
         const { unit, document, chunks, embedded } = item;
-        if (!units.has(unitId(unit.source, unit.key))) continue;
+        const id = unitId(unit.source, unit.key);
+        if (!units.has(id) || denied.has(id)) continue;
         seen.add(`${unit.source} ${document.sourceId}`);
         result.documents++;
         const current = rows.filter(

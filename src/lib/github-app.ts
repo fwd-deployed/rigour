@@ -1,8 +1,9 @@
 import { createSign } from "node:crypto";
-import { and, asc, eq, inArray, like, or } from "drizzle-orm";
+import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import { contextChunks, integrationConnections } from "@/db/schema";
 import {
+  resolveWorkspaceId,
   runDetached,
   withActiveWorkspaceDb,
   withWorkspaceDb,
@@ -177,9 +178,20 @@ export async function findInstallationWorkspace(installationId: string) {
   return runDetached(() => find(db));
 }
 
+/**
+ * Held to the end of the transaction, so revoked content is not deleted while
+ * the indexer is still writing it.
+ */
+export function lockRepositoryAccess(db: Pick<WorkspaceDb, "execute">) {
+  return db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`github-access:${resolveWorkspaceId()}`}, 0))`,
+  );
+}
+
 /** Unlinks an installation and deletes what was indexed through it. */
 export function removeInstallation(connectionId: string) {
   return withActiveWorkspaceDb(async (db) => {
+    await lockRepositoryAccess(db);
     const [connection] = await db
       .select({ id: integrationConnections.id })
       .from(integrationConnections)
@@ -202,6 +214,7 @@ export function removeRepositoryChunks(
 ) {
   return withActiveWorkspaceDb(async (db) => {
     if (!repos.length) return;
+    await lockRepositoryAccess(db);
     await db.delete(contextChunks).where(
       and(
         inArray(
