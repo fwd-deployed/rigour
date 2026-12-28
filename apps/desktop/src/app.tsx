@@ -26,14 +26,17 @@ export function LoginForm({
   busy,
   awaitingBrowser,
   onBrowserSignIn,
+  onCompleteBrowserSignIn,
   onSubmit,
 }: {
   busy: boolean;
   awaitingBrowser?: boolean;
   onBrowserSignIn?: (server: string) => void;
+  onCompleteBrowserSignIn?: (callbackUrl: string) => void;
   onSubmit: (server: string, email: string, password: string) => void;
 }) {
   const [server, setServer] = useState("http://localhost:3000");
+  const [callbackUrl, setCallbackUrl] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,10 +68,32 @@ export function LoginForm({
             Sign in with browser (Google / SSO)
           </button>
           {awaitingBrowser && (
-            <p role="status">
-              Finish signing in in your browser. Rigour Live will open
-              automatically.
-            </p>
+            <div>
+              <p role="status">
+                Finish signing in in your browser. Rigour Live will open
+                automatically.
+              </p>
+              {onCompleteBrowserSignIn && (
+                <div>
+                  <label>
+                    Callback URL
+                    <input
+                      name="callbackUrl"
+                      placeholder="rigour://auth/callback?code=..."
+                      value={callbackUrl}
+                      onChange={(event) => setCallbackUrl(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy || !callbackUrl.trim()}
+                    onClick={() => onCompleteBrowserSignIn(callbackUrl.trim())}
+                  >
+                    Complete sign-in
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -600,6 +625,13 @@ export function App({ api }: { api: Bridge }) {
             run(async () => {
               await api.startBrowserLogin(server);
               setAwaitingBrowser(true);
+            })
+          }
+          onCompleteBrowserSignIn={(callbackUrl) =>
+            run(async () => {
+              const next = await api.completeBrowserLogin(callbackUrl);
+              setAwaitingBrowser(false);
+              setSession(next);
             })
           }
           onSubmit={(server, email, password) =>
