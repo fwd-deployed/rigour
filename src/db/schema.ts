@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  check,
   customType,
   date,
   foreignKey,
@@ -15,6 +16,7 @@ import {
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import { tokenScopes } from "../lib/mcp/scopes";
 import { healthValues, tierValues } from "../lib/accounts";
 import {
   cloudProviders,
@@ -143,8 +145,20 @@ export const apiTokens = pgTable(
       .defaultNow()
       .notNull(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    scopes: text({ enum: tokenScopes })
+      .array()
+      .notNull()
+      .default(sql`'{read}'::text[]`),
+    /** Null means the token does not expire. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
-  (table) => [index("api_tokens_user_idx").on(table.userId)],
+  (table) => [
+    index("api_tokens_user_idx").on(table.userId),
+    check(
+      "api_tokens_scopes_check",
+      sql`cardinality(${table.scopes}) > 0 AND ${table.scopes} <@ '{read,write}'::text[]`,
+    ),
+  ],
 );
 
 export const accounts = pgTable(
@@ -524,6 +538,10 @@ export const contextChunks = pgTable(
     index("context_chunks_use_case_idx").on(table.useCaseId),
     index("context_chunks_connection_idx").on(table.connectionId),
     index("context_chunks_search_idx").using("gin", table.searchVector),
+    index("context_chunks_embedding_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops"),
+    ),
   ],
 );
 

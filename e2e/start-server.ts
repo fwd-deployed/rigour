@@ -1,11 +1,53 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { createSlackMock } from "../mock-slack/server";
 import * as schema from "../src/db/schema";
 import { seedDatabase } from "../src/db/seed";
+import { formerMemberToken, otherWorkspaceMarker } from "./mcp-fixtures";
+
+/** A second workspace with a same-named account, and a removed member's token. */
+async function seedMcpIsolation(db: ReturnType<typeof drizzle<typeof schema>>) {
+  const [{ id: defaultWorkspaceId }] = await db
+    .select({ id: schema.workspaces.id })
+    .from(schema.workspaces);
+  const [{ id: workspaceId }] = await db
+    .insert(schema.workspaces)
+    .values({ name: "Other workspace", slug: "other" })
+    .returning();
+  const [{ id: userId }] = await db
+    .insert(schema.users)
+    .values({
+      name: "Former member",
+      email: "former@example.test",
+      passwordHash: "!",
+    })
+    .returning();
+  const [{ id: accountId }] = await db
+    .insert(schema.accounts)
+    .values({
+      workspaceId,
+      name: "Northstar Health",
+      tier: "Startup",
+      fdeOwnerId: userId,
+    })
+    .returning();
+  await db.insert(schema.contextChunks).values({
+    workspaceId,
+    accountId,
+    source: "slack",
+    sourceId: "other-workspace",
+    content: `PrivateLink notes ${otherWorkspaceMarker}`,
+  });
+  await db.insert(schema.apiTokens).values({
+    workspaceId: defaultWorkspaceId,
+    userId,
+    name: "Former member",
+    tokenHash: createHash("sha256").update(formerMemberToken).digest("hex"),
+  });
+}
 
 async function main() {
   const connectionString = process.env.E2E_DATABASE_URL;
@@ -43,6 +85,7 @@ async function main() {
       const db = drizzle(pool, { schema });
       await migrate(db, { migrationsFolder: "drizzle" });
       await seedDatabase(db);
+      await seedMcpIsolation(db);
     } finally {
       await pool.end();
     }

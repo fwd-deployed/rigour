@@ -197,6 +197,40 @@ async function applyWorkspaceUpgrade(pool: Pool, seed: () => Promise<void>) {
 }
 
 it.skipIf(!connectionString)(
+  "keeps existing tokens' access and makes new ones read-only by default",
+  async () => {
+    await withDatabase(async (pool) => {
+      const addToken = (hash: string) =>
+        pool.query(
+          `INSERT INTO api_tokens (workspace_id, user_id, name, token_hash)
+           SELECT w.id, u.id, 'Agent', $1 FROM workspaces w, users u
+           RETURNING *`,
+          [hash],
+        );
+      const migrations = readMigrationFiles({ migrationsFolder });
+      for (const migration of migrations.slice(0, 17)) {
+        for (const statement of migration.sql) await pool.query(statement);
+      }
+      await pool.query(
+        "INSERT INTO users (email, name, password_hash) VALUES ('a@example.com', 'A', '!')",
+      );
+      await addToken("before");
+      for (const statement of migrations[17].sql) await pool.query(statement);
+      expect(
+        (await pool.query("SELECT scopes, expires_at FROM api_tokens")).rows,
+      ).toEqual([{ scopes: ["read", "write"], expires_at: null }]);
+      expect((await addToken("after")).rows).toMatchObject([
+        { scopes: ["read"], expires_at: null },
+      ]);
+      await expect(
+        pool.query("UPDATE api_tokens SET scopes = '{admin}'"),
+      ).rejects.toMatchObject({ code: "23514" });
+    });
+  },
+  15000,
+);
+
+it.skipIf(!connectionString)(
   "backfills the earliest sign-in user as owner ahead of disabled demo users",
   async () => {
     await withDatabase(async (pool) => {

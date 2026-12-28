@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { withActiveWorkspaceDb, resolveWorkspaceId } from "@/db/workspaces";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNull, or, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
-import { apiTokens } from "@/db/schema";
+import { apiTokens, workspaceMembers } from "@/db/schema";
+import { type TokenScope, tokenScopes } from "./scopes";
 
 const tokenPattern = /^rgr_[\w-]{43}$/;
 const hash = (token: string) =>
@@ -13,9 +14,19 @@ const listed = {
   name: apiTokens.name,
   createdAt: apiTokens.createdAt,
   lastUsedAt: apiTokens.lastUsedAt,
+  scopes: apiTokens.scopes,
+  expiresAt: apiTokens.expiresAt,
+  expired: sql<boolean>`coalesce(${apiTokens.expiresAt} <= now(), false)`,
 };
 
-export async function createApiToken(userId: string, name: string) {
+export async function createApiToken(
+  userId: string,
+  name: string,
+  {
+    scopes = [...tokenScopes],
+    expiresInDays,
+  }: { scopes?: TokenScope[]; expiresInDays?: number | null } = {},
+) {
   return withActiveWorkspaceDb(async (db) => {
     const token = `rgr_${randomBytes(32).toString("base64url")}`;
     const [record] = await db
@@ -25,6 +36,10 @@ export async function createApiToken(userId: string, name: string) {
         name,
         tokenHash: hash(token),
         workspaceId: resolveWorkspaceId(),
+        scopes,
+        expiresAt: expiresInDays
+          ? sql`now() + make_interval(days => ${expiresInDays}::int)`
+          : null,
       })
       .returning(listed);
     return { ...record, token };
@@ -62,15 +77,34 @@ export async function findApiTokenWorkspace(token: string) {
   return record?.workspaceId;
 }
 
-/** The owner of a token, or undefined if it was never issued or was revoked. */
-export async function tokenOwner(token: string) {
+/**
+ * Who a token acts as and what it may do. Undefined if it was never issued, was
+ * revoked, has expired, or its owner is no longer a member of the workspace.
+ */
+export async function authenticateToken(token: string) {
   return withActiveWorkspaceDb(async (db) => {
     if (!tokenPattern.test(token)) return undefined;
+    const member = db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, apiTokens.workspaceId),
+          eq(workspaceMembers.userId, apiTokens.userId),
+        ),
+      );
     const [record] = await db
       .update(apiTokens)
       .set({ lastUsedAt: new Date() })
-      .where(eq(apiTokens.tokenHash, hash(token)))
-      .returning({ userId: apiTokens.userId });
-    return record?.userId;
+      .where(
+        and(
+          eq(apiTokens.workspaceId, resolveWorkspaceId()),
+          eq(apiTokens.tokenHash, hash(token)),
+          or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, sql`now()`)),
+          exists(member),
+        ),
+      )
+      .returning({ userId: apiTokens.userId, scopes: apiTokens.scopes });
+    return record;
   });
 }

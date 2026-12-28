@@ -10,6 +10,9 @@ type Tokens = Awaited<ReturnType<typeof listApiTokens>>;
 
 const day = (date: Date) => new Date(date).toISOString().slice(0, 10);
 
+const select =
+  "mt-1 block rounded-md border border-border bg-card px-3 py-1.5 text-sm";
+
 export function McpCard({ tokens }: { tokens: Tokens }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -39,11 +42,12 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const created = await send(
-      "/api/settings/tokens",
-      "POST",
-      Object.fromEntries(new FormData(form)),
-    );
+    const fields = new FormData(form);
+    const created = await send("/api/settings/tokens", "POST", {
+      name: fields.get("name"),
+      scopes: fields.get("access") === "read" ? ["read"] : ["read", "write"],
+      expiresInDays: Number(fields.get("expiresInDays")) || null,
+    });
     if (!created) return;
     form.reset();
     setFresh(created);
@@ -55,8 +59,8 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
       <p className="mt-2 text-sm text-muted-foreground">
         Let Cursor, Claude Code, or Devin read your accounts, create asks, and
         log milestones as you. Point them at <code>/api/mcp</code> on this
-        workspace with an access token. A token can read every account, so
-        revoke any you no longer use.
+        workspace with an access token. A token can read every account, and a
+        read-only one cannot record anything. Revoke any you no longer use.
       </p>
       <form
         onSubmit={create}
@@ -71,6 +75,22 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
             placeholder="Cursor on my laptop"
             className="mt-1 w-full rounded-md border border-border bg-card px-3 py-1.5 text-sm"
           />
+        </label>
+        <label>
+          Access
+          <select name="access" className={select}>
+            <option value="write">Read and write</option>
+            <option value="read">Read only</option>
+          </select>
+        </label>
+        <label>
+          Expires
+          <select name="expiresInDays" className={select}>
+            <option value="">Never</option>
+            <option value="30">In 30 days</option>
+            <option value="90">In 90 days</option>
+            <option value="365">In 1 year</option>
+          </select>
         </label>
         <button type="submit" disabled={busy} className={contextButton}>
           Create token
@@ -92,6 +112,10 @@ export function McpCard({ tokens }: { tokens: Tokens }) {
                 {item.lastUsedAt
                   ? `last used ${day(item.lastUsedAt)}`
                   : "never used"}
+                ,{" "}
+                {item.scopes.includes("write") ? "read and write" : "read only"}
+                {item.expiresAt &&
+                  `, ${item.expired ? "expired" : "expires"} ${day(item.expiresAt)}`}
               </span>{" "}
               <button
                 type="button"
