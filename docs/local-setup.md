@@ -57,7 +57,7 @@ Migrations apply the checked-in SQL, including [migration 0003](../drizzle/0003_
 npm run dev
 ```
 
-With `DATABASE_URL` configured in `.env`, this starts Next.js and the background worker together.
+With `DATABASE_URL` configured in your shell or a Next.js environment file such as `.env.local`, this starts Next.js and the background worker together.
 
 1. Open [http://localhost:3000/signup](http://localhost:3000/signup) and create the first workspace account with a new email, name, and password of at least 12 characters. Signup closes after the first usable account is created.
 2. Open the [Command Center](http://localhost:3000/). Without a valid session, the workspace redirects to [http://localhost:3000/login](http://localhost:3000/login).

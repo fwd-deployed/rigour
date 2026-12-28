@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { loadEnvConfig } from "@next/env";
 
 const next = spawn(
   process.execPath,
@@ -7,6 +8,7 @@ const next = spawn(
     stdio: "inherit",
   },
 );
+loadEnvConfig(process.cwd(), true);
 const worker = process.env.DATABASE_URL
   ? spawn(process.execPath, ["--import", "tsx", "src/worker-cli.ts"], {
       stdio: "inherit",
