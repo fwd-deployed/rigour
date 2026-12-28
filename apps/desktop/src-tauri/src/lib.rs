@@ -69,13 +69,19 @@ fn start_browser_login(app: State<'_, App>, server: String) -> Result<String, St
 }
 
 async fn finish_pkce_callback(app: &App, callback_url: &str) -> Result<Session, String> {
-    let flow = app
-        .pkce
-        .lock()
-        .unwrap()
-        .take()
-        .ok_or_else(|| "Start browser sign-in from Rigour Live first.".to_owned())?;
-    let code = auth::parse_callback_url(callback_url, &flow.state)?;
+    let (flow, code) = {
+        let mut guard = app.pkce.lock().unwrap();
+        let code = {
+            let pending = guard
+                .as_ref()
+                .ok_or_else(|| "Start browser sign-in from Rigour Live first.".to_owned())?;
+            auth::parse_callback_url(callback_url, &pending.state)?
+        };
+        let flow = guard
+            .take()
+            .ok_or_else(|| "Start browser sign-in from Rigour Live first.".to_owned())?;
+        (flow, code)
+    };
     let session = auth::exchange_code(&flow, &code).await?;
     *app.session.lock().unwrap() = Some(session.clone());
     Ok(session)
@@ -458,5 +464,25 @@ mod tests {
         let plist = include_str!("../Info.plist");
         assert!(plist.contains("<key>CFBundleURLTypes</key>"));
         assert!(plist.contains("<string>rigour</string>"));
+    }
+
+    #[tokio::test]
+    async fn unverified_callback_preserves_pending_pkce_flow() {
+        let app = App::default();
+        let flow = auth::PkceFlow::start("http://localhost:3000").unwrap();
+        let expected_state = flow.state.clone();
+        *app.pkce.lock().unwrap() = Some(flow);
+
+        let Err(err) =
+            finish_pkce_callback(&app, "rigour://auth/callback?code=abc&state=wrong-state").await
+        else {
+            panic!("expected state mismatch error");
+        };
+        assert!(err.contains("did not match"));
+        let remaining = app.pkce.lock().unwrap();
+        assert_eq!(
+            remaining.as_ref().map(|f| f.state.as_str()),
+            Some(expected_state.as_str())
+        );
     }
 }
