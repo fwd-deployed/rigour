@@ -33,6 +33,7 @@ const issueUrl = "https://linear.app/acme/issue/ENG-1";
 const secondIssueUrl = "https://linear.app/acme-secondary/issue/ENG-1";
 const orgA = "linear-org-acme";
 const orgB = "linear-org-other";
+const legacyOrg = "linear-org-legacy";
 
 describe.skipIf(!connectionString)("Workspace-scoped Linear OAuth", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
@@ -180,22 +181,22 @@ describe.skipIf(!connectionString)("Workspace-scoped Linear OAuth", () => {
           access_token: `access-${params.code}`,
           refresh_token: `refresh-${params.code}`,
           expires_in: 3600,
-          scope: "read,write",
+          scope: params.code === "legacy" ? ["read", "write"] : "read,write",
         });
       }
       expect(url.pathname).toBe("/graphql");
       const { query } = JSON.parse(String(init?.body));
       if (query.includes("viewer")) {
         const token = new Headers(init?.headers).get("Authorization");
-        expect(["Bearer access-acme", "Bearer access-other"]).toContain(token);
+        const organizations = new Map([
+          ["Bearer access-acme", orgA],
+          ["Bearer access-other", orgB],
+          ["Bearer access-legacy", legacyOrg],
+        ]);
+        const id = organizations.get(token ?? "");
+        expect(id).toBeDefined();
         return Response.json({
-          data: {
-            viewer: {
-              organization: {
-                id: token === "Bearer access-acme" ? orgA : orgB,
-              },
-            },
-          },
+          data: { viewer: { organization: { id } } },
         });
       }
       if (query.startsWith("mutation"))
@@ -494,5 +495,14 @@ describe.skipIf(!connectionString)("Workspace-scoped Linear OAuth", () => {
       (await disconnectLinear(request(path, acme.cookie), record.id)).status,
     ).toBe(204);
     expect(await connection(orgA)).toBeUndefined();
+  });
+
+  it("connects older Linear apps that return OAuth scopes as an array", async () => {
+    expect(await callback(acme, await start(acme), "legacy")).toBe("connected");
+    expect(await connection(legacyOrg)).toMatchObject({
+      workspaceId: acme.workspaceId,
+      authType: "oauth",
+      scopes: ["read", "write"],
+    });
   });
 });

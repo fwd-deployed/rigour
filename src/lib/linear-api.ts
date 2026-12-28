@@ -22,6 +22,6 @@ export async function exchangeLinearToken(params: Record<string, string>) {
     access_token: string;
     refresh_token?: string;
     expires_in?: number;
-    scope?: string;
+    scope?: string | string[];
   };
 }

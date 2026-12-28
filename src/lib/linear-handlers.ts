@@ -152,6 +152,10 @@ export async function completeLinearOAuth(request: NextRequest) {
     const org = identity?.data?.viewer?.organization;
     if (identity?.errors?.length || typeof org?.id !== "string" || !org.id)
       return finish(request, "error");
+    const grantedScopes =
+      typeof result.scope === "string"
+        ? result.scope.split(/[ ,]+/).filter(Boolean)
+        : result.scope;
     await withWorkspaceDb(auth.user.workspaceId, () =>
       saveConnection({
         provider: "linear",
@@ -162,7 +166,7 @@ export async function completeLinearOAuth(request: NextRequest) {
         tokenExpiresAt: result.expires_in
           ? new Date(Date.now() + result.expires_in * 1000)
           : null,
-        scopes: result.scope?.split(/[ ,]+/).filter(Boolean) ?? scopes,
+        scopes: grantedScopes ?? scopes,
       }),
     );
     return finish(request, "connected");
