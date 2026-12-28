@@ -95,11 +95,14 @@ test("surfaces signup and resend delivery failures", async ({ page }) => {
   await page.getByLabel("Full name").fill(user.name);
   await fillCredentials(page);
   await page.getByRole("button", { name: "Create workspace account" }).click();
-  await expect(page.getByRole("alert")).toContainText(
+  const alert = page
+    .getByRole("region", { name: "Create a Rigour Workspace" })
+    .getByRole("alert");
+  await expect(alert).toContainText(
     "Your account was created, but we couldn’t send the verification email.",
   );
   await page.getByRole("button", { name: "Resend verification email" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
+  await expect(alert).toHaveText(
     "Could not send the verification email. Try again in a minute.",
   );
 });
