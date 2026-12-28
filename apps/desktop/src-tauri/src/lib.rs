@@ -413,7 +413,7 @@ pub fn run() {
                                 }
                                 Err(message) => {
                                     if let Ok(detail) = serde_json::to_string(&message) {
-                                        let _ = window.eval(&format!(
+                                        let _ = window.eval(format!(
                                             "window.dispatchEvent(new CustomEvent('rigour-auth-error', {{ detail: {detail} }}))"
                                         ));
                                     }
