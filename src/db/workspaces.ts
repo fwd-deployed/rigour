@@ -32,6 +32,11 @@ export function resolveWorkspaceId() {
   return id;
 }
 
+/** Runs work outside the current workspace transaction context (e.g. deferred jobs). */
+export function runDetached<T>(fn: () => T): T {
+  return workspace.exit(fn);
+}
+
 export async function getDefaultWorkspaceId(
   db: Pick<RuntimeDb, "select"> | null = getSystemDb(),
 ) {

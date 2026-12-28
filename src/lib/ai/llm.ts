@@ -1,5 +1,14 @@
+import { getCurrentWorkspaceId } from "@/db/workspaces";
+import { isHostedMode } from "../deployment-mode";
+import { getExtensions } from "../extensions/registry";
 import type { AiConfig } from "./config";
-import { baseUrl, postJson } from "./http";
+import {
+  AiQuotaError,
+  AiSecurityError,
+  baseUrl,
+  officialEndpoints,
+  postJson,
+} from "./http";
 
 export type Prompt = { system: string; user: string };
 export type Message = { role: "user" | "assistant"; content: string };
@@ -11,6 +20,7 @@ const timeout = 180_000;
 const maxTokens = 1024;
 
 type FunctionCall = { function: { name: string; arguments: unknown } };
+type UsageCounts = { inputTokens?: number; outputTokens?: number };
 
 function functionCalls(calls: FunctionCall[] | undefined): ToolCall[] {
   return (calls ?? []).map(({ function: { name, arguments: input } }) => {
@@ -46,8 +56,8 @@ function mock({ messages, tools }: Chat) {
 async function request(
   config: AiConfig,
   chat: Chat,
-): Promise<{ text: string; calls: ToolCall[] }> {
-  const { provider, model } = config.llm;
+): Promise<{ text: string; calls: ToolCall[]; usage?: UsageCounts }> {
+  const { provider, model, baseUrl: configuredBaseUrl } = config.llm;
   const { system, tools = [] } = chat;
   const messages = [{ role: "system", content: system }, ...chat.messages];
   const functions = tools.length
@@ -55,10 +65,14 @@ async function request(
     : {};
   if (provider === "mock") return mock(chat);
   if (provider === "ollama") {
-    const { message } = await postJson<{
+    if (isHostedMode())
+      throw new AiSecurityError("Ollama is not available in hosted mode.");
+    const result = await postJson<{
       message: { content: string; tool_calls?: FunctionCall[] };
+      prompt_eval_count?: number;
+      eval_count?: number;
     }>(
-      `${baseUrl(process.env.OLLAMA_BASE_URL, "http://127.0.0.1:11434")}/api/chat`,
+      `${baseUrl(configuredBaseUrl ?? process.env.OLLAMA_BASE_URL, "http://127.0.0.1:11434")}/api/chat`,
       // Ollama's default window can truncate the retrieved sources.
       {
         model,
@@ -71,8 +85,12 @@ async function request(
       timeout,
     );
     return {
-      text: message.content,
-      calls: functionCalls(message.tool_calls),
+      text: result.message.content,
+      calls: functionCalls(result.message.tool_calls),
+      usage: {
+        inputTokens: result.prompt_eval_count,
+        outputTokens: result.eval_count,
+      },
     };
   }
   if (provider === "anthropic") {
@@ -85,8 +103,9 @@ async function request(
         name?: string;
         input?: unknown;
       }[];
+      usage?: { input_tokens?: number; output_tokens?: number };
     }>(
-      "https://api.anthropic.com/v1/messages",
+      `${baseUrl(configuredBaseUrl, officialEndpoints.anthropic)}/v1/messages`,
       {
         model,
         max_tokens: maxTokens,
@@ -112,6 +131,10 @@ async function request(
           ? [{ name: block.name!, input: block.input }]
           : [],
       ),
+      usage: {
+        inputTokens: result.usage?.input_tokens,
+        outputTokens: result.usage?.output_tokens,
+      },
     };
   }
   const key = config.openaiKey();
@@ -120,8 +143,9 @@ async function request(
     choices: {
       message: { content: string | null; tool_calls?: FunctionCall[] };
     }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
   }>(
-    `${baseUrl(process.env.OPENAI_BASE_URL, "https://api.openai.com/v1")}/chat/completions`,
+    `${baseUrl(configuredBaseUrl ?? process.env.OPENAI_BASE_URL, officialEndpoints.openai)}/chat/completions`,
     { model, messages, ...functions },
     { Authorization: `Bearer ${key}` },
     timeout,
@@ -130,11 +154,40 @@ async function request(
   return {
     text: message.content ?? "",
     calls: functionCalls(message.tool_calls),
+    usage: {
+      inputTokens: result.usage?.prompt_tokens,
+      outputTokens: result.usage?.completion_tokens,
+    },
   };
 }
 
 export async function converse(config: AiConfig, chat: Chat) {
-  const { text, calls } = await request(config, chat);
+  const workspaceId = config.workspaceId ?? getCurrentWorkspaceId() ?? "";
+  const ai = getExtensions().ai;
+  const resolved = await ai.resolveConfig(workspaceId, config);
+  const decision = await ai.authorize(workspaceId, "llm");
+  if (!decision.allowed) throw new AiQuotaError(decision.reason);
+
+  const { text, calls, usage } = await request(resolved, chat);
+  try {
+    await ai.recordUsage(workspaceId, {
+      kind: "llm",
+      provider: resolved.llm.provider,
+      model: resolved.llm.model,
+      ...(usage?.inputTokens !== undefined && {
+        inputTokens: usage.inputTokens,
+      }),
+      ...(usage?.outputTokens !== undefined && {
+        outputTokens: usage.outputTokens,
+      }),
+    });
+  } catch (cause) {
+    console.error(
+      "Failed to record LLM usage.",
+      cause instanceof Error ? cause.message : "",
+    );
+  }
+
   const answer = text?.trim() ?? "";
   if (!answer && !calls.length)
     throw new Error("The model returned an empty answer.");

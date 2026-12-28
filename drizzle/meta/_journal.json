@@ -148,6 +148,13 @@
       "when": 1798451011525,
       "tag": "0020_user_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798454851499,
+      "tag": "0021_workspace_ai_settings",
+      "breakpoints": true
     }
   ]
 }
