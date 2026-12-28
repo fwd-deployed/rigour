@@ -13,10 +13,11 @@ import {
 } from "@/lib/calendar/handlers";
 import { countCalendarEvents, syncCalendar } from "@/lib/calendar/store";
 import { getCommandCenter } from "@/lib/command-center";
+import { claimJob, enqueueJob, finishJob } from "@/lib/job-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
 import { sessionCookie } from "./auth-test-fixture";
-import { getDefaultWorkspaceId } from "./workspaces";
+import { getDefaultWorkspaceId, withWorkspaceDb } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -91,6 +92,14 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     const cookie = await sessionCookie(db, user.id);
     expect((await postCalendarSync(request(cookie))).status).toBe(200);
     expect(await countCalendarEvents()).toBeGreaterThan(0);
+    await withWorkspaceDb(workspaceId, (tx) =>
+      enqueueJob(tx, { kind: "calendar_sync" }),
+    );
+    expect((await deleteCalendarSync(request(cookie))).status).toBe(409);
+    const job = (await claimJob(workspaceId))!;
+    expect((await deleteCalendarSync(request(cookie))).status).toBe(409);
+    expect(await countCalendarEvents()).toBeGreaterThan(0);
+    await finishJob(job);
     expect((await deleteCalendarSync(request(cookie))).status).toBe(204);
     expect(await countCalendarEvents()).toBe(0);
     vi.unstubAllEnvs();

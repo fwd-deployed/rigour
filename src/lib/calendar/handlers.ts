@@ -1,4 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { withWorkspaceDb } from "@/db/workspaces";
+import { hasPendingCalendarSync, lockCalendarQueue } from "../job-store";
 import { requireWorkspaceRole } from "../rbac";
 import { activeCalls } from "./active";
 import { clearCalendarEvents, syncCalendar } from "./store";
@@ -11,7 +13,7 @@ function json(body: object, status = 200) {
 
 async function authenticated(
   request: NextRequest,
-  action: () => Promise<Response>,
+  action: (workspaceId: string) => Promise<Response>,
 ) {
   try {
     const auth = await requireWorkspaceRole(request, "member");
@@ -21,7 +23,7 @@ async function authenticated(
       "application/json"
     )
       return json({ error: "Expected a JSON request." }, 415);
-    return await action();
+    return await action(auth.user.workspaceId);
   } catch (cause) {
     console.error(
       "Calendar request failed.",
@@ -36,10 +38,21 @@ export function postCalendarSync(request: NextRequest) {
 }
 
 export function deleteCalendarSync(request: NextRequest) {
-  return authenticated(request, async () => {
-    await clearCalendarEvents();
-    return new NextResponse(null, { status: 204, headers });
-  });
+  return authenticated(request, (workspaceId) =>
+    withWorkspaceDb(workspaceId, async (db) => {
+      await lockCalendarQueue(db);
+      if (await hasPendingCalendarSync(db))
+        return json(
+          {
+            error:
+              "Wait for the calendar sync to finish before removing events.",
+          },
+          409,
+        );
+      await clearCalendarEvents();
+      return new NextResponse(null, { status: 204, headers });
+    }),
+  );
 }
 
 export async function getActiveCalls(request: NextRequest) {

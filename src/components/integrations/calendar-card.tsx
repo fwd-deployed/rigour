@@ -60,19 +60,23 @@ export function CalendarCard({
         initial={health}
         label="Sync calendar"
         canEdit={canEdit}
-      />
-      {canEdit && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={button}
-            disabled={busy || !matched}
-            onClick={clear}
-          >
-            Remove synced events
-          </button>
-        </div>
-      )}
+        disabled={busy}
+      >
+        {(syncing) =>
+          canEdit && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={button}
+                disabled={busy || syncing || !matched}
+                onClick={clear}
+              >
+                Remove synced events
+              </button>
+            </div>
+          )
+        }
+      </SyncControl>
       {message && (
         <p role="status" className="mt-3 text-sm">
           {message}

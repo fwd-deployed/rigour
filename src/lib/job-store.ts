@@ -19,10 +19,32 @@ type JobInput = {
   maxAttempts?: number;
 };
 
+export async function lockCalendarQueue(db: WorkspaceDb) {
+  const key = `calendar-queue:${resolveWorkspaceId()}`;
+  await db.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
+  );
+}
+
+export async function hasPendingCalendarSync(db: WorkspaceDb) {
+  const [job] = await db
+    .select({ id: backgroundJobs.id })
+    .from(backgroundJobs)
+    .where(
+      and(
+        eq(backgroundJobs.kind, "calendar_sync"),
+        inArray(backgroundJobs.state, ["queued", "running"]),
+      ),
+    )
+    .limit(1);
+  return Boolean(job);
+}
+
 export async function enqueueJob(
   db: WorkspaceDb,
   { integrationKey, payload = {}, ...input }: JobInput,
 ) {
+  if (input.kind === "calendar_sync") await lockCalendarQueue(db);
   const workspaceId = resolveWorkspaceId();
   const [job] = await db
     .insert(backgroundJobs)

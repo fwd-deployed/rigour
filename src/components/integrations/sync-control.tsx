@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { SyncHealth } from "@/lib/job-store";
 
 const stateLabel = {
@@ -19,12 +19,16 @@ export function SyncControl({
   label,
   canEdit,
   endpoint,
+  disabled = false,
+  children,
 }: {
   integrationKey: string;
   initial?: SyncHealth;
   label: string;
   canEdit: boolean;
   endpoint?: string;
+  disabled?: boolean;
+  children?: (syncing: boolean) => ReactNode;
 }) {
   const router = useRouter();
   const [polledHealth, setHealth] = useState<SyncHealth>();
@@ -112,7 +116,7 @@ export function SyncControl({
         <button
           type="button"
           className={button}
-          disabled={active || sending}
+          disabled={disabled || active || sending}
           onClick={submit}
         >
           {health?.state === "dead_letter" && !waiting
@@ -120,6 +124,7 @@ export function SyncControl({
             : label}
         </button>
       )}
+      {children?.(active || sending)}
       {error && <p role="alert">{error}</p>}
     </div>
   );
