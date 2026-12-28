@@ -44,6 +44,10 @@ export type OAuthAppConfig = {
   clientSecret?: string;
   /** Verifies the provider's webhooks. */
   signingSecret?: string;
+  /** GitHub App ID, private key (PEM) and URL slug. */
+  appId?: string;
+  privateKey?: string;
+  appSlug?: string;
 };
 
 export interface OAuthConfigProvider {

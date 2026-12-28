@@ -1,7 +1,7 @@
 import type { Extensions, OAuthAppConfig, OAuthProvider } from "./types";
 
 const oauthEnv: Partial<
-  Record<OAuthProvider, Record<keyof OAuthAppConfig, string | undefined>>
+  Record<OAuthProvider, Partial<Record<keyof OAuthAppConfig, string>>>
 > = {
   slack: {
     clientId: "SLACK_CLIENT_ID",
@@ -14,9 +14,12 @@ const oauthEnv: Partial<
     signingSecret: "LINEAR_WEBHOOK_SECRET",
   },
   github: {
-    clientId: undefined,
-    clientSecret: undefined,
+    clientId: "GITHUB_APP_CLIENT_ID",
+    clientSecret: "GITHUB_APP_CLIENT_SECRET",
     signingSecret: "GITHUB_WEBHOOK_SECRET",
+    appId: "GITHUB_APP_ID",
+    privateKey: "GITHUB_APP_PRIVATE_KEY",
+    appSlug: "GITHUB_APP_SLUG",
   },
   google_signin: {
     clientId: "GOOGLE_SIGNIN_CLIENT_ID",

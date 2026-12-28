@@ -284,7 +284,7 @@ Events are not queued durably: if processing fails or the server stops, use **Sy
 
 ## Tracker status sync
 
-Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), an [`IntegrationAdapter`](../src/lib/integration-adapter.ts). An ask is linked by its `external_url`; no connection record or extra table is involved.
+Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), an [`IntegrationAdapter`](../src/lib/integration-adapter.ts). An ask is linked by its `external_url`; no connection record is needed. With a [GitHub App](integrations.md#github), an `integration_connections` row (`provider = 'github'`) records each installation ID: writes and repository indexing are limited to its repositories with tokens minted on demand, webhooks are routed to its workspace, and indexed chunks carry its `connection_id`.
 
 - **Inbound:** `/api/linear/webhook` and `/api/github/webhook` have no session. They verify the provider's HMAC signature (and Linear's one-minute timestamp window), then [`tracker-store.ts`](../src/lib/tracker-store.ts) marks linked asks Done and logs Milestones in one transaction. Only asks that were not already Done change, so redeliveries do nothing.
 - **Outbound:** after `PATCH /api/asks/[id]` changes a status, the adapter pushes it after the response. `TRACKER_SYNC_MODE` selects only the transport: an in-process mock (default) or the real API.

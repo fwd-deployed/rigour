@@ -103,3 +103,48 @@ Google Calendar uses a separate OAuth client from [Google Sign-In](self-hosting.
 Each workspace has its own connection and event cache. Rigour stores access and refresh tokens encrypted and refreshes access automatically. Google refresh tokens for external apps in Testing can expire after seven days; use a published app for ongoing access and follow Google's verification requirements. If access expires or is revoked, select **Reconnect Google Calendar**. **Disconnect Google Calendar** removes the local credentials and synced events; to revoke the provider grant, use your Google Account's third-party access settings.
 
 Without a connection, the default is the demo feed. Set `CALENDAR_SYNC_MODE=live` to require an OAuth connection instead of falling back to the demo, or use `RIGOUR_USE_MOCKS=true` to force the mock adapter. When upgrading from the old `GOOGLE_CALENDAR_ACCESS_TOKEN` setup, remove that variable and connect with OAuth.
+
+## GitHub
+
+A GitHub App lets each Rigour workspace choose which repositories Rigour can reach. Without one, a self-hosted install can keep using a repository webhook and `GITHUB_TOKEN` (see [self-hosting](self-hosting.md#linear-and-github)). Hosted deployments should use the app, because a shared token is not limited to one workspace. The app flow has only been tested against [a mock](../mock-github/app.ts), not GitHub.
+
+### Register the app
+
+At **Settings** > **Developer settings** > **GitHub Apps** > **New GitHub App**, replacing `https://rigour.example.com` with your `APP_URL`:
+
+| Setting                                                | Value                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------- |
+| Callback URL                                           | `https://rigour.example.com/api/github/app/callback`  |
+| Request user authorization (OAuth) during installation | On (required: it proves who owns the installation)    |
+| Webhook URL                                            | `https://rigour.example.com/api/github/webhook`       |
+| Webhook secret                                         | A random value, also set as `GITHUB_WEBHOOK_SECRET`   |
+| Subscribe to events                                    | **Pull request**                                      |
+| Where can this GitHub App be installed?                | **Any account**, to connect accounts other than yours |
+
+GitHub always sends the `installation` and `installation_repositories` events to an app.
+
+### Permissions
+
+| Permission                | Access         | Used for                                                     |
+| ------------------------- | -------------- | ------------------------------------------------------------ |
+| Repository: Metadata      | Read-only      | Required by GitHub.                                          |
+| Repository: Contents      | Read-only      | Indexing READMEs and `docs/` Markdown.                       |
+| Repository: Issues        | Read and write | Commenting ask status on issues.                             |
+| Repository: Pull requests | Read and write | Commenting ask status, and pull request webhooks.            |
+| Organization: Members     | Read-only      | Checking that the installer is an owner of the organization. |
+
+### Credentials
+
+Generate a private key and a client secret, then set `GITHUB_APP_ID`, `GITHUB_APP_SLUG` (the last part of the app's `github.com/apps/…` URL), `GITHUB_APP_PRIVATE_KEY` (the PEM on one line, with `\n` for line breaks), `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET`, and `INTEGRATION_ENCRYPTION_KEY`. Rigour reads the app's credentials through the [`oauth` extension hook](extensions.md). To write to and index GitHub, also set `TRACKER_SYNC_MODE=live` and `CONTEXT_INDEX_MODE=live`; the default mock modes send nothing to GitHub.
+
+### Connecting a workspace
+
+On the **Integrations** page, a workspace admin selects **Install GitHub App** and chooses the repositories. Rigour links the installation only if the GitHub user who authorizes it owns the account: the user themselves, or an owner of the organization. An installation can be linked to one Rigour workspace. If the app is already installed on the account, uninstall it on GitHub and install it from Rigour.
+
+With the app configured:
+
+- Status comments and repository indexing reach only repositories installed for the workspace, including public ones, using a one-hour token limited to that repository. `GITHUB_TOKEN` is not used.
+- A merged pull request completes asks only in the workspace that owns the installation. In self-hosted mode, existing repository webhooks with the same secret keep working; in hosted mode they are ignored.
+- Uninstalling the app, removing a repository from it, or selecting **Disconnect** deletes what was indexed through it. Disconnecting does not uninstall the app on GitHub.
+
+Choose repositories that everyone in the workspace may read: any member can add an installed repository as a context source.

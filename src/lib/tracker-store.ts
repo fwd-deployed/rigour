@@ -39,14 +39,18 @@ export async function completeLinkedAsks(
   adapter: TrackerAdapter,
   item: CompletedItem | null,
   deliveryId: string,
-  workspaceId?: string,
+  /** The workspace that the delivery's connection or installation belongs to. */
+  scope?: {
+    workspaceId: string;
+    /** Applied once per delivery, in the same transaction that records it. */
+    revokeAccess?: () => Promise<void>;
+  },
 ) {
   const complete = async (db: WorkspaceDb) => {
-    if (
-      !(await recordWebhookDelivery(db, adapter.provider, deliveryId)) ||
-      !item
-    )
+    if (!(await recordWebhookDelivery(db, adapter.provider, deliveryId)))
       return 0;
+    await scope?.revokeAccess?.();
+    if (!item) return 0;
     const ids = (await matchingAsks(db, adapter, item.key)).map(({ id }) => id);
     if (!ids.length) return 0;
     // Only asks that change here get a milestone, so redeliveries are no-ops.
@@ -96,7 +100,7 @@ export async function completeLinkedAsks(
     return completed.length;
   };
 
-  if (workspaceId) return withWorkspaceDb(workspaceId, complete);
+  if (scope) return withWorkspaceDb(scope.workspaceId, complete);
 
   if (
     getCurrentWorkspaceId() ||
