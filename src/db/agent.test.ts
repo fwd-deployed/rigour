@@ -9,9 +9,9 @@ import { getAgentScope, postAgentMessage } from "@/lib/agent/handlers";
 import { toDrafts, wantsDraft } from "@/lib/agent/drafts";
 import { postActivity } from "@/lib/activity-handlers";
 import { postAsk } from "@/lib/ask-handlers";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
@@ -19,7 +19,6 @@ const connectionString = process.env.DATABASE_URL;
 
 describe.skipIf(!connectionString)("Context agent", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
-  const secret = "s".repeat(64);
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -38,7 +37,6 @@ describe.skipIf(!connectionString)("Context agent", () => {
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("LLM_PROVIDER", "mock");
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: accountId }] = await db
@@ -62,7 +60,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          cookie: `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`,
+          cookie: await sessionCookie(db, user.id),
         }),
       },
       body: body && JSON.stringify(body),

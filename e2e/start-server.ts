@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
@@ -7,6 +8,8 @@ import { createSlackMock } from "../mock-slack/server";
 import * as schema from "../src/db/schema";
 import { seedDatabase } from "../src/db/seed";
 import { formerMemberToken, otherWorkspaceMarker } from "./mcp-fixtures";
+
+const verificationLog = "test-results/hosted-verification.log";
 
 /** A second workspace with a same-named account, and a removed member's token. */
 async function seedMcpIsolation(db: ReturnType<typeof drizzle<typeof schema>>) {
@@ -50,6 +53,9 @@ async function seedMcpIsolation(db: ReturnType<typeof drizzle<typeof schema>>) {
 }
 
 async function main() {
+  const hosted = process.argv.includes("--hosted");
+  const port = hosted ? 3024 : 3022;
+  const origin = `http://127.0.0.1:${port}`;
   const connectionString = process.env.E2E_DATABASE_URL;
   if (!connectionString) {
     throw new Error(
@@ -64,7 +70,7 @@ async function main() {
   let server: ChildProcess | undefined;
   const signingSecret = randomBytes(32).toString("hex");
   const slack = createSlackMock({
-    appUrl: "http://127.0.0.1:3022",
+    appUrl: origin,
     signingSecret,
   });
   let stopping = false;
@@ -84,17 +90,23 @@ async function main() {
     try {
       const db = drizzle(pool, { schema });
       await migrate(db, { migrationsFolder: "drizzle" });
-      await seedDatabase(db);
-      await seedMcpIsolation(db);
+      if (!hosted) {
+        await seedDatabase(db);
+        await seedMcpIsolation(db);
+      }
     } finally {
       await pool.end();
     }
 
     if (stopping) return;
-    await new Promise<void>((resolve, reject) => {
-      slack.once("error", reject);
-      slack.listen(3023, "127.0.0.1", resolve);
-    });
+    if (hosted) {
+      mkdirSync("test-results", { recursive: true });
+      rmSync(verificationLog, { force: true });
+    } else
+      await new Promise<void>((resolve, reject) => {
+        slack.once("error", reject);
+        slack.listen(3023, "127.0.0.1", resolve);
+      });
     const exitCode = await new Promise<number | null>((resolve, reject) => {
       server = spawn(
         process.execPath,
@@ -104,17 +116,17 @@ async function main() {
           "--hostname",
           "127.0.0.1",
           "--port",
-          "3022",
+          String(port),
         ],
         {
-          stdio: "inherit",
+          stdio: hosted ? ["inherit", "pipe", "inherit"] : "inherit",
           env: {
             ...process.env,
             DATABASE_URL: url.href,
             DATABASE_MIGRATION_URL: url.href,
-            RIGOUR_DEPLOYMENT_MODE: "self_hosted",
-            SESSION_SECRET: randomBytes(32).toString("hex"),
-            APP_URL: "http://127.0.0.1:3022",
+            RIGOUR_DEPLOYMENT_MODE: hosted ? "hosted" : "self_hosted",
+            EMAIL_PROVIDER: "console",
+            APP_URL: origin,
             LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",
             GITHUB_WEBHOOK_SECRET: "e2e-github-secret",
             TRACKER_SYNC_MODE: "mock",
@@ -133,6 +145,10 @@ async function main() {
           },
         },
       );
+      if (hosted)
+        server.stdout?.on("data", (chunk: Buffer) => {
+          appendFileSync(verificationLog, chunk);
+        });
       server.once("error", reject);
       server.once("close", resolve);
     });

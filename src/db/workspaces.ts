@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { eq, sql } from "drizzle-orm";
+import { isHostedMode } from "@/lib/deployment-mode";
 import { getDb, getSystemDb } from "./index";
 import { workspaces } from "./schema";
 
@@ -77,6 +78,11 @@ export async function withActiveWorkspaceDb<T>(
 ): Promise<T> {
   const current = activeWorkspace();
   if (current) return fn(current.db);
+  if (isHostedMode()) {
+    const { currentUser } = await import("@/lib/session");
+    const user = await currentUser();
+    if (user) return withWorkspaceDb(user.workspaceId, fn);
+  }
   if ((process.env.RIGOUR_DEPLOYMENT_MODE ?? "self_hosted") !== "self_hosted")
     throw new Error("A workspace database context is required in hosted mode.");
   return withWorkspaceDb(await getDefaultWorkspaceId(), fn);

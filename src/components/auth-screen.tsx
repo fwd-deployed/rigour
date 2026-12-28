@@ -23,9 +23,11 @@ const focus = [
 ];
 
 export function AuthScreen({
+  hosted,
   mode,
   signupOpen,
 }: {
+  hosted: boolean;
   mode: "login" | "signup";
   signupOpen: boolean;
 }) {
@@ -42,14 +44,22 @@ export function AuthScreen({
               id="auth-title"
               className="font-display text-4xl font-semibold sm:text-5xl"
             >
-              {signup ? "Set Up Rigour" : "Sign In to Rigour"}
+              {signup
+                ? hosted
+                  ? "Create a Rigour Workspace"
+                  : "Set Up Rigour"
+                : "Sign In to Rigour"}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               {signup
-                ? "Create the first sign-in account for this workspace."
+                ? hosted
+                  ? "Create a workspace and verify your email to get started."
+                  : "Create the first sign-in account for this workspace."
                 : "Sign in to your Forward Deployed Engineering workspace."}
             </p>
-            {(!signup || signupOpen) && <AuthForm mode={mode} />}
+            {(!signup || signupOpen) && (
+              <AuthForm hosted={hosted} mode={mode} />
+            )}
             {signup && !signupOpen && (
               <p className="mt-5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
                 Signup is closed or the workspace database is unavailable.
@@ -68,12 +78,12 @@ export function AuthScreen({
                 </>
               ) : signupOpen ? (
                 <>
-                  Setting up Rigour?{" "}
+                  {hosted ? "New to Rigour?" : "Setting up Rigour?"}{" "}
                   <Link
                     className="font-semibold text-link underline underline-offset-4"
                     href="/signup"
                   >
-                    Create the first account
+                    {hosted ? "Create a workspace" : "Create the first account"}
                   </Link>
                 </>
               ) : (

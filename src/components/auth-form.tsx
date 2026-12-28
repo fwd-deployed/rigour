@@ -3,10 +3,18 @@
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({
+  hosted,
+  mode,
+}: {
+  hosted: boolean;
+  mode: "login" | "signup";
+}) {
   const signup = mode === "signup";
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [resendMessage, setResendMessage] = useState("");
   const inputClass =
     "mt-1.5 w-full rounded-lg border border-input bg-card px-3 py-2.5 text-sm shadow-xs placeholder:text-muted-foreground/70";
 
@@ -21,17 +29,97 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(Object.fromEntries(data)),
       });
-      if (response.ok) {
+      const result = (await response.json()) as {
+        error?: string;
+        verificationRequired?: boolean;
+        verificationEmailSent?: boolean;
+      };
+      if (
+        hosted &&
+        (result.verificationRequired || (!signup && response.status === 403))
+      ) {
+        setVerificationEmail(String(data.get("email")));
+        if (result.verificationEmailSent === false)
+          setError(
+            "Your account was created, but we couldn’t send the verification email. Wait a minute, then request a new link.",
+          );
+      } else if (response.ok) {
         window.location.replace("/");
         return;
+      } else {
+        setError(result.error ?? "Could not continue. Try again.");
       }
-      const result = (await response.json()) as { error?: string };
-      setError(result.error ?? "Could not continue. Try again.");
     } catch {
       setError("Could not reach the workspace. Try again.");
     }
     setWorking(false);
   }
+
+  async function resend() {
+    setWorking(true);
+    setError("");
+    setResendMessage("");
+    try {
+      const response = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: verificationEmail }),
+      });
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(
+          result.error ?? "Could not resend the verification email. Try again.",
+        );
+        return;
+      }
+      setResendMessage(
+        "If this address needs verification and a link hasn’t been sent in the last minute, we’ll send a new link.",
+      );
+    } catch {
+      setError("Could not resend the verification email. Try again.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  if (verificationEmail)
+    return (
+      <div className="mt-7 space-y-4 rounded-lg border border-border bg-muted p-4 text-sm">
+        <h2 className="text-lg font-semibold">Check your email</h2>
+        <p>
+          Verify {verificationEmail} before signing in. Check your spam folder
+          if you don’t see the link.
+        </p>
+        <button
+          type="button"
+          onClick={resend}
+          disabled={working}
+          className="font-semibold text-link underline underline-offset-4 disabled:opacity-60"
+        >
+          Resend verification email
+        </button>
+        {resendMessage && <p role="status">{resendMessage}</p>}
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
+        {!signup && (
+          <button
+            type="button"
+            className="block font-semibold text-link underline underline-offset-4"
+            onClick={() => {
+              setVerificationEmail("");
+              setResendMessage("");
+              setError("");
+            }}
+            disabled={working}
+          >
+            Back to sign in
+          </button>
+        )}
+      </div>
+    );
 
   return (
     <form method="post" onSubmit={submit} className="mt-7 space-y-4">
@@ -44,6 +132,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             autoComplete="name"
             placeholder="Alex Rivera"
             required
+            maxLength={100}
+          />
+        </label>
+      )}
+      {signup && hosted && (
+        <label className="block text-sm font-medium">
+          Workspace name (optional)
+          <input
+            className={inputClass}
+            name="workspaceName"
+            autoComplete="organization"
             maxLength={100}
           />
         </label>

@@ -53,6 +53,8 @@ beforeEach(() => {
     id: fdeOwnerId,
     name: "Maya",
     email: "maya@rigour.example",
+    workspaceId: "test-workspace",
+    emailVerifiedAt: null,
   });
 });
 

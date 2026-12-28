@@ -6,7 +6,13 @@ import { resolveSession } from "./session";
 
 vi.mock("./session");
 
-const user = { id: "user", name: "User", email: "user@example.com" };
+const user = {
+  id: "user",
+  name: "User",
+  email: "user@example.com",
+  workspaceId: "test-workspace",
+  emailVerifiedAt: null,
+};
 const results = {
   accounts: [],
   useCases: [],

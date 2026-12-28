@@ -5,7 +5,6 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import {
   getAccountContext,
   postContextIndex,
@@ -22,6 +21,7 @@ import { searchContext } from "@/lib/context-search";
 import { deleteDeployment } from "@/lib/deployment-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -153,9 +153,8 @@ describe.skipIf(!connectionString)("Context indexing", () => {
   });
 
   it("requires a session and validates sources", async () => {
-    vi.stubEnv("SESSION_SECRET", "s".repeat(32));
     const [user] = await db.select().from(schema.users);
-    const cookie = `${SESSION_COOKIE}=${createSessionToken(user.id, "s".repeat(32))}`;
+    const cookie = await sessionCookie(db, user.id);
     const context = { params: Promise.resolve({ id: accountId }) };
     const request = (body?: object, session = cookie, q = "region") =>
       new NextRequest(`http://localhost/api?q=${q}`, {

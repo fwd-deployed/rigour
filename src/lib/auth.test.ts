@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  createSessionToken,
+  createOpaqueToken,
+  hashOpaqueToken,
   hashPassword,
-  readSessionToken,
-  SESSION_TTL,
+  isOpaqueToken,
   verifyPassword,
 } from "./auth";
-
-const id = "7269676f-7572-4000-8000-000000000001";
-const secret = "test-only session key with 32 bytes";
-const now = Date.UTC(2026, 7, 1);
 
 describe("password hashes", () => {
   it("uses a unique 16-byte salt and verifies the password", async () => {
@@ -32,30 +28,22 @@ describe("password hashes", () => {
   });
 });
 
-describe("session tokens", () => {
-  it("allows a valid session until it expires", () => {
-    const token = createSessionToken(id, secret, now);
-    expect(readSessionToken(token, secret, now)).toBe(id);
-    expect(readSessionToken(token, secret, now + SESSION_TTL * 1000 - 1)).toBe(
-      id,
+describe("opaque tokens", () => {
+  it("generates unique 32-byte tokens and stores a stable SHA-256 digest", () => {
+    const token = createOpaqueToken();
+    expect(Buffer.from(token, "base64url")).toHaveLength(32);
+    expect(isOpaqueToken(token)).toBe(true);
+    expect(createOpaqueToken()).not.toBe(token);
+    expect(hashOpaqueToken(token)).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashOpaqueToken(token)).toBe(hashOpaqueToken(token));
+    expect(hashOpaqueToken("abc")).toBe(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
-    expect(
-      readSessionToken(token, secret, now + SESSION_TTL * 1000),
-    ).toBeNull();
   });
 
-  it("rejects invalid, tampered or incorrectly signed tokens", () => {
-    const token = createSessionToken(id, secret, now);
-    const tampered = (token[0] === "a" ? "b" : "a") + token.slice(1);
-    expect(readSessionToken(tampered, secret, now)).toBeNull();
-    expect(readSessionToken(token, "other key", now)).toBeNull();
-    expect(readSessionToken("", secret, now)).toBeNull();
-    expect(
-      readSessionToken(
-        createSessionToken("not-an-id", secret, now),
-        secret,
-        now,
-      ),
-    ).toBeNull();
+  it("rejects empty, malformed, and legacy signed tokens", () => {
+    expect(isOpaqueToken("")).toBe(false);
+    expect(isOpaqueToken("!".repeat(43))).toBe(false);
+    expect(isOpaqueToken(`payload.${createOpaqueToken()}`)).toBe(false);
   });
 });

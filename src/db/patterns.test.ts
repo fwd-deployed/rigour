@@ -6,11 +6,11 @@ import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as embeddings from "@/lib/ai/embeddings";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { cluster, group } from "@/lib/patterns/cluster";
 import { getPatterns, postPatterns } from "@/lib/patterns/handlers";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
@@ -66,7 +66,6 @@ describe("Pattern grouping", () => {
 
 describe.skipIf(!connectionString)("Cross-account patterns", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
-  const secret = "s".repeat(64);
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -84,7 +83,6 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
   }, 15000);
 
@@ -103,7 +101,7 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
         method,
         headers: {
           "Content-Type": "application/json",
-          Cookie: `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`,
+          Cookie: await sessionCookie(db, user.id),
         },
         body: method === "GET" ? undefined : "{}",
       }),

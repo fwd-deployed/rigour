@@ -127,6 +127,13 @@
       "when": 1798446243612,
       "tag": "0017_scoped_tokens_hnsw",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798447334450,
+      "tag": "0018_sessions_and_email_verification",
+      "breakpoints": true
     }
   ]
 }

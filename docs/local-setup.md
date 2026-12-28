@@ -22,7 +22,7 @@ cp .env.example .env
 
 Run the remaining commands from the repository root. Copy [`.env.example`](../.env.example) only on first setup so you don't overwrite local settings. Its `DATABASE_URL` points to the Compose database on `localhost:5432`. The example credentials are for local development only. Keep `.env` out of Git.
 
-Leave `SESSION_SECRET` blank for local development and Rigour generates a process-local secret. Restarting the server invalidates those sessions. To retain sessions across restarts, set a unique random secret of at least 32 bytes, for example with the output of `openssl rand -hex 32`.
+Sessions are stored in PostgreSQL, survive app restarts, and expire after seven days. Upgrading from signed session cookies requires signing in again; `SESSION_SECRET` is no longer used.
 
 ## 2. Start PostgreSQL
 
@@ -69,9 +69,19 @@ npm run dev
 
 A connected status confirms **connectivity only**. It does not confirm migrations ran or demo data is present.
 
-If you run the production build, set a unique random `SESSION_SECRET` of at least 32 bytes outside Git; the development fallback is not available in production. Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team.
+Serve production over HTTPS through a trusted reverse proxy that sets `X-Forwarded-Proto` and restricts access to the intended team when self-hosting.
 
 Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) before storing integration tokens. Connecting Slack needs it; see [Slack setup](self-hosting.md#slack).
+
+### Hosted signup and verification email
+
+Set `RIGOUR_DEPLOYMENT_MODE=hosted` to allow public signup. Each signup creates a workspace, and the owner verifies their email before they can sign in. Set `APP_URL` to your public HTTPS origin in production so verification links use the configured host. Verification links expire after 24 hours; users can request another from signup or after attempting to sign in, at most once per minute. In hosted production, set `EMAIL_PROVIDER` explicitly, preferably to `resend` or `smtp`.
+
+| `EMAIL_PROVIDER`    | Configuration                                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `console` (default) | Prints email text and verification links to the server console. Use only for local development.                                                                                                     |
+| `resend`            | Set `RESEND_API_KEY` and `EMAIL_FROM` to a sender authorized by Resend.                                                                                                                             |
+| `smtp`              | Set `EMAIL_FROM`, `SMTP_HOST` and optionally `SMTP_PORT` (default 587; 465 uses implicit TLS, all other ports require STARTTLS). Set both `SMTP_USER` and `SMTP_PASS` if your relay requires login. |
 
 ### Mock Slack
 
@@ -187,4 +197,4 @@ docker compose up -d postgres
 - **Not configured:** Check that `.env` is at the repository root and contains `DATABASE_URL`, then restart Next.js.
 - **Unavailable / HTTP 503:** Check `docker compose ps postgres` and `docker compose logs postgres`. Verify the host, port, database name, and credentials in `DATABASE_URL`, including any value exported in your shell that could override `.env`.
 - **Connected but seed fails:** Make sure `npm run db:migrate` succeeded against the same database. If demo fixtures conflict with local data, use a clean local database rather than deleting records you need.
-- **Signup is unavailable:** If an account already exists, use `/login`. For a fresh database, confirm that migrations succeeded and that `SESSION_SECRET` is either empty in development or at least 32 bytes when set.
+- **Signup is unavailable:** In self-hosted mode, if an account already exists, use `/login`. For a fresh database, confirm that migrations succeeded.

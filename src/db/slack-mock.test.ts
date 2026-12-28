@@ -9,7 +9,6 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { saveConnection } from "@/lib/integration-store";
 import { slackApi } from "@/lib/slack-api";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import {
   finishSlackOAuth,
   postSlackEvent,
@@ -21,6 +20,7 @@ import { botToken, teamId } from "../../mock-slack/fixtures";
 import { createSlackMock } from "../../mock-slack/server";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
@@ -178,13 +178,11 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
   });
 
   it("keeps OAuth on the host the browser used when APP_URL is unset", async () => {
-    const secret = "s".repeat(64);
     vi.stubEnv("APP_URL", "");
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("SLACK_CLIENT_ID", "mock-client");
     vi.stubEnv("SLACK_CLIENT_SECRET", "mock-secret");
     const [user] = await db.select().from(schema.users);
-    const session = `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`;
+    const session = await sessionCookie(db, user.id);
     // Next.js reports its own hostname in the URL, whatever the browser used.
     const browser = (path: string, cookie = session) =>
       new NextRequest(`http://localhost:3000${path}`, {
