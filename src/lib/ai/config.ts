@@ -193,16 +193,6 @@ export async function aiConfig() {
 
   // In hosted mode, ignore legacy Ollama or custom base URL values on read so
   // /integrations can still load and let admins update migrated settings.
-  const customWorkspaceAnthropicUrl =
-    rawSaved?.llmProvider === "anthropic" &&
-    isCustomWorkspaceUrl(rawSaved.llmBaseUrl, officialEndpoints.anthropic);
-  const customWorkspaceOpenaiUrl =
-    rawSaved?.llmProvider === "openai" &&
-    isCustomWorkspaceUrl(rawSaved.llmBaseUrl, officialEndpoints.openai);
-  const customWorkspaceEmbeddingsUrl =
-    rawSaved?.embeddingsProvider === "openai" &&
-    isCustomWorkspaceUrl(rawSaved.embeddingsBaseUrl, officialEndpoints.openai);
-
   const legacyOllamaLlm =
     rawSaved?.llmProvider === "ollama" ||
     (rawSaved?.mode === "ollama" && !rawSaved.llmProvider);
@@ -306,6 +296,19 @@ export async function aiConfig() {
         ? process.env.EMBEDDINGS_BASE_URL || process.env.OPENAI_BASE_URL
         : undefined) ||
     undefined;
+
+  const customWorkspaceAnthropicUrl =
+    !legacyOllamaLlm &&
+    llm.provider === "anthropic" &&
+    isCustomWorkspaceUrl(rawSaved?.llmBaseUrl, officialEndpoints.anthropic);
+  const customWorkspaceOpenaiUrl =
+    !legacyOllamaLlm &&
+    llm.provider === "openai" &&
+    isCustomWorkspaceUrl(rawSaved?.llmBaseUrl, officialEndpoints.openai);
+  const customWorkspaceEmbeddingsUrl =
+    !legacyOllamaEmbeddings &&
+    embeddings.provider === "openai" &&
+    isCustomWorkspaceUrl(rawSaved?.embeddingsBaseUrl, officialEndpoints.openai);
 
   return {
     workspaceId,
