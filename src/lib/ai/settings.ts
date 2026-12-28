@@ -144,7 +144,7 @@ function key(value: unknown, workspaceId: string, name: string) {
     return encryptToken(secret, `ai:${workspaceId}:${name}`);
   } catch {
     throw new SettingsError(
-      "Set INTEGRATION_ENCRYPTION_KEY to store API keys, or set the key in the environment.",
+      "Configure INTEGRATION_ENCRYPTION_KEYS or INTEGRATION_ENCRYPTION_KEY to store API keys, or set the API key in the environment.",
     );
   }
 }

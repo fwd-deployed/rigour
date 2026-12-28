@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decryptToken, encryptToken } from "./token-encryption";
+import {
+  decryptToken,
+  encryptToken,
+  getTokenKeyId,
+  reencryptToken,
+} from "./token-encryption";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -32,4 +37,38 @@ describe("integration token encryption", () => {
       );
     }
   });
+});
+
+it("reads legacy ciphertext and rotates it to the selected keyring key", () => {
+  vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "ab".repeat(32));
+  const legacy = encryptToken("secret-token", "slack");
+  expect(getTokenKeyId(legacy)).toBeNull();
+  vi.stubEnv(
+    "INTEGRATION_ENCRYPTION_KEYS",
+    `old:${"ab".repeat(32)},new:${"cd".repeat(32)}`,
+  );
+  const old = encryptToken("secret-token", "slack");
+  expect(getTokenKeyId(old)).toBe("old");
+  expect(decryptToken(legacy, "slack")).toBe("secret-token");
+  vi.stubEnv("INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID", "new");
+  for (const value of [old, legacy]) {
+    const rotated = reencryptToken(value, "slack");
+    expect(rotated.split(":")).toHaveLength(5);
+    expect(getTokenKeyId(rotated)).toBe("new");
+    expect(decryptToken(rotated, "slack")).toBe("secret-token");
+    expect(() => decryptToken(rotated, "linear")).toThrow();
+  }
+  vi.stubEnv("INTEGRATION_ENCRYPTION_KEYS", `new:${"cd".repeat(32)}`);
+  expect(() => decryptToken(old, "slack")).toThrow("not in the keyring");
+  vi.unstubAllEnvs();
+});
+
+it("rejects an unknown active key and duplicate key IDs", () => {
+  const entry = `known:${"ab".repeat(32)}`;
+  vi.stubEnv("INTEGRATION_ENCRYPTION_KEYS", entry);
+  vi.stubEnv("INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID", "unknown");
+  expect(() => encryptToken("", "test")).toThrow("ACTIVE_KEY_ID");
+  vi.stubEnv("INTEGRATION_ENCRYPTION_KEYS", `${entry},${entry}`);
+  expect(() => encryptToken("", "test")).toThrow("unique key IDs");
+  vi.unstubAllEnvs();
 });

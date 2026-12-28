@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { withWorkspaceDb } from "@/db/workspaces";
+import { recordAuditEvent } from "./audit";
 import { isHostedMode } from "./deployment-mode";
 import { getExtensions } from "./extensions/registry";
 import {
@@ -45,8 +46,16 @@ function revokeAccess(
   return withWorkspaceDb(workspaceId, async () => {
     if (event === "installation" && action === "deleted") {
       for (const installation of await listInstallations())
-        if (installation.installationId === installationId)
-          await removeInstallation(installation.id);
+        if (
+          installation.installationId === installationId &&
+          (await removeInstallation(installation.id))
+        )
+          await recordAuditEvent({
+            action: "integration.disconnected",
+            workspaceId,
+            target: installation.id,
+            metadata: { provider: "github" },
+          });
     } else if (event === "installation_repositories")
       await removeRepositoryChunks(
         installationId,

@@ -50,6 +50,7 @@ describe.skipIf(!connectionString)("Google sign-in", () => {
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
     vi.spyOn(pools, "getSystemDb").mockReturnValue(db);
+    vi.spyOn(pools, "getDb").mockReturnValue(db);
     await new Promise<void>((resolve) => mock.listen(0, "127.0.0.1", resolve));
   }, 15000);
 

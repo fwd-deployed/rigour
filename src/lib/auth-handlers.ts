@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAuditEvent } from "./audit";
 import {
   DISABLED_PASSWORD_HASH,
   hashPassword,
@@ -22,6 +23,7 @@ import {
 import { isHostedMode } from "./deployment-mode";
 import { sendPasswordResetEmail, sendVerificationEmail } from "./email";
 import { resolveSession } from "./session";
+import { checkRateLimit, rateLimitResponse } from "./rate-limit";
 
 function json(body: object, status = 200) {
   return NextResponse.json(body, {
@@ -182,6 +184,11 @@ export async function signup(request: NextRequest) {
         workspaceName || input.name,
       );
       if (!result) return error("This email is already in use.", 409);
+      await recordAuditEvent({
+        action: "auth.signup",
+        workspaceId: result.workspace.id,
+        actorId: result.user.id,
+      });
       const verificationEmailSent = await deliverVerification(
         request,
         result.user,
@@ -209,6 +216,11 @@ export async function signup(request: NextRequest) {
         "Workspace signup is closed or this email is already in use.",
         409,
       );
+    await recordAuditEvent({
+      action: "auth.signup",
+      workspaceId: result.workspaceId,
+      actorId: result.user.id,
+    });
     return authenticated(request, result.user, result.token, 201);
   } catch {
     return unavailable();
@@ -219,17 +231,37 @@ export async function login(request: NextRequest) {
   const input = await credentials(request);
   if (input instanceof Response) return input;
 
+  const accountLimit = checkRateLimit("auth/login:account", input.email, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (!accountLimit.allowed) return rateLimitResponse(accountLimit);
+
   try {
     const user = await findUserForLogin(input.email);
     const verified = await verifyPassword(
       input.password,
       user?.passwordHash ?? DISABLED_PASSWORD_HASH,
     );
-    if (!user || !verified) return unauthorized();
-    if (isHostedMode() && !user.emailVerifiedAt)
+    if (!user || !verified) {
+      await recordAuditEvent({ action: "auth.login_failed" });
+      return unauthorized();
+    }
+    if (isHostedMode() && !user.emailVerifiedAt) {
+      await recordAuditEvent({ action: "auth.login_failed" });
       return error("Verify your email address before signing in.", 403);
+    }
     const token = await createSession(user.id, user.passwordHash);
-    if (!token) return unauthorized();
+    if (!token) {
+      await recordAuditEvent({ action: "auth.login_failed" });
+      return unauthorized();
+    }
+    const session = await resolveSession(token);
+    await recordAuditEvent({
+      action: "auth.login",
+      workspaceId: session?.workspaceId,
+      actorId: user.id,
+    });
     return authenticated(
       request,
       { id: user.id, email: user.email, name: user.name },
@@ -244,7 +276,8 @@ export async function logout(request: NextRequest) {
   if (!expectsJson(request)) return error("Expected a JSON request.", 415);
   try {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
-    if (token) await revokeSessionByToken(token);
+    const session = token && (await revokeSessionByToken(token));
+    if (session) await recordAuditEvent({ ...session, action: "auth.logout" });
     const response = new NextResponse(null, {
       status: 204,
       headers: { "Cache-Control": "no-store" },

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { recordAuditEvent } from "./audit";
 import { createOpaqueToken, SESSION_COOKIE, SESSION_TTL } from "./auth";
 import { cookieOptions, publicUrl } from "./auth-handlers";
 import {
@@ -12,6 +13,7 @@ import {
   exchangeCode,
   googleSignInConfig,
 } from "./google-oidc";
+import { resolveSession } from "./session";
 
 const GOOGLE_FLOW_COOKIE = "rigour_google_flow";
 
@@ -90,7 +92,20 @@ export async function googleCallback(request: NextRequest) {
       verifier,
     });
     const result = await signInWithGoogle(profile);
-    if ("error" in result) return failure(request, result.error);
+    if ("error" in result) {
+      await recordAuditEvent({
+        action: "auth.login_failed",
+        metadata: { provider: "google" },
+      });
+      return failure(request, result.error);
+    }
+    const session = await resolveSession(result.token);
+    await recordAuditEvent({
+      action: "auth.login",
+      workspaceId: session?.workspaceId,
+      actorId: session?.id,
+      metadata: { provider: "google" },
+    });
     const desktopFlow = parseDesktopFlowCookie(
       request.cookies.get(DESKTOP_FLOW_COOKIE)?.value,
     );

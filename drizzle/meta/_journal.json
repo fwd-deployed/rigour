@@ -176,6 +176,13 @@
       "when": 1798463000000,
       "tag": "0024_desktop_auth_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798463100000,
+      "tag": "0025_audit_logs",
+      "breakpoints": true
     }
   ]
 }

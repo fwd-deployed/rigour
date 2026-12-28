@@ -1,3 +1,6 @@
+import { getDb } from "@/db";
+import { auditLogs } from "@/db/schema";
+import { withWorkspaceDb } from "@/db/workspaces";
 import type { Extensions, OAuthAppConfig, OAuthProvider } from "./types";
 
 const oauthEnv: Partial<
@@ -67,12 +70,21 @@ export const defaultExtensions: Readonly<Extensions> = {
           ...event,
         }),
       );
+      const { workspaceId, actorId, action, target, metadata } = event;
+      if (workspaceId && getDb()) {
+        await withWorkspaceDb(workspaceId, async (db) => {
+          await db
+            .insert(auditLogs)
+            .values({ workspaceId, actorId, action, target, metadata });
+        });
+      }
     },
   },
   settingsNav: {
     items: async () => [
       { label: "Integrations", href: "/integrations" },
       { label: "Team", href: "/settings/team" },
+      { label: "Audit", href: "/settings/audit" },
     ],
   },
 };

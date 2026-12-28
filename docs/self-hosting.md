@@ -15,7 +15,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
    INTEGRATION_ENCRYPTION_KEY=<another generated secret>
    ```
 
-   If you supply your own password containing URL punctuation, percent-encode it in the URL. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` is optional at startup but must be set to 64 hex characters before storing or reading integration tokens. Keep it stable and back it up separately, because existing tokens cannot be decrypted without the original key. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
+   If you supply your own password containing URL punctuation, percent-encode it in the URL. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. Encryption keys are only needed when storing or reading credentials; see [Security & key rotation](#security--key-rotation) for keyring setup and backup requirements. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
 
 2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app and worker:
 
@@ -40,7 +40,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
 
 Run the worker continuously alongside the web app. Without it, signed Slack events and queued sync requests are accepted but remain pending, and scheduled work does not run. The production Compose stack includes the worker; check it with `docker compose --env-file .env.production -f compose.production.yml logs -f worker`.
 
-For deployments outside Compose, install from the same release (including `tsx` from the dev dependencies), run `npm run db:migrate` once, then supervise `npm run worker` separately from `npm start`. Give both processes the same database, deployment mode, integration and AI configuration, and `INTEGRATION_ENCRYPTION_KEY`. Put the scheduling settings below on the worker. When using a supervisor, send SIGTERM to the worker process (`node --env-file-if-exists=.env --import tsx src/worker-cli.ts`) and allow the current job time to finish.
+For deployments outside Compose, install from the same release (including `tsx` from the dev dependencies), run `npm run db:migrate` once, then supervise `npm run worker` separately from `npm start`. Give both processes the same database, deployment mode, integration and AI configuration, and encryption keys. Put the scheduling settings below on the worker. When using a supervisor, send SIGTERM to the worker process (`node --env-file-if-exists=.env --import tsx src/worker-cli.ts`) and allow the current job time to finish.
 
 The worker renews a two-minute lease while processing. If it stops abruptly, another worker can reclaim the job when the lease expires. Failures back off and move to the dead-letter state after five attempts. Work is at least once: an external request can succeed just before a worker loses its lease. Signed Slack redeliveries are deduplicated by delivery ID before enqueueing. Use **Settings → Integrations** (`/settings/integrations`) to see sync status, the last error, and retry failed Calendar, context, or Slack channel syncs. Failed jobs are retained for diagnosis; access to the queue should be restricted because failed Slack events can contain customer messages.
 
@@ -53,6 +53,21 @@ docker compose --env-file .env.production -f compose.production.yml run --rm too
 ```
 
 Seeded demo users cannot sign in. Use `/signup` to create the first usable account.
+
+## Security & key rotation
+
+Authentication, AI, MCP, and Slack/Linear/GitHub webhook endpoints have per-route, per-client limits over a sliding 60-second window: 20 requests for auth endpoints, 30 for AI endpoints, 60 for MCP, and 120 for webhooks. Password sign-in also allows at most 30 attempts per normalized email in that window, regardless of client IP. A rejected request returns HTTP 429 with `Retry-After` (seconds) and `X-RateLimit-*` headers. Configure the last trusted proxy to overwrite `X-Real-IP` with the verified client IP and strip untrusted forwarding headers. When `X-Real-IP` is absent, Rigour uses the last entry in `X-Forwarded-For`; requests with neither header share a bucket. The counters are in memory and local to each app process. If you run replicas or need a shared quota, enforce one at the edge as well.
+
+Stored integration credentials and AI API keys use AES-256-GCM. Set `INTEGRATION_ENCRYPTION_KEYS` to comma-separated `keyId:64hex` pairs (generate each key with `openssl rand -hex 32`). The first entry is active unless `INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID` selects another. Use a new ID for each new key, and never reuse an ID with different key material. Keep the legacy `INTEGRATION_ENCRYPTION_KEY` configured while any unversioned ciphertext still needs it.
+
+To rotate without interrupting credential reads:
+
+1. Deploy this release to all app and worker processes before enabling keyring writes. For an existing keyring, add the new key to all processes while leaving the old active ID selected. For the first migration from legacy, leave all processes on the legacy key until they run this release, then deploy the same keyring and legacy key everywhere.
+2. Select the new ID for writes, keeping both keys available for reads. Finish rolling out the new configuration to all writers before rotating the database; use rolling restarts if your deployment needs uninterrupted service.
+3. With the same environment and a database login that can enumerate workspaces and use the runtime role, run `npm run keys:rotate -- --dry-run`, then `npm run keys:rotate`. For Compose, run `docker compose --env-file .env.production -f compose.production.yml run --rm --build tools npm run keys:rotate -- --dry-run` and repeat without `-- --dry-run` to write. The command reports counts, never credentials. If it reports a conflict with a concurrent write or refresh, rerun it.
+4. Before removing old keys from the live environment, verify a dry run reports zero pending updates and allow in-flight OAuth connections started with an old key to expire or finish. Store retired keys separately and securely for as long as backup snapshots need them; encrypted data cannot be recovered without its key.
+
+Workspace admins can view the 100 most recent workspace security events in **Settings → Audit** (`/settings/audit`). The core sink appends scoped events to the RLS-protected `audit_logs` table and writes structured JSON to stdout. Events without a trusted workspace (for example, failed sign-ins) go to stdout only. The runtime cannot edit or delete audit rows. Deleting a user clears its actor references, and deleting a workspace removes its audit history. Protect and retain stdout logs and database backups according to your audit requirements.
 
 ## Google Sign-In
 

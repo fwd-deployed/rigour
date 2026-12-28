@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
+import { recordAuditEvent } from "../audit";
 import type { SessionUser, WorkspaceRole } from "../auth-store";
 import { requireWorkspaceRole } from "../rbac";
 import { AiQuotaError, AiSecurityError } from "./http";
@@ -89,6 +90,11 @@ export function putSettings(
     "AI settings could not be saved.",
     async (body, user) => {
       const saved = await saveAiSettings(body, user.workspaceId);
+      await recordAuditEvent({
+        action: "ai_settings.updated",
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+      });
       if (saved?.reembedTriggered) {
         enqueueWorkspaceReembed(saved.workspaceId, defer);
       }

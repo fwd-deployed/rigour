@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
+import { recordAuditEvent } from "../audit";
 import { hasPendingCalendarSync, lockCalendarQueue } from "../job-store";
 import { requireWorkspaceRole } from "../rbac";
 import { activeCalls } from "./active";
@@ -15,7 +16,7 @@ function json(body: object, status = 200) {
 
 async function authenticated(
   request: NextRequest,
-  action: (workspaceId: string) => Promise<Response>,
+  action: (workspaceId: string, actorId: string) => Promise<Response>,
   role: "member" | "admin" = "member",
 ) {
   try {
@@ -26,7 +27,7 @@ async function authenticated(
       "application/json"
     )
       return json({ error: "Expected a JSON request." }, 415);
-    return await action(auth.user.workspaceId);
+    return await action(auth.user.workspaceId, auth.user.id);
   } catch (cause) {
     console.error(
       "Calendar request failed.",
@@ -67,11 +68,19 @@ export function deleteCalendarSync(request: NextRequest) {
 export function deleteCalendarConnection(request: NextRequest, id: string) {
   return authenticated(
     request,
-    (workspaceId) =>
+    (workspaceId, actorId) =>
       withWorkspaceDb(workspaceId, async (db) => {
         if (!isUuid(id))
           return json({ error: "Calendar connection not found." }, 404);
         const result = await disconnectCalendar(db, id);
+        if (result.rowCount)
+          await recordAuditEvent({
+            action: "integration.disconnected",
+            workspaceId,
+            actorId,
+            target: id,
+            metadata: { provider: "google_calendar" },
+          });
         return result.rowCount
           ? new NextResponse(null, { status: 204, headers })
           : json({ error: "Calendar connection not found." }, 404);

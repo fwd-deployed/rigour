@@ -124,6 +124,33 @@ const workspaceIdColumn = () =>
     .notNull()
     .references(() => workspaces.id, { onDelete: "cascade" });
 
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    actorId: uuid("actor_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    action: text().notNull(),
+    target: text(),
+    metadata: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("audit_logs_workspace_created_idx").on(
+      table.workspaceId,
+      table.createdAt.desc(),
+    ),
+    index("audit_logs_workspace_action_idx").on(
+      table.workspaceId,
+      table.action,
+    ),
+  ],
+);
+
 export const sessions = pgTable(
   "sessions",
   {

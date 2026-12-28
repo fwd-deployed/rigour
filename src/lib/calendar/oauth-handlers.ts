@@ -4,8 +4,13 @@ import { withWorkspaceDb } from "@/db/workspaces";
 import { publicUrl } from "../auth-handlers";
 import type { SessionUser } from "../auth-store";
 import { requireWorkspaceRole } from "../rbac";
-import { decryptToken, encryptToken } from "../token-encryption";
+import {
+  decryptToken,
+  encryptToken,
+  hasTokenEncryptionConfig,
+} from "../token-encryption";
 import { connectCalendar } from "./connections";
+import { recordAuditEvent } from "../audit";
 import {
   calendarOAuthConfig,
   calendarScope,
@@ -51,7 +56,7 @@ export async function startCalendarOAuth(request: NextRequest) {
   const app = await calendarOAuthConfig();
   if (
     !app ||
-    !process.env.INTEGRATION_ENCRYPTION_KEY ||
+    !hasTokenEncryptionConfig() ||
     process.env.RIGOUR_USE_MOCKS === "true"
   )
     return NextResponse.json(
@@ -123,8 +128,15 @@ export async function finishCalendarOAuth(request: NextRequest) {
       token.accessToken,
     );
     await withWorkspaceDb(user.workspaceId, async (db) => {
-      await connectCalendar(db, calendarId, token);
+      const id = await connectCalendar(db, calendarId, token);
       await clearCalendarEvents(user.workspaceId, null);
+      await recordAuditEvent({
+        action: "integration.connected",
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        target: id,
+        metadata: { provider: "google_calendar" },
+      });
     });
     return finish("connected");
   } catch {

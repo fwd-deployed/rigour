@@ -23,6 +23,7 @@ import * as store from "./team-store";
 vi.mock("./team-store");
 vi.mock("./session");
 vi.mock("./email");
+vi.mock("./audit", () => ({ recordAuditEvent: vi.fn() }));
 
 const id = "7269676f-7572-4000-8000-000000000001";
 const actor: SessionUser = {

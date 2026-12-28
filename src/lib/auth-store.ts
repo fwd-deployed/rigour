@@ -12,6 +12,7 @@ import {
   workspaces,
 } from "@/db/schema";
 import { getDefaultWorkspaceId } from "@/db/workspaces";
+import { recordAuditEvent } from "./audit";
 import {
   createOpaqueToken,
   DISABLED_PASSWORD_HASH,
@@ -72,7 +73,11 @@ export async function createFirstUser(input: NewUser) {
     await tx
       .insert(workspaceMembers)
       .values({ workspaceId, userId: user.id, role: "owner" });
-    return { user, token: await insertSession(tx, user.id, workspaceId) };
+    return {
+      user,
+      workspaceId,
+      token: await insertSession(tx, user.id, workspaceId),
+    };
   });
 }
 
@@ -233,7 +238,7 @@ export async function consumePasswordResetToken(
 ) {
   if (!isOpaqueToken(token)) return false;
   const tokenHash = hashOpaqueToken(token);
-  return database().transaction(async (tx) => {
+  const result = await database().transaction(async (tx) => {
     const [user] = await tx
       .select({ id: users.id })
       .from(users)
@@ -270,8 +275,23 @@ export async function consumePasswordResetToken(
         ),
       );
     await revokeUserSessions(tx, user.id);
-    return true;
+    const memberships = await tx
+      .select({ workspaceId: workspaceMembers.workspaceId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.userId, user.id));
+    return { userId: user.id, memberships };
   });
+  if (!result) return false;
+  for (const { workspaceId } of result.memberships.length
+    ? result.memberships
+    : [{ workspaceId: undefined }]) {
+    await recordAuditEvent({
+      action: "auth.password_reset",
+      workspaceId,
+      actorId: result.userId,
+    });
+  }
+  return true;
 }
 
 export async function findUserForLogin(email: string) {
@@ -374,7 +394,7 @@ export async function findSessionUser(
 
 export async function revokeSessionByToken(token: string) {
   if (!isOpaqueToken(token)) return;
-  await database()
+  const [session] = await database()
     .update(sessions)
     .set({ revokedAt: now })
     .where(
@@ -382,7 +402,9 @@ export async function revokeSessionByToken(token: string) {
         eq(sessions.tokenHash, hashOpaqueToken(token)),
         isNull(sessions.revokedAt),
       ),
-    );
+    )
+    .returning({ workspaceId: sessions.workspaceId, actorId: sessions.userId });
+  return session;
 }
 
 export async function revokeUserSessions(

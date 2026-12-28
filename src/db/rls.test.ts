@@ -167,6 +167,7 @@ describe.skipIf(!connectionString)("workspace row-level security", () => {
       "ai_settings",
       "api_tokens",
       "asks",
+      "audit_logs",
       "background_jobs",
       "calendar_events",
       "call_closeouts",

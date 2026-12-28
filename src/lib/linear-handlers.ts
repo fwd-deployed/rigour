@@ -8,6 +8,7 @@ import { readJson } from "./integration-adapter";
 import { saveConnection } from "./integration-store";
 import { exchangeLinearToken, linearApiUrl } from "./linear-api";
 import { deleteLinearConnection } from "./linear-store";
+import { recordAuditEvent } from "./audit";
 import { requireWorkspaceRole } from "./rbac";
 import { decryptToken, encryptToken } from "./token-encryption";
 
@@ -156,7 +157,7 @@ export async function completeLinearOAuth(request: NextRequest) {
       typeof result.scope === "string"
         ? result.scope.split(/[ ,]+/).filter(Boolean)
         : result.scope;
-    await withWorkspaceDb(auth.user.workspaceId, () =>
+    const id = await withWorkspaceDb(auth.user.workspaceId, () =>
       saveConnection({
         provider: "linear",
         externalAccountId: org.id,
@@ -169,6 +170,13 @@ export async function completeLinearOAuth(request: NextRequest) {
         scopes: grantedScopes ?? scopes,
       }),
     );
+    await recordAuditEvent({
+      action: "integration.connected",
+      workspaceId: auth.user.workspaceId,
+      actorId: auth.user.id,
+      target: id,
+      metadata: { provider: "linear" },
+    });
     return finish(request, "connected");
   } catch {
     return finish(request, "error");
@@ -183,6 +191,14 @@ export async function disconnectLinear(request: NextRequest, id: string) {
     const removed = await withWorkspaceDb(auth.user.workspaceId, () =>
       deleteLinearConnection(id),
     );
+    if (removed)
+      await recordAuditEvent({
+        action: "integration.disconnected",
+        workspaceId: auth.user.workspaceId,
+        actorId: auth.user.id,
+        target: id,
+        metadata: { provider: "linear" },
+      });
     return removed
       ? new NextResponse(null, { status: 204, headers })
       : error("Connection not found.", 404);

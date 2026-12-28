@@ -24,6 +24,7 @@ import { listLinearConnections } from "@/lib/linear-store";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listApiTokens } from "@/lib/mcp/tokens";
+import { hasTokenEncryptionConfig } from "@/lib/token-encryption";
 import { slackPages } from "@/lib/slack-api";
 import {
   getSlackConnection,
@@ -177,8 +178,7 @@ export default async function Integrations({
               accounts={accounts}
               oauth={Boolean(slackApp?.clientId && slackApp.clientSecret)}
               missing={[
-                !process.env.INTEGRATION_ENCRYPTION_KEY &&
-                  "INTEGRATION_ENCRYPTION_KEY",
+                !hasTokenEncryptionConfig() && "INTEGRATION_ENCRYPTION_KEYS",
                 !slackApp?.signingSecret && "SLACK_SIGNING_SECRET",
               ].filter((name) => name !== false)}
             />
@@ -209,7 +209,7 @@ export default async function Integrations({
           canManage={canManageSettings}
           oauth={Boolean(
             calendarApp &&
-            process.env.INTEGRATION_ENCRYPTION_KEY &&
+            hasTokenEncryptionConfig() &&
             process.env.RIGOUR_USE_MOCKS !== "true",
           )}
           oauthResult={calendar}

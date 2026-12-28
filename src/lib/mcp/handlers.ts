@@ -4,6 +4,7 @@ import { getDefaultWorkspaceId, withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "../accounts";
 import { authenticated } from "../ai/handlers";
 import { createMcpServer } from "./server";
+import { recordAuditEvent } from "../audit";
 import {
   createApiToken,
   findApiTokenWorkspace,
@@ -85,6 +86,13 @@ export function postApiToken(request: NextRequest) {
       scopes: scopes && [...new Set(scopes)],
       expiresInDays: expiresInDays as number | null | undefined,
     });
+    await recordAuditEvent({
+      action: "token.created",
+      workspaceId: user.workspaceId,
+      actorId: user.id,
+      target: record.id,
+      metadata: { scopes: record.scopes },
+    });
     return json(record, 201);
   });
 }
@@ -95,8 +103,14 @@ export function deleteApiToken(
 ) {
   return authenticated(request, "admin", failure, async (_body, user) => {
     const { id } = await params;
-    return isUuid(id) && (await revokeApiToken(user.workspaceId, id))
-      ? json({ id })
-      : error("Token not found.", 404);
+    if (!isUuid(id) || !(await revokeApiToken(user.workspaceId, id)))
+      return error("Token not found.", 404);
+    await recordAuditEvent({
+      action: "token.revoked",
+      workspaceId: user.workspaceId,
+      actorId: user.id,
+      target: id,
+    });
+    return json({ id });
   });
 }

@@ -1,6 +1,6 @@
-import type { NextRequest } from "next/server";
+import { rateLimited } from "@/lib/rate-limit";
 import { postTrackerWebhook } from "@/lib/tracker-handlers";
 
-export function POST(request: NextRequest) {
-  return postTrackerWebhook(request, "linear");
-}
+export const POST = rateLimited("linear/webhook", "webhook", (request) =>
+  postTrackerWebhook(request, "linear"),
+);

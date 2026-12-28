@@ -122,7 +122,7 @@ function envProviders(hosted: boolean) {
   };
 }
 
-function decryptAiKey(
+export function decryptAiKey(
   value: string | null | undefined,
   workspaceId: string | undefined,
   name: string,
