@@ -68,7 +68,9 @@ function stripMarkdown(line: string) {
 function cueLines(payload: string[], format: "vtt" | "srt") {
   const lines: Line[] = [];
   if (format === "vtt") {
-    const parts = payload.join(" ").split(/<v(?:\.[^\s>]*)?[ \t]+([^>]+)>/gi);
+    const parts = payload
+      .join(" ")
+      .split(/<v(?:\.[^\s>]*)?[ \t]+([^>]+)>|<\/v>/gi);
     for (let index = 0; index < parts.length; index += 2) {
       const text = parts[index]
         .replace(/<[^>]*>/g, "")
@@ -78,7 +80,8 @@ function cueLines(payload: string[], format: "vtt" | "srt") {
         )
         .trim();
       if (!text) continue;
-      if (index) addTurn(lines, speaker(parts[index - 1]), text);
+      const label = parts[index - 1];
+      if (label) addTurn(lines, speaker(label), text);
       else append(lines, text, false);
     }
   } else {

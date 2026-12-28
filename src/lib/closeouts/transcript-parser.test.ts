@@ -79,6 +79,25 @@ describe("parseTranscript", () => {
     expect(parseTranscript(srt)).toEqual(expected);
   });
 
+  it("clears the VTT speaker at the closing voice tag", () => {
+    expect(
+      parseTranscript(
+        [
+          "WEBVTT",
+          "00:00.100 --> 00:02.000\n<v Host>Hello.</v> No label. <v Ada>Hi.",
+          "00:02.000 --> 00:03.000\n<v Ada>Okay.</v> You: Goodbye.",
+        ].join("\n\n"),
+        "voices.vtt",
+      ),
+    ).toEqual([
+      { speaker: "you", text: "Hello." },
+      { speaker: "them", text: "No label." },
+      { speaker: "them", text: "Hi." },
+      { speaker: "them", text: "Okay." },
+      { speaker: "you", text: "Goodbye." },
+    ]);
+  });
+
   it("returns no lines for empty or malformed cues and rejects unknown file extensions", () => {
     expect(parseTranscript(" \r\n\0")).toEqual([]);
     expect(
