@@ -146,16 +146,16 @@ async function runJob(job: Job): Promise<JobOutcome | void> {
       summary: `Synced ${events} events; ${matched} matched an account.`,
     };
   }
+  if (job.kind === "context_index") {
+    const { documents, errors } = await indexAllAccounts(job.workspaceId);
+    return errors.length
+      ? {
+          error: `${failureMessages.context_index} (${errors.length} source errors.)`,
+        }
+      : { summary: `Indexed ${documents} documents.` };
+  }
   return withWorkspaceDb(job.workspaceId, async () => {
     switch (job.kind) {
-      case "context_index": {
-        const { documents, errors } = await indexAllAccounts();
-        return errors.length
-          ? {
-              error: `${failureMessages.context_index} (${errors.length} source errors.)`,
-            }
-          : { summary: `Indexed ${documents} documents.` };
-      }
       case "pattern_clustering":
         await clusterAsks();
         return;

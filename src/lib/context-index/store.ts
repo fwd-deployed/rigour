@@ -1,5 +1,9 @@
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
-import { withActiveWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
+import {
+  withActiveWorkspaceDb,
+  withWorkspaceDb,
+  type WorkspaceDb,
+} from "@/db/workspaces";
 import {
   accounts,
   contextChunks,
@@ -242,10 +246,13 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
         existing.some((row) => row.connectionId)
       )
         await lockRepositoryAccess(tx);
+      const checked = new Set<string>();
       const denied = new Set<string>();
       for (const { unit } of documents) {
         const id = unitId(unit.source, unit.key);
-        if (!unit.connectionId || denied.has(id) || !loaded.has(id)) continue;
+        // Includes sources that failed partway, whose documents are written too.
+        if (!unit.connectionId || checked.has(id)) continue;
+        checked.add(id);
         try {
           const access = await githubDocs(account.workspaceId, unit.key);
           if (access.connectionId !== unit.connectionId)
@@ -324,20 +331,26 @@ export async function indexAccount(accountId: string): Promise<IndexResult> {
   });
 }
 
-export async function indexAllAccounts(): Promise<IndexResult> {
-  return withActiveWorkspaceDb(async (db) => {
-    const total: IndexResult = { documents: 0, errors: [] };
-    const active = await db
+// One transaction per account, so that the locks taken while writing one are
+// released before the next is locked.
+export async function indexAllAccounts(
+  workspaceId?: string,
+): Promise<IndexResult> {
+  const scoped = <T>(fn: (db: WorkspaceDb) => Promise<T>) =>
+    workspaceId ? withWorkspaceDb(workspaceId, fn) : withActiveWorkspaceDb(fn);
+  const total: IndexResult = { documents: 0, errors: [] };
+  const active = await scoped((db) =>
+    db
       .select({ id: accounts.id })
       .from(accounts)
-      .where(isNull(accounts.archivedAt));
-    for (const { id } of active) {
-      const result = await indexAccount(id);
-      total.documents += result.documents;
-      total.errors.push(...result.errors);
-    }
-    return total;
-  });
+      .where(isNull(accounts.archivedAt)),
+  );
+  for (const { id } of active) {
+    const result = await scoped(() => indexAccount(id));
+    total.documents += result.documents;
+    total.errors.push(...result.errors);
+  }
+  return total;
 }
 
 export async function listContextSources(accountId: string) {

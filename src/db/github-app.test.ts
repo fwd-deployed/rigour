@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { patchAsk } from "@/lib/ask-handlers";
 import { SESSION_COOKIE } from "@/lib/auth";
 import { createSession } from "@/lib/auth-store";
-import { addContextSource, indexAccount } from "@/lib/context-index/store";
+import * as embeddings from "@/lib/ai/embeddings";
+import {
+  addContextSource,
+  indexAccount,
+  indexAllAccounts,
+} from "@/lib/context-index/store";
 import {
   deleteGitHubInstallation,
   finishGitHubInstall,
@@ -401,6 +406,63 @@ describe.skipIf(!connectionString)("GitHub App", () => {
     expect((await index(acme)).documents).toBe(2);
     await deliver(removed, "installation_repositories", deliveryId);
     expect(await chunks()).toHaveLength(2);
+  });
+
+  it("checks access for a source that failed partway through", async () => {
+    await db.delete(schema.contextChunks);
+    const embed = vi
+      .spyOn(embeddings, "embedTexts")
+      .mockResolvedValueOnce({ model: "test", vectors: [] })
+      .mockImplementationOnce(async () => {
+        delete acmeInstall.repos["acme/private_app"];
+        throw new Error("Embedding failed.");
+      });
+    try {
+      expect((await index(acme)).documents).toBe(0);
+      expect(embed).toHaveBeenCalledTimes(2);
+      expect(await chunks()).toEqual([]);
+    } finally {
+      embed.mockRestore();
+      acmeInstall.repos["acme/private_app"] = files;
+    }
+  });
+
+  it("does not deadlock a bulk run with indexing one of its accounts", async () => {
+    const [later] = await db
+      .insert(schema.accounts)
+      .values({
+        workspaceId: acme.workspaceId,
+        name: "later",
+        tier: "Startup",
+        fdeOwnerId: acme.userId,
+      })
+      .returning();
+    const second = { ...acme, accountId: later.id };
+    await source(second, "https://github.com/acme/private_app");
+
+    let downloads = 0;
+    let single: ReturnType<typeof index> | undefined;
+    vi.stubGlobal("fetch", (async (input, init) => {
+      // The second account that the bulk run loads.
+      if (String(input).endsWith("/readme") && ++downloads === 2) {
+        single = runDetached(() => index(second));
+        await Promise.race([
+          single,
+          new Promise((resolve) => setTimeout(resolve, 500)),
+        ]);
+      }
+      return github.fetch(input, init);
+    }) satisfies typeof fetch);
+    try {
+      expect(await indexAllAccounts(acme.workspaceId)).toEqual({
+        documents: 4,
+        errors: [],
+      });
+      expect(await single).toEqual({ documents: 2, errors: [] });
+    } finally {
+      vi.stubGlobal("fetch", github.fetch);
+      await db.delete(schema.accounts).where(eq(schema.accounts.id, later.id));
+    }
   });
 
   it("unlinks on disconnect and on uninstall", async () => {
