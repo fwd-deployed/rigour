@@ -7,7 +7,8 @@ import {
   HealthStatus,
 } from "@/components/accounts/account-display";
 import { FilterToolbar } from "@/components/filter-toolbar";
-import { AccountsIcon } from "@/components/icons";
+import { AccountsPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listAccountOwners, listAccounts } from "@/lib/account-store";
@@ -71,13 +72,11 @@ export default async function Accounts({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <WorkspaceHeading
-          title="Accounts"
-          description="Customer health, owners, and activity"
-        />
-        <AccountActions owners={owners} defaultOwner={user.id} />
-      </div>
+      <WorkspaceHeading
+        title="Accounts"
+        description="Customer health, owners, and activity"
+        actions={<AccountActions owners={owners} defaultOwner={user.id} />}
+      />
       <div className="mt-4 mb-2">
         <FilterToolbar
           path="/accounts"
@@ -160,18 +159,17 @@ export default async function Accounts({
             </table>
           </div>
         ) : (
-          <div className="px-5 py-12 text-center">
-            <AccountsIcon
-              aria-hidden
-              className="mx-auto mb-3 size-6 text-link"
-            />
-            <h2 className="font-semibold">
-              {filtered ? "No accounts match these filters" : "No accounts yet"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {filtered ? "Try fewer filters" : "Add your first account"}
-            </p>
-          </div>
+          <EmptyState
+            icon={AccountsPixelIcon}
+            title={
+              filtered ? "No accounts match these filters" : "No accounts yet"
+            }
+            description={
+              filtered
+                ? "Nobody fits that description. Try fewer filters."
+                : "Add your first account and this table starts earning its keep."
+            }
+          />
         )}
       </Card>
     </>

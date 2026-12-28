@@ -12,6 +12,10 @@ import {
 } from "react";
 import type { AgentReply, AgentScope } from "@/lib/agent/types";
 import { tooltip } from "@/lib/tooltip";
+import { isOutsideClick, trackOutsidePress } from "@/lib/outside-click";
+import { PatternsPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ShortcutHint } from "@/components/ui/shortcut-hint";
 import { DraftCard } from "./draft-card";
 
 type Turn =
@@ -51,7 +55,7 @@ export function ContextAgent() {
     if (!modal || document.querySelector("dialog[open]")) return;
     modal.showModal();
     setOpen(true);
-    modal.querySelector("textarea")?.focus();
+    modal.querySelector("textarea")?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
@@ -84,14 +88,18 @@ export function ContextAgent() {
         <Sparkles aria-hidden className="size-4 shrink-0" />
         <span>Ask agent</span>
         <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap max-md:hidden">
-          {shortcutHint}
+          <ShortcutHint hint={shortcutHint} />
         </kbd>
       </button>
       <dialog
         ref={dialog}
         aria-label="Context agent"
         onClose={() => setOpen(false)}
-        className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md border-l border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/45"
+        onPointerDown={trackOutsidePress}
+        onClick={(event) => {
+          if (isOutsideClick(event)) event.currentTarget.close();
+        }}
+        className="drawer fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[min(28rem,calc(100%-3rem))] border-l border-border bg-card text-card-foreground shadow-2xl"
       >
         {/* Keyed by scope, so a conversation never carries across records. */}
         <Conversation
@@ -177,9 +185,9 @@ function Conversation({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-start gap-3 border-b border-border px-4 py-3">
+      <div className="flex min-h-12 items-center gap-3 border-b border-border px-4 py-2 md:min-h-16">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Context agent</h2>
+          <h2 className="font-display text-sm font-semibold">Context agent</h2>
           <p className="truncate text-xs text-muted-foreground">
             Scope: {label || "Loading…"}
           </p>
@@ -195,10 +203,11 @@ function Conversation({
       </div>
       <div role="log" className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {!turns.length && (
-          <p className="text-sm text-muted-foreground">
-            Ask about blockers, deployments, or past discussions, or ask for an
-            Ask, Follow-up, or activity to be drafted.
-          </p>
+          <EmptyState
+            icon={PatternsPixelIcon}
+            title="Ready when you are"
+            description="Ask about blockers, deployments, or past discussions, or ask for an Ask, Follow-up, or activity to be drafted."
+          />
         )}
         {turns.map((turn, index) =>
           turn.role === "user" ? (

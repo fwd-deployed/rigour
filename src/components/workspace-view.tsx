@@ -1,4 +1,4 @@
-import type { ComponentType, SVGProps } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Breadcrumb } from "./breadcrumb";
 import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
@@ -6,18 +6,23 @@ import { Card } from "./ui/card";
 export function WorkspaceHeading({
   title,
   description,
+  actions,
 }: {
   title: string;
   description: string;
+  actions?: ReactNode;
 }) {
   return (
-    <header>
-      <h1 className="font-display text-2xl font-semibold sm:text-4xl">
-        {title}
-      </h1>
-      <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-        {description}
-      </p>
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-semibold wrap-anywhere">
+          {title}
+        </h1>
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+          {description}
+        </p>
+      </div>
+      {actions}
     </header>
   );
 }

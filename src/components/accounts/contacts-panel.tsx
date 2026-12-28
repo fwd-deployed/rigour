@@ -3,8 +3,9 @@
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { ContactsIcon } from "@/components/icons";
+import { ContactsIcon, AccountsPixelIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import {
   contactFormFields,
@@ -171,10 +172,13 @@ export function ContactsPanel({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground">
-            No contacts yet. Add a champion, stakeholder, or teammate for this
-            account.
-          </p>
+          <EmptyState
+            compact
+            icon={AccountsPixelIcon}
+            title="No contacts yet."
+            description="Add a champion, stakeholder, or teammate for this account."
+            className="border-t border-border"
+          />
         )}
       </Card>
       <dialog

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { SearchPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import type { Citation } from "@/lib/ai/rag";
 import { contextButton, IndexButton } from "./index-button";
@@ -222,7 +224,16 @@ export function AccountContext({
                 </p>
               </li>
             ))}
-            {!results.length && <li>No matching context.</li>}
+            {!results.length && (
+              <li>
+                <EmptyState
+                  compact
+                  icon={SearchPixelIcon}
+                  title="No matching context."
+                  description="We dug through every chunk. Try different words."
+                />
+              </li>
+            )}
           </ul>
         )}
       </Card>

@@ -7,6 +7,8 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
+import { WatchPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
 import { activityKinds } from "@/lib/activities";
@@ -216,9 +218,12 @@ export function ActivityPanel({
               })}
             </ul>
           ) : (
-            <p className="px-5 py-4 text-sm text-muted-foreground">
-              No open follow-ups.
-            </p>
+            <EmptyState
+              compact
+              icon={WatchPixelIcon}
+              title="No open follow-ups."
+              description="Inbox zero, field edition. Nothing is waiting on you here."
+            />
           )}
         </Card>
       </section>
@@ -283,11 +288,16 @@ export function ActivityPanel({
               })}
             </ol>
           ) : (
-            <p className="p-5 text-sm text-muted-foreground">
-              {kind
-                ? "No activity matches this filter."
-                : "No activity logged yet."}
-            </p>
+            <EmptyState
+              compact
+              icon={WatchPixelIcon}
+              title={
+                kind
+                  ? "No activity matches this filter."
+                  : "No activity logged yet."
+              }
+              description="The timeline is a blank page. Calls, notes, and milestones will fill it."
+            />
           )}
         </Card>
       </section>

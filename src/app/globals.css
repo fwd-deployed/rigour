@@ -274,3 +274,44 @@
   background-size: 13px 13px;
   mask-image: linear-gradient(to right, transparent, black);
 }
+
+.drawer {
+  translate: 100% 0;
+  transition:
+    translate 0.25s ease,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+
+.drawer::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background-color 0.25s ease,
+    overlay 0.25s allow-discrete,
+    display 0.25s allow-discrete;
+}
+
+.drawer[open] {
+  translate: 0 0;
+}
+
+.drawer[open]::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+@starting-style {
+  .drawer[open] {
+    translate: 100% 0;
+  }
+
+  .drawer[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}

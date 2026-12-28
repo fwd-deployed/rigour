@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Markdown from "react-markdown";
 import { Badge } from "@/components/ui/badge";
+import { ProductFeedbackPixelIcon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card } from "@/components/ui/card";
 import { accountMarkdownUrl } from "@/lib/accounts";
 import {
@@ -72,7 +74,12 @@ export function UseCaseNotes({
           </Markdown>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
+        <EmptyState
+          compact
+          icon={ProductFeedbackPixelIcon}
+          title="Nothing recorded yet."
+          description="Blank for now. Edit the record to capture what you know."
+        />
       )}
     </Card>
   );

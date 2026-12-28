@@ -19,6 +19,7 @@ import {
   listSlackConnections,
 } from "@/lib/slack-store";
 import { trackerMode, trackerWebhookSecrets } from "@/lib/trackers";
+import { WorkspaceHeading } from "@/components/workspace-view";
 
 type Channel = { id: string; name: string; is_ext_shared?: boolean };
 
@@ -91,15 +92,10 @@ export default async function Integrations({
 
   return (
     <>
-      <header>
-        <h1 className="font-display text-2xl font-semibold sm:text-3xl">
-          Integrations
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Bring customer conversations, meetings, and tracker status into their
-          accounts.
-        </p>
-      </header>
+      <WorkspaceHeading
+        title="Integrations"
+        description="Bring customer conversations, meetings, and tracker status into their accounts."
+      />
       {slack && (
         <p role="status" className="mt-4 text-sm">
           {slack === "connected"
@@ -107,36 +103,39 @@ export default async function Integrations({
             : "Slack could not be connected. Try again."}
         </p>
       )}
-      <SlackPanel
-        workspaces={workspaces}
-        accounts={accounts}
-        oauth={Boolean(
-          process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
-        )}
-        missing={["INTEGRATION_ENCRYPTION_KEY", "SLACK_SIGNING_SECRET"].filter(
-          (name) => !process.env[name],
-        )}
-      />
-      <AiCard settings={ai} />
-      <McpCard tokens={tokens} />
-      <ContextCard
-        mode={contextIndexMode()}
-        minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}
-      />
-      <CalendarCard mode={calendarMode()} matched={calls} />
-      <TrackerCard
-        mode={trackerMode()}
-        trackers={(
-          [
-            ["Linear", "linear"],
-            ["GitHub", "github"],
-          ] as const
-        ).map(([name, provider]) => ({
-          name,
-          path: `/api/${provider}/webhook`,
-          configured: Boolean(process.env[trackerWebhookSecrets[provider]]),
-        }))}
-      />
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
+        <SlackPanel
+          workspaces={workspaces}
+          accounts={accounts}
+          oauth={Boolean(
+            process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET,
+          )}
+          missing={[
+            "INTEGRATION_ENCRYPTION_KEY",
+            "SLACK_SIGNING_SECRET",
+          ].filter((name) => !process.env[name])}
+        />
+        <AiCard settings={ai} />
+        <McpCard tokens={tokens} />
+        <ContextCard
+          mode={contextIndexMode()}
+          minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}
+        />
+        <CalendarCard mode={calendarMode()} matched={calls} />
+        <TrackerCard
+          mode={trackerMode()}
+          trackers={(
+            [
+              ["Linear", "linear"],
+              ["GitHub", "github"],
+            ] as const
+          ).map(([name, provider]) => ({
+            name,
+            path: `/api/${provider}/webhook`,
+            configured: Boolean(process.env[trackerWebhookSecrets[provider]]),
+          }))}
+        />
+      </div>
     </>
   );
 }

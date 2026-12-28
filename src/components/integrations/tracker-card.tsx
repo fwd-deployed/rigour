@@ -8,10 +8,8 @@ export function TrackerCard({
   trackers: { name: string; path: string; configured: boolean }[];
 }) {
   return (
-    <Card className="mt-6 p-5">
-      <h2 className="font-display text-lg font-semibold">
-        Linear &amp; GitHub
-      </h2>
+    <Card className="p-5">
+      <h2 className="font-semibold">Linear &amp; GitHub</h2>
       <p className="mt-1.5 text-sm text-muted-foreground">
         A completed Linear issue or merged GitHub pull request marks every ask
         that links to it as Done.{" "}

@@ -21,6 +21,9 @@ import {
 } from "./quick-add";
 import { SearchPixelIcon } from "@/components/icons";
 import { tooltip } from "@/lib/tooltip";
+import { isOutsideClick, trackOutsidePress } from "@/lib/outside-click";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ShortcutHint } from "@/components/ui/shortcut-hint";
 
 type Command = { key: string; label: string; subtitle?: string | null } & (
   { href: string } | { kind: QuickAddKind }
@@ -244,7 +247,7 @@ export function CommandPalette() {
         <SearchPixelIcon aria-hidden className="size-5.5 shrink-0" />
         <span className="flex-1 text-left">Search</span>
         <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] whitespace-nowrap">
-          {shortcutHint}
+          <ShortcutHint hint={shortcutHint} />
         </kbd>
       </button>
       <dialog
@@ -252,6 +255,11 @@ export function CommandPalette() {
         aria-label={form ? quickAddLabels[form] : "Search and quick add"}
         onCancel={(event) => {
           if (saving.current) event.preventDefault();
+        }}
+        onPointerDown={trackOutsidePress}
+        onClick={(event) => {
+          if (isOutsideClick(event) && !saving.current)
+            event.currentTarget.close();
         }}
         onClose={() => {
           setOpen(false);
@@ -360,12 +368,20 @@ export function CommandPalette() {
                   </p>
                 )}
                 {results && !matched.some(({ items }) => items.length) && (
-                  <p
-                    role="status"
-                    className="px-2.5 py-2 text-sm text-muted-foreground"
-                  >
-                    {query ? "No matching records." : "No recent records."}
-                  </p>
+                  <div role="status">
+                    <EmptyState
+                      compact
+                      icon={SearchPixelIcon}
+                      title={
+                        query ? "No matching records." : "No recent records."
+                      }
+                      description={
+                        query
+                          ? "We looked under every pixel. Try a shorter name."
+                          : "Records you can jump to will collect here."
+                      }
+                    />
+                  </div>
                 )}
               </div>
               <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground">
