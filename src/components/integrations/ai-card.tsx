@@ -61,6 +61,22 @@ function fit(choice: Choice, mode: string, options: (keyof typeof names)[]) {
   return mode === "managed" ? { ...choice, model: "" } : choice;
 }
 
+/** The model to show after the provider select changes. */
+export function chooseProvider(
+  mode: string,
+  current: Choice,
+  saved: Choice,
+  provider: string,
+): Choice {
+  // In Ollama mode, the mode default is Ollama.
+  const name = (value: string) =>
+    mode === "ollama" && !value ? "ollama" : value;
+  const match = [current, saved].find(
+    (choice) => name(choice.provider) === name(provider),
+  );
+  return { provider, model: match?.model ?? "" };
+}
+
 export function AiCard({ settings }: { settings: Settings }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -86,16 +102,6 @@ export function AiCard({ settings }: { settings: Settings }) {
   );
   const options = providerOptions(mode, hosted);
   const managed = mode === "managed";
-
-  const savedLlm = (provider: string) => ({
-    provider,
-    model: provider === settings.llmProvider ? settings.llmModel : "",
-  });
-  const savedEmbeddings = (provider: string) => ({
-    provider,
-    model:
-      provider === settings.embeddingsProvider ? settings.embeddingsModel : "",
-  });
 
   function changeMode(next: string) {
     const allowed = providerOptions(next, hosted);
@@ -234,7 +240,18 @@ export function AiCard({ settings }: { settings: Settings }) {
           "llmProvider",
           "Chat provider",
           llm.provider,
-          (provider) => setLlm(savedLlm(provider)),
+          (provider) =>
+            setLlm(
+              chooseProvider(
+                mode,
+                llm,
+                {
+                  provider: settings.llmProvider,
+                  model: settings.llmModel,
+                },
+                provider,
+              ),
+            ),
           options.llm,
         )}
         <label>
@@ -252,7 +269,18 @@ export function AiCard({ settings }: { settings: Settings }) {
           "embeddingsProvider",
           "Embeddings provider",
           embeddings.provider,
-          (provider) => setEmbeddings(savedEmbeddings(provider)),
+          (provider) =>
+            setEmbeddings(
+              chooseProvider(
+                mode,
+                embeddings,
+                {
+                  provider: settings.embeddingsProvider,
+                  model: settings.embeddingsModel,
+                },
+                provider,
+              ),
+            ),
           options.embeddings,
         )}
         <label>

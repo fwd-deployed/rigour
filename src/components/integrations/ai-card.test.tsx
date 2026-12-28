@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { AiCard, providerOptions } from "./ai-card";
+import { AiCard, chooseProvider, providerOptions } from "./ai-card";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -99,4 +99,32 @@ it("keeps a saved choice that the mode honours", () => {
   expect(selected(markup, "llmProvider")).toBe("anthropic");
   expect(selected(markup, "embeddingsProvider")).toBe("ollama");
   expect(input(markup, "llmModel")).toContain('value="claude-custom"');
+});
+
+it.each([
+  ["", "ollama"],
+  ["ollama", ""],
+])(
+  "keeps a custom model in Ollama mode when the provider goes from %j to %j",
+  (from, to) => {
+    const current = { provider: from, model: "qwen3" };
+    expect(chooseProvider("ollama", current, current, to)).toEqual({
+      provider: to,
+      model: "qwen3",
+    });
+  },
+);
+
+it("restores the saved Ollama model after embeddings were off", () => {
+  const saved = { provider: "", model: "mxbai-embed-large" };
+  const off = chooseProvider("ollama", saved, saved, "none");
+  expect(off.model).toBe("");
+  expect(chooseProvider("ollama", off, saved, "ollama").model).toBe(
+    "mxbai-embed-large",
+  );
+});
+
+it("drops the model when the provider changes outside Ollama mode", () => {
+  const current = { provider: "", model: "custom" };
+  expect(chooseProvider("byok", current, current, "ollama").model).toBe("");
 });
