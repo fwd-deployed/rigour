@@ -7,11 +7,11 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as llm from "@/lib/ai/llm";
 import { postAsk } from "@/lib/ask-handlers";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { postLiveContext } from "@/lib/live/handlers";
 import type { Card } from "@/lib/live/types";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
@@ -19,7 +19,6 @@ const connectionString = process.env.DATABASE_URL;
 
 describe.skipIf(!connectionString)("Live context cards", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
-  const secret = "s".repeat(64);
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -39,7 +38,6 @@ describe.skipIf(!connectionString)("Live context cards", () => {
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("LLM_PROVIDER", "mock");
     [{ id: accountId }] = await db
       .select()
@@ -66,7 +64,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          Cookie: `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`,
+          Cookie: await sessionCookie(db, user.id),
         }),
       },
       body: JSON.stringify(body),

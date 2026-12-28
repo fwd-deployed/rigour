@@ -12,6 +12,8 @@ const user = {
   id: "7269676f-7572-4000-8000-000000000001",
   name: "Alex Rivera",
   email: "alex@example.com",
+  workspaceId: "test-workspace",
+  emailVerifiedAt: null,
 };
 const id = "7269676f-7572-4000-8000-000000000002";
 const context = { params: Promise.resolve({ id }) };

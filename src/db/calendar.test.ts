@@ -5,7 +5,6 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { activeCalls } from "@/lib/calendar/active";
 import {
   deleteCalendarSync,
@@ -16,6 +15,7 @@ import { countCalendarEvents, syncCalendar } from "@/lib/calendar/store";
 import { getCommandCenter } from "@/lib/command-center";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
@@ -88,8 +88,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
     expect((await postCalendarSync(request(""))).status).toBe(401);
     expect((await deleteCalendarSync(request(""))).status).toBe(401);
 
-    vi.stubEnv("SESSION_SECRET", "s".repeat(32));
-    const cookie = `${SESSION_COOKIE}=${createSessionToken(user.id, "s".repeat(32))}`;
+    const cookie = await sessionCookie(db, user.id);
     expect((await postCalendarSync(request(cookie))).status).toBe(200);
     expect(await countCalendarEvents()).toBeGreaterThan(0);
     expect((await deleteCalendarSync(request(cookie))).status).toBe(204);
@@ -150,11 +149,8 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
         headers: { cookie },
       });
     expect((await getActiveCalls(request(""))).status).toBe(401);
-    vi.stubEnv("SESSION_SECRET", "s".repeat(32));
     const response = await getActiveCalls(
-      request(
-        `${SESSION_COOKIE}=${createSessionToken(user.id, "s".repeat(32))}`,
-      ),
+      request(await sessionCookie(db, user.id)),
     );
     expect((await response.json()).calls).toHaveLength(3);
     vi.unstubAllEnvs();

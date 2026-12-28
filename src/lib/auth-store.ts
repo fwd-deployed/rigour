@@ -1,12 +1,35 @@
-import { eq, ne, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
-import { users, workspaceMembers } from "@/db/schema";
+import {
+  emailVerificationTokens,
+  sessions,
+  users,
+  workspaceMembers,
+  workspaces,
+} from "@/db/schema";
 import { getDefaultWorkspaceId } from "@/db/workspaces";
-import { DISABLED_PASSWORD_HASH } from "./auth";
+import {
+  createOpaqueToken,
+  DISABLED_PASSWORD_HASH,
+  hashOpaqueToken,
+  isOpaqueToken,
+  SESSION_TTL,
+} from "./auth";
+import { isHostedMode } from "./deployment-mode";
 
 const publicFields = { id: users.id, name: users.name, email: users.email };
 
 export type WorkspaceUser = { id: string; name: string; email: string };
+export type SessionUser = WorkspaceUser & {
+  workspaceId: string;
+  emailVerifiedAt: Date | null;
+};
+
+type NewUser = { name: string; email: string; passwordHash: string };
+
+const now = sql`now()`;
+const enabledUser = ne(users.passwordHash, DISABLED_PASSWORD_HASH);
 
 function database() {
   const db = getSystemDb();
@@ -15,57 +38,236 @@ function database() {
 }
 
 export async function signupAvailable() {
+  if (isHostedMode()) return true;
   const [existing] = await database()
     .select({ id: users.id })
     .from(users)
-    .where(ne(users.passwordHash, DISABLED_PASSWORD_HASH))
+    .where(enabledUser)
     .limit(1);
   return !existing;
 }
 
-export async function createFirstUser(input: {
-  name: string;
-  email: string;
-  passwordHash: string;
-}) {
+export async function createFirstUser(input: NewUser) {
   return database().transaction(async (tx) => {
     await tx.execute(sql`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`);
     const [existing] = await tx
       .select({ id: users.id })
       .from(users)
-      .where(ne(users.passwordHash, DISABLED_PASSWORD_HASH))
+      .where(enabledUser)
       .limit(1);
     if (existing) return null;
 
+    const [user] = await tx
+      .insert(users)
+      .values({ ...input, emailVerifiedAt: now })
+      .onConflictDoNothing({ target: users.email })
+      .returning(publicFields);
+    if (!user) return null;
+    const workspaceId = await getDefaultWorkspaceId(tx);
+    await tx
+      .insert(workspaceMembers)
+      .values({ workspaceId, userId: user.id, role: "owner" });
+    return { user, token: await insertSession(tx, user.id, workspaceId) };
+  });
+}
+
+type AuthWriter = Pick<ReturnType<typeof database>, "insert">;
+
+async function insertVerificationToken(db: AuthWriter, userId: string) {
+  const token = createOpaqueToken();
+  await db.insert(emailVerificationTokens).values({
+    userId,
+    tokenHash: hashOpaqueToken(token),
+    expiresAt: sql`now() + interval '24 hours'`,
+  });
+  return token;
+}
+
+export async function createHostedUser(input: NewUser, workspaceName: string) {
+  return database().transaction(async (tx) => {
     const [user] = await tx
       .insert(users)
       .values(input)
       .onConflictDoNothing({ target: users.email })
       .returning(publicFields);
     if (!user) return null;
+
+    const prefix = workspaceName
+      .normalize("NFKD")
+      .replace(/\p{Mark}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 48)
+      .replace(/^-|-$/g, "");
+    const [workspace] = await tx
+      .insert(workspaces)
+      .values({
+        name: workspaceName,
+        slug: `${prefix || "workspace"}-${randomUUID()}`,
+      })
+      .returning({
+        id: workspaces.id,
+        name: workspaces.name,
+        slug: workspaces.slug,
+      });
     await tx.insert(workspaceMembers).values({
-      workspaceId: await getDefaultWorkspaceId(tx),
+      workspaceId: workspace.id,
       userId: user.id,
       role: "owner",
     });
-    return user;
+    return {
+      user,
+      workspace,
+      token: await insertVerificationToken(tx, user.id),
+    };
+  });
+}
+
+export async function issueVerificationToken(email: string) {
+  return database().transaction(async (tx) => {
+    const [user] = await tx
+      .select(publicFields)
+      .from(users)
+      .where(
+        and(eq(users.email, email), isNull(users.emailVerifiedAt), enabledUser),
+      );
+    return user
+      ? { user, token: await insertVerificationToken(tx, user.id) }
+      : null;
+  });
+}
+
+export async function consumeVerificationToken(token: string) {
+  if (!isOpaqueToken(token)) return false;
+  return database().transaction(async (tx) => {
+    const [record] = await tx
+      .update(emailVerificationTokens)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(emailVerificationTokens.tokenHash, hashOpaqueToken(token)),
+          isNull(emailVerificationTokens.usedAt),
+          gt(emailVerificationTokens.expiresAt, now),
+        ),
+      )
+      .returning({ userId: emailVerificationTokens.userId });
+    if (!record) return false;
+    const [user] = await tx
+      .update(users)
+      .set({ emailVerifiedAt: now })
+      .where(
+        and(
+          eq(users.id, record.userId),
+          isNull(users.emailVerifiedAt),
+          enabledUser,
+        ),
+      )
+      .returning({ id: users.id });
+    return Boolean(user);
   });
 }
 
 export async function findUserForLogin(email: string) {
   const [user] = await database()
-    .select({ ...publicFields, passwordHash: users.passwordHash })
+    .select({
+      ...publicFields,
+      passwordHash: users.passwordHash,
+      emailVerifiedAt: users.emailVerifiedAt,
+    })
     .from(users)
     .where(eq(users.email, email))
     .limit(1);
   return user ?? null;
 }
 
-export async function findWorkspaceUser(id: string) {
+async function insertSession(
+  db: AuthWriter,
+  userId: string,
+  workspaceId: string,
+) {
+  const token = createOpaqueToken();
+  await db.insert(sessions).values({
+    userId,
+    workspaceId,
+    tokenHash: hashOpaqueToken(token),
+    expiresAt: sql`now() + ${SESSION_TTL} * interval '1 second'`,
+  });
+  return token;
+}
+
+export async function createSession(userId: string) {
+  return database().transaction(async (tx) => {
+    const hosted = isHostedMode();
+    const [member] = await tx
+      .select({ workspaceId: workspaceMembers.workspaceId })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(
+        and(
+          eq(workspaceMembers.userId, userId),
+          enabledUser,
+          hosted ? isNotNull(users.emailVerifiedAt) : undefined,
+          hosted
+            ? undefined
+            : eq(workspaceMembers.workspaceId, await getDefaultWorkspaceId(tx)),
+        ),
+      )
+      .orderBy(workspaceMembers.createdAt, workspaceMembers.id)
+      .limit(1);
+    return member ? insertSession(tx, userId, member.workspaceId) : null;
+  });
+}
+
+export async function findSessionUser(
+  token: string,
+): Promise<SessionUser | null> {
   const [user] = await database()
-    .select(publicFields)
-    .from(users)
-    .where(eq(users.id, id))
+    .select({
+      ...publicFields,
+      workspaceId: sessions.workspaceId,
+      emailVerifiedAt: users.emailVerifiedAt,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .innerJoin(workspaces, eq(workspaces.id, sessions.workspaceId))
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.userId, sessions.userId),
+        eq(workspaceMembers.workspaceId, sessions.workspaceId),
+      ),
+    )
+    .where(
+      and(
+        eq(sessions.tokenHash, hashOpaqueToken(token)),
+        isNull(sessions.revokedAt),
+        gt(sessions.expiresAt, now),
+        enabledUser,
+        isHostedMode()
+          ? isNotNull(users.emailVerifiedAt)
+          : eq(workspaces.slug, "default"),
+      ),
+    )
     .limit(1);
   return user ?? null;
+}
+
+export async function revokeSessionByToken(token: string) {
+  if (!isOpaqueToken(token)) return;
+  await database()
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(sessions.tokenHash, hashOpaqueToken(token)),
+        isNull(sessions.revokedAt),
+      ),
+    );
+}
+
+export async function revokeAllUserSessions(userId: string) {
+  await database()
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }

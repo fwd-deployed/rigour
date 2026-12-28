@@ -1,18 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  createSessionToken,
   DISABLED_PASSWORD_HASH,
-  getSessionSecret,
   hashPassword,
   SESSION_COOKIE,
   SESSION_TTL,
   verifyPassword,
 } from "./auth";
 import {
+  consumeVerificationToken,
   createFirstUser,
+  createHostedUser,
+  createSession,
   findUserForLogin,
+  issueVerificationToken,
+  revokeSessionByToken,
   type WorkspaceUser,
 } from "./auth-store";
+import { isHostedMode } from "./deployment-mode";
+import { sendVerificationEmail } from "./email";
 import { resolveSession } from "./session";
 
 function json(body: object, status = 200) {
@@ -48,13 +53,13 @@ function cookieOptions(request: NextRequest, maxAge: number) {
 function authenticated(
   request: NextRequest,
   user: WorkspaceUser,
-  secret: string,
+  token: string,
   status = 200,
 ) {
   const response = json({ user }, status);
   response.cookies.set(
     SESSION_COOKIE,
-    createSessionToken(user.id, secret),
+    token,
     cookieOptions(request, SESSION_TTL),
   );
   return response;
@@ -67,7 +72,7 @@ function expectsJson(request: NextRequest) {
   );
 }
 
-async function credentials(request: NextRequest) {
+async function jsonFields(request: NextRequest) {
   if (!expectsJson(request)) return error("Expected a JSON request.", 415);
   let body: unknown;
   try {
@@ -76,52 +81,115 @@ async function credentials(request: NextRequest) {
     return error("Invalid JSON.", 400);
   }
   if (!body || typeof body !== "object" || Array.isArray(body))
-    return error("Invalid credentials.", 400);
-  const fields = body as Record<string, unknown>;
-  const email =
-    typeof fields.email === "string" ? fields.email.trim().toLowerCase() : "";
+    return error("Invalid request.", 400);
+  return body as Record<string, unknown>;
+}
+
+function normalizedEmail(value: unknown) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return email.length <= 254 &&
+    /^[^\s@<>,;:"()\\]+@[^\s@<>,;:"()\\]+\.[^\s@<>,;:"()\\]+$/.test(email) &&
+    !email.includes("\0")
+    ? email
+    : null;
+}
+
+async function credentials(request: NextRequest) {
+  const fields = await jsonFields(request);
+  if (fields instanceof Response) return fields;
+  const email = normalizedEmail(fields.email);
   const password = typeof fields.password === "string" ? fields.password : "";
   const name = typeof fields.name === "string" ? fields.name.trim() : "";
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-    !password ||
-    Buffer.byteLength(password) > 128
-  ) {
+  if (!email || !password || Buffer.byteLength(password) > 128) {
     return error("Enter a valid email and password (up to 128 bytes).", 400);
   }
-  return { email, password, name };
+  return { email, password, name, workspaceName: fields.workspaceName };
+}
+
+async function deliverVerification(
+  request: NextRequest,
+  user: WorkspaceUser,
+  token: string,
+) {
+  try {
+    const url = new URL(
+      "/verify-email",
+      process.env.APP_URL || request.nextUrl.origin,
+    );
+    if (url.protocol !== "https:" && url.protocol !== "http:")
+      throw new Error("APP_URL must be an HTTP(S) URL.");
+    url.searchParams.set("token", token);
+    await sendVerificationEmail({
+      to: user.email,
+      name: user.name,
+      verifyUrl: url.href,
+    });
+  } catch {
+    console.error(
+      "Could not send the email verification link. Check email configuration.",
+    );
+  }
 }
 
 export async function signup(request: NextRequest) {
-  const secret = getSessionSecret();
-  if (!secret) return unavailable();
   const input = await credentials(request);
   if (input instanceof Response) return input;
-  if (!input.name || input.name.length > 100 || input.password.length < 12) {
+  if (
+    !input.name ||
+    input.name.length > 100 ||
+    input.name.includes("\0") ||
+    input.password.length < 12
+  ) {
     return error("Enter a name and a password of at least 12 characters.", 400);
   }
 
+  const hosted = isHostedMode();
+  const workspaceName =
+    typeof input.workspaceName === "string" ? input.workspaceName.trim() : "";
+  if (
+    hosted &&
+    ((input.workspaceName !== undefined &&
+      typeof input.workspaceName !== "string") ||
+      workspaceName.length > 100 ||
+      workspaceName.includes("\0"))
+  )
+    return error("Enter a workspace name of up to 100 characters.", 400);
+
   try {
-    const user = await createFirstUser({
+    const record = {
       email: input.email,
       name: input.name,
       passwordHash: await hashPassword(input.password),
-    });
-    if (!user)
+    };
+    if (hosted) {
+      const result = await createHostedUser(
+        record,
+        workspaceName || input.name,
+      );
+      if (!result) return error("This email is already in use.", 409);
+      await deliverVerification(request, result.user, result.token);
+      return json(
+        {
+          user: result.user,
+          workspace: result.workspace,
+          verificationRequired: true,
+        },
+        201,
+      );
+    }
+    const result = await createFirstUser(record);
+    if (!result)
       return error(
         "Workspace signup is closed or this email is already in use.",
         409,
       );
-    return authenticated(request, user, secret, 201);
+    return authenticated(request, result.user, result.token, 201);
   } catch {
     return unavailable();
   }
 }
 
 export async function login(request: NextRequest) {
-  const secret = getSessionSecret();
-  if (!secret) return unavailable();
   const input = await credentials(request);
   if (input instanceof Response) return input;
 
@@ -132,24 +200,63 @@ export async function login(request: NextRequest) {
       user?.passwordHash ?? DISABLED_PASSWORD_HASH,
     );
     if (!user || !verified) return unauthorized();
+    if (isHostedMode() && !user.emailVerifiedAt)
+      return error("Verify your email address before signing in.", 403);
+    const token = await createSession(user.id);
+    if (!token) return unauthorized();
     return authenticated(
       request,
       { id: user.id, email: user.email, name: user.name },
-      secret,
+      token,
     );
   } catch {
     return unavailable();
   }
 }
 
-export function logout(request: NextRequest) {
+export async function logout(request: NextRequest) {
   if (!expectsJson(request)) return error("Expected a JSON request.", 415);
-  const response = new NextResponse(null, {
-    status: 204,
-    headers: { "Cache-Control": "no-store" },
-  });
-  response.cookies.set(SESSION_COOKIE, "", cookieOptions(request, 0));
-  return response;
+  try {
+    const token = request.cookies.get(SESSION_COOKIE)?.value;
+    if (token) await revokeSessionByToken(token);
+    const response = new NextResponse(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store" },
+    });
+    response.cookies.set(SESSION_COOKIE, "", cookieOptions(request, 0));
+    return response;
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function verifyEmail(request: NextRequest) {
+  const fields = await jsonFields(request);
+  if (fields instanceof Response) return fields;
+  try {
+    return typeof fields.token === "string" &&
+      (await consumeVerificationToken(fields.token))
+      ? json({ verified: true })
+      : error("This verification link is invalid or has expired.", 400);
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function resendVerification(request: NextRequest) {
+  const fields = await jsonFields(request);
+  if (fields instanceof Response) return fields;
+  const email = normalizedEmail(fields.email);
+  if (!email) return error("Enter a valid email address.", 400);
+  try {
+    const result = await issueVerificationToken(email);
+    if (result) await deliverVerification(request, result.user, result.token);
+    return json({
+      message: "If this address needs verification, we’ll send a link.",
+    });
+  } catch {
+    return unavailable();
+  }
 }
 
 export async function me(request: NextRequest) {

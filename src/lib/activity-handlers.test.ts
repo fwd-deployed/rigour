@@ -50,6 +50,8 @@ beforeEach(() => {
     id: authorId,
     name: "Maya",
     email: "maya@rigour.example",
+    workspaceId: "test-workspace",
+    emailVerifiedAt: null,
   });
 });
 

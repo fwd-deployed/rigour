@@ -8,10 +8,10 @@ import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { embedTexts } from "@/lib/ai/embeddings";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { deleteApiToken, postApiToken, postMcp } from "@/lib/mcp/handlers";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -19,11 +19,11 @@ const url = "http://localhost/api/mcp";
 
 describe.skipIf(!connectionString)("MCP server", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
-  const secret = "s".repeat(64);
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let userId: string;
+  let cookie: string;
   let token: string;
   let tokenId: string;
   let client: Client;
@@ -39,9 +39,9 @@ describe.skipIf(!connectionString)("MCP server", () => {
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: userId }] = await db.select().from(schema.users);
+    cookie = await sessionCookie(db, userId);
     const created = await postApiToken(
       session("/api/settings/tokens", "POST", { name: "Test agent" }),
     );
@@ -64,7 +64,7 @@ describe.skipIf(!connectionString)("MCP server", () => {
       method,
       headers: {
         "Content-Type": "application/json",
-        Cookie: `${SESSION_COOKIE}=${createSessionToken(userId, secret)}`,
+        Cookie: cookie,
       },
       body: JSON.stringify(body),
     });
@@ -349,7 +349,6 @@ describe.skipIf(!connectionString)("MCP server", () => {
     expect(
       (await post({ Authorization: `Bearer rgr_${"a".repeat(43)}` })).status,
     ).toBe(401);
-    const cookie = `${SESSION_COOKIE}=${createSessionToken(userId, secret)}`;
     expect((await post({ Cookie: cookie })).status).toBe(401);
     expect(
       (

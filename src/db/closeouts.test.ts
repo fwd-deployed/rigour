@@ -7,20 +7,19 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { twoLines } from "@/lib/agent/agent";
 import * as llm from "@/lib/ai/llm";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { extractCall, parseReply } from "@/lib/closeouts/extract";
 import { postCloseout, postItemReview } from "@/lib/closeouts/handlers";
 import { pendingCloseouts } from "@/lib/closeouts/store";
 import { postLiveQuery } from "@/lib/live/handlers";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
 
 describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
   const database = `rigour_test_${randomUUID().replaceAll("-", "")}`;
-  const secret = "s".repeat(64);
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -38,7 +37,6 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
-    vi.stubEnv("SESSION_SECRET", secret);
     vi.stubEnv("LLM_PROVIDER", "mock");
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: accountId }] = await db
@@ -66,7 +64,7 @@ describe.skipIf(!connectionString)("Mid-call query and call closeout", () => {
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          Cookie: `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`,
+          Cookie: await sessionCookie(db, user.id),
         }),
       },
       body: JSON.stringify(body),

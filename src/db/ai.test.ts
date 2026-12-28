@@ -9,12 +9,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { answerQuestion } from "@/lib/ai/rag";
 import { getSettings, postAnswer, putSettings } from "@/lib/ai/handlers";
 import { aiConfig } from "@/lib/ai/config";
-import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { addContextSource, indexAccount } from "@/lib/context-index/store";
 import { mockMarkdownUrl } from "@/lib/context-index/mock";
 import { searchContext } from "@/lib/context-search";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { sessionCookie } from "./auth-test-fixture";
 import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
@@ -54,17 +54,14 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     await admin?.end();
   });
 
-  const secret = "s".repeat(64);
-
   async function request(method: string, body?: object, signedIn = true) {
-    vi.stubEnv("SESSION_SECRET", secret);
     const [user] = await db.select().from(schema.users);
     return new NextRequest("http://localhost/api", {
       method,
       headers: {
         "Content-Type": "application/json",
         ...(signedIn && {
-          cookie: `${SESSION_COOKIE}=${createSessionToken(user.id, secret)}`,
+          cookie: await sessionCookie(db, user.id),
         }),
       },
       body: body && JSON.stringify(body),
