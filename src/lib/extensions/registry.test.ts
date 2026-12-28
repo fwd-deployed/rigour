@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { register } from "../../instrumentation";
-import { loadExtensions } from "./load";
+import { importTarget, loadExtensions } from "./load";
 import {
   getExtensions,
   registerExtensions,
@@ -105,6 +105,22 @@ describe("loading a module", () => {
     const defaults = getExtensions();
     await loadExtensions("");
     expect(getExtensions()).toEqual(defaults);
+  });
+
+  it("converts Windows file paths to URLs", () => {
+    expect(importTarget("C:\\app\\plugin.mjs", true)).toBe(
+      "file:///C:/app/plugin.mjs",
+    );
+    expect(importTarget("d:/app/plugin.mjs", true)).toBe(
+      "file:///d:/app/plugin.mjs",
+    );
+    expect(importTarget("\\\\server\\share\\plugin.mjs", true)).toBe(
+      "file://server/share/plugin.mjs",
+    );
+    for (const path of [".\\plugin.mjs", "..\\plugin.mjs"])
+      expect(importTarget(path, true)).toMatch(/^file:.*\/plugin\.mjs$/);
+    expect(importTarget("@rigour/cloud", true)).toBe("@rigour/cloud");
+    expect(importTarget("@rigour/cloud", false)).toBe("@rigour/cloud");
   });
 
   it("loads RIGOUR_EXTENSIONS_MODULE at server start", async () => {
