@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { assertSeedAllowed } from "../lib/env-check";
@@ -6,6 +8,9 @@ import { seedDatabase } from "./seed";
 
 async function main() {
   try {
+    for (const path of [".env.local", ".env"]) {
+      if (existsSync(path)) loadEnvFile(path);
+    }
     assertSeedAllowed();
   } catch (cause) {
     console.error(cause instanceof Error ? cause.message : "db:seed refused.");
