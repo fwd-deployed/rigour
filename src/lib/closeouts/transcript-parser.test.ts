@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { maxTurnLength } from "./transcript-limits";
 import {
+  decodeTranscript,
   maxTranscriptLength,
   maxTranscriptLines,
   parseTranscript,
   transcriptValidationError,
 } from "./transcript-parser";
+
+describe("decodeTranscript", () => {
+  it("decodes UTF-8 with or without a BOM and both UTF-16 byte orders", () => {
+    for (const bytes of [
+      [0x59, 0xc3, 0xa9],
+      [0xef, 0xbb, 0xbf, 0x59, 0xc3, 0xa9],
+      [0xff, 0xfe, 0x59, 0x00, 0xe9, 0x00],
+      [0xfe, 0xff, 0x00, 0x59, 0x00, 0xe9],
+    ]) {
+      expect(decodeTranscript(Uint8Array.from(bytes).buffer)).toBe("Yé");
+    }
+    expect(decodeTranscript(new ArrayBuffer(0))).toBe("");
+  });
+});
 
 describe("parseTranscript", () => {
   it("keeps plain paragraphs and splits labeled turns", () => {

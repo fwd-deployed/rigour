@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import {
+  decodeTranscript,
   parseTranscript,
   transcriptFileTypes,
   transcriptValidationError,
@@ -47,7 +48,10 @@ export function NewCloseoutForm({
     try {
       setUpload({
         name: file.name,
-        lines: parseTranscript(await file.text(), file.name),
+        lines: parseTranscript(
+          decodeTranscript(await file.arrayBuffer()),
+          file.name,
+        ),
       });
     } catch (cause) {
       setFileError(

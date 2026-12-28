@@ -9,6 +9,21 @@ export const transcriptFileTypes = formats
 export const maxTranscriptLines = 5000;
 export const maxTranscriptLength = 300_000;
 
+export function decodeTranscript(buffer: ArrayBuffer) {
+  const [first, second] = new Uint8Array(
+    buffer,
+    0,
+    Math.min(buffer.byteLength, 2),
+  );
+  const encoding =
+    first === 0xff && second === 0xfe
+      ? "utf-16le"
+      : first === 0xfe && second === 0xff
+        ? "utf-16be"
+        : "utf-8";
+  return new TextDecoder(encoding).decode(buffer);
+}
+
 const vttTiming =
   /^(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}[ \t]+-->[ \t]+(?:\d{2,}:)?\d{2}:\d{2}\.\d{3}(?:[ \t].*)?$/;
 const srtTiming =
