@@ -75,7 +75,7 @@ describe("open-source defaults", () => {
 
   it("lists the default settings pages", async () => {
     expect(await getExtensions().settingsNav.items("w")).toEqual([
-      { label: "Integrations", href: "/integrations" },
+      { label: "Integrations", href: "/settings/integrations" },
       { label: "Team", href: "/settings/team" },
       { label: "Audit", href: "/settings/audit" },
     ]);

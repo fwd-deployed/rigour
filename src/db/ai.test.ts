@@ -187,6 +187,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     const text = await saved.text();
     expect(text).not.toContain("sk-secret");
     expect(JSON.parse(text).keys.anthropic.saved).toBe(true);
+    expect(JSON.parse(text).ollamaByDefault.llm).toBe(true);
     const [row] = await db.select().from(schema.aiSettings);
     expect(row.anthropicKey).not.toContain("sk-secret");
     let config = await aiConfig();

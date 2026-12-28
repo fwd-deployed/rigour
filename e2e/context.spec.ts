@@ -49,4 +49,33 @@ test("switch the chat provider in workspace settings", async ({ page }) => {
   await provider.selectOption("");
   await page.getByRole("button", { name: "Save AI settings" }).click();
   await expect(page.getByText(/Answers use Mock/)).toBeVisible();
+
+  const mode = page.getByRole("combobox", { name: "AI mode" });
+  const model = page.getByRole("textbox", { name: "Chat model" });
+  const save = page.getByRole("button", { name: "Save AI settings" });
+
+  await provider.selectOption("anthropic");
+  await model.fill("claude-e2e");
+  await provider.selectOption("openai");
+  await expect(model).toHaveValue("");
+
+  await mode.selectOption("ollama");
+  await expect(provider).toHaveValue("");
+  await expect(provider.locator("option")).toHaveText([
+    "Mode default",
+    /Ollama/,
+  ]);
+
+  await mode.selectOption("managed");
+  await expect(provider.locator("option")).toHaveText(["Mode default"]);
+  await expect(model).toBeDisabled();
+  await save.click();
+  await expect(page.getByText("AI settings saved.")).toBeVisible();
+  await page.reload();
+  await expect(mode).toHaveValue("managed");
+  await expect(provider).toHaveValue("");
+
+  await mode.selectOption("");
+  await save.click();
+  await expect(page.getByText("AI settings saved.")).toBeVisible();
 });

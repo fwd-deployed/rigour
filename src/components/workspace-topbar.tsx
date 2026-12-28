@@ -4,10 +4,19 @@ import { ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ContextAgent } from "./agent/context-agent";
 import { isWithin, workspaceLinks } from "./workspace-sidebar";
+import type { SettingsNavItem } from "@/lib/extensions/types";
 
-export function WorkspaceTopbar({ canEdit }: { canEdit: boolean }) {
+export function WorkspaceTopbar({
+  canEdit,
+  settingsItems,
+}: {
+  canEdit: boolean;
+  settingsItems: SettingsNavItem[];
+}) {
   const pathname = usePathname();
-  const section = workspaceLinks.find(({ href }) => isWithin(pathname, href));
+  const section = [...workspaceLinks, ...settingsItems].find(({ href }) =>
+    isWithin(pathname, href),
+  );
 
   return (
     <header className="flex h-12 items-center justify-between gap-3 border-b border-border px-5 sm:px-8 md:h-16 lg:px-9">

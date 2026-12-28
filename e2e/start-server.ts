@@ -124,6 +124,7 @@ async function main() {
       DATABASE_MIGRATION_URL: url.href,
       SESSION_SECRET: randomBytes(32).toString("hex"),
       RIGOUR_DEPLOYMENT_MODE: hosted ? "hosted" : "self_hosted",
+      RIGOUR_EXTENSIONS_MODULE: hosted ? "./e2e/extensions-fixture.mjs" : "",
       EMAIL_PROVIDER: "console",
       APP_URL: origin,
       LINEAR_WEBHOOK_SECRET: "e2e-linear-secret",

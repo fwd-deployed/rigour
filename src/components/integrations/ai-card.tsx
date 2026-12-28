@@ -28,11 +28,111 @@ function keyHint({ saved, environment }: Settings["keys"]["openai"]) {
   return environment ? "Set in the environment." : "Not set.";
 }
 
+/** The providers each mode honours; the server ignores any other choice. */
+export function providerOptions(mode: string, hosted: boolean) {
+  const llm: (keyof typeof names)[] =
+    mode === "managed"
+      ? []
+      : mode === "ollama"
+        ? ["ollama"]
+        : hosted
+          ? ["anthropic", "openai"]
+          : ["ollama", "anthropic", "openai"];
+  const embeddings: (keyof typeof names)[] =
+    mode === "managed"
+      ? ["none"]
+      : mode === "ollama"
+        ? ["ollama", "none"]
+        : hosted
+          ? ["openai", "none"]
+          : ["ollama", "openai", "none"];
+  return { llm, embeddings };
+}
+
+type Choice = { provider: string; model: string };
+
+// A model name belongs to its provider, so both are dropped together.
+export function fitChoice(
+  choice: Choice,
+  from: string,
+  mode: string,
+  options: (keyof typeof names)[],
+  ollamaByDefault: boolean,
+) {
+  if (
+    choice.provider &&
+    !options.includes(choice.provider as keyof typeof names)
+  )
+    return { provider: "", model: "" };
+  // A blank provider may stand for a cloud default, along with its model.
+  const cloudModel =
+    mode === "ollama" &&
+    from !== "ollama" &&
+    !choice.provider &&
+    !ollamaByDefault;
+  return mode === "managed" || cloudModel ? { ...choice, model: "" } : choice;
+}
+
+/** The model to show after the provider select changes. */
+export function chooseProvider(
+  mode: string,
+  current: Choice,
+  saved: Choice,
+  provider: string,
+): Choice {
+  // In Ollama mode, the mode default is Ollama.
+  const name = (value: string) =>
+    mode === "ollama" && !value ? "ollama" : value;
+  const match = [current, saved].find(
+    (choice) => name(choice.provider) === name(provider),
+  );
+  return { provider, model: match?.model ?? "" };
+}
+
 export function AiCard({ settings }: { settings: Settings }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { active, keys, hosted } = settings;
+  const [mode, setMode] = useState<string>(settings.mode);
+  const savedLlm = {
+    provider: settings.llmProvider,
+    model: settings.llmModel,
+  };
+  const savedEmbeddings = {
+    provider: settings.embeddingsProvider,
+    model: settings.embeddingsModel,
+  };
+  const fitLlm = (choice: Choice, from: string, next: string) =>
+    fitChoice(
+      choice,
+      from,
+      next,
+      providerOptions(next, hosted).llm,
+      settings.ollamaByDefault.llm,
+    );
+  const fitEmbeddings = (choice: Choice, from: string, next: string) =>
+    fitChoice(
+      choice,
+      from,
+      next,
+      providerOptions(next, hosted).embeddings,
+      settings.ollamaByDefault.embeddings,
+    );
+  const [llm, setLlm] = useState(() =>
+    fitLlm(savedLlm, settings.mode, settings.mode),
+  );
+  const [embeddings, setEmbeddings] = useState(() =>
+    fitEmbeddings(savedEmbeddings, settings.mode, settings.mode),
+  );
+  const options = providerOptions(mode, hosted);
+  const managed = mode === "managed";
+
+  function changeMode(next: string) {
+    setMode(next);
+    setLlm((choice) => fitLlm(choice, mode, next));
+    setEmbeddings((choice) => fitEmbeddings(choice, mode, next));
+  }
 
   async function save(body: object, form?: HTMLFormElement) {
     setBusy(true);
@@ -92,15 +192,24 @@ export function AiCard({ settings }: { settings: Settings }) {
   const select = (
     name: "llmProvider" | "embeddingsProvider",
     label: string,
-    options: (keyof typeof names)[],
+    value: string,
+    onChange: (provider: string) => void,
+    choices: (keyof typeof names)[],
   ) => (
     <label>
       {label}
-      <select name={name} defaultValue={settings[name]} className={field}>
+      <select
+        name={name}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={field}
+      >
         <option value="">
-          {hosted ? "Mode default" : "Environment default"}
+          {hosted || managed || mode === "ollama"
+            ? "Mode default"
+            : "Environment default"}
         </option>
-        {options.map((option) => (
+        {choices.map((option) => (
           <option key={option} value={option}>
             {names[option]}
           </option>
@@ -112,12 +221,6 @@ export function AiCard({ settings }: { settings: Settings }) {
   const modeOptions: (keyof typeof modeNames)[] = hosted
     ? ["managed", "byok"]
     : ["ollama", "byok", "managed"];
-  const llmOptions: (keyof typeof names)[] = hosted
-    ? ["anthropic", "openai"]
-    : ["ollama", "anthropic", "openai"];
-  const embeddingOptions: (keyof typeof names)[] = hosted
-    ? ["openai", "none"]
-    : ["ollama", "openai", "none"];
 
   return (
     <Card className="p-5">
@@ -135,7 +238,12 @@ export function AiCard({ settings }: { settings: Settings }) {
       >
         <label className="sm:col-span-2">
           AI mode
-          <select name="mode" defaultValue={settings.mode} className={field}>
+          <select
+            name="mode"
+            value={mode}
+            onChange={(event) => changeMode(event.target.value)}
+            className={field}
+          >
             <option value="">
               {hosted ? "Hosted default (Managed)" : "Environment default"}
             </option>
@@ -146,22 +254,62 @@ export function AiCard({ settings }: { settings: Settings }) {
             ))}
           </select>
         </label>
-        {select("llmProvider", "Chat provider", llmOptions)}
+        {managed && (
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Managed mode chooses the providers and models. Embeddings can still
+            be turned off.
+          </p>
+        )}
+        {select(
+          "llmProvider",
+          "Chat provider",
+          llm.provider,
+          (provider) =>
+            setLlm(
+              chooseProvider(
+                mode,
+                llm,
+                fitLlm(savedLlm, settings.mode, mode),
+                provider,
+              ),
+            ),
+          options.llm,
+        )}
         <label>
           Chat model
           <input
             name="llmModel"
-            defaultValue={settings.llmModel}
+            value={llm.model}
+            onChange={(event) => setLlm({ ...llm, model: event.target.value })}
+            disabled={managed}
             placeholder="Provider default"
             className={field}
           />
         </label>
-        {select("embeddingsProvider", "Embeddings provider", embeddingOptions)}
+        {select(
+          "embeddingsProvider",
+          "Embeddings provider",
+          embeddings.provider,
+          (provider) =>
+            setEmbeddings(
+              chooseProvider(
+                mode,
+                embeddings,
+                fitEmbeddings(savedEmbeddings, settings.mode, mode),
+                provider,
+              ),
+            ),
+          options.embeddings,
+        )}
         <label>
           Embeddings model
           <input
             name="embeddingsModel"
-            defaultValue={settings.embeddingsModel}
+            value={embeddings.model}
+            onChange={(event) =>
+              setEmbeddings({ ...embeddings, model: event.target.value })
+            }
+            disabled={managed}
             placeholder="Provider default"
             className={field}
           />

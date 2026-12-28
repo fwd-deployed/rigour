@@ -14,6 +14,7 @@ import {
   aiModes,
   embeddingsProviders,
   llmProviders,
+  ollamaByDefault,
   readAiSettings,
   type AiMode,
 } from "./config";
@@ -52,6 +53,7 @@ export async function getAiSettings(workspaceId?: string) {
       hosted,
       mode: hosted && saved?.mode === "ollama" ? "" : (saved?.mode ?? ""),
       activeMode: resolved.mode,
+      ollamaByDefault: ollamaByDefault(),
       llmProvider:
         hosted && saved?.llmProvider === "ollama"
           ? ""

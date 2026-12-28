@@ -82,7 +82,7 @@ export const defaultExtensions: Readonly<Extensions> = {
   },
   settingsNav: {
     items: async () => [
-      { label: "Integrations", href: "/integrations" },
+      { label: "Integrations", href: "/settings/integrations" },
       { label: "Team", href: "/settings/team" },
       { label: "Audit", href: "/settings/audit" },
     ],

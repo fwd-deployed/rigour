@@ -454,3 +454,41 @@ test("explains a Google sign-in that did not complete", async ({ page }) => {
   ).toHaveText("Google sign-in didn’t complete. Try again.");
   expect((await page.request.get("/api/auth/me")).status()).toBe(401);
 });
+
+test("lists the settings pages an extension module adds", async ({ page }) => {
+  await continueWithGoogle(page, "google-nav@example.test", "Nav Owner");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Workspace navigation" })
+      .getByRole("link", { name: "Billing" }),
+  ).toHaveAttribute("href", "/settings/billing");
+});
+
+test("sends a domain that requires single sign-on to its provider", async ({
+  page,
+}) => {
+  const signInUrl = "/api/auth/oidc/e2e/start";
+  await page.route("**/api/auth/login", (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        error: "Single sign-on is required for this domain.",
+        signInUrl,
+      },
+    }),
+  );
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill("owner@enforced.example.test");
+  await page.getByLabel("Password").fill("Local-Playwright-Fixture-Only");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const form = page.getByRole("region", { name: "Sign In to Rigour" });
+  await expect(form.getByRole("alert")).toHaveText(
+    "Single sign-on is required for this domain.",
+  );
+  await expect(
+    form.getByRole("link", { name: "Continue with single sign-on" }),
+  ).toHaveAttribute("href", signInUrl);
+  await expect(
+    page.getByRole("heading", { name: "Check your email" }),
+  ).toHaveCount(0);
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
+import { Settings, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { BrandLogo } from "./brand";
 import { CommandPalette } from "./command-palette/command-palette";
 import type { WorkspaceUser } from "@/lib/auth-store";
+import type { SettingsNavItem } from "@/lib/extensions/types";
 import type { Theme } from "@/lib/theme";
 import { SidebarAccount } from "./sidebar-account";
 
@@ -33,14 +34,14 @@ export const workspaceLinks = [
   },
   { href: "/patterns", label: "Patterns", icon: PatternsPixelIcon },
   { href: "/closeouts", label: "Call Closeouts", icon: CloseoutsPixelIcon },
-  {
-    href: "/settings/integrations",
-    label: "Integrations",
-    icon: IntegrationsPixelIcon,
-  },
-  { href: "/settings/team", label: "Team", icon: TeamPixelIcon },
-  { href: "/settings/audit", label: "Audit", icon: ShieldCheck },
 ];
+
+// Extensions add settings pages, which get the generic icon.
+const settingsIcons = new Map<string, typeof Settings | typeof TeamPixelIcon>([
+  ["/settings/integrations", IntegrationsPixelIcon],
+  ["/settings/team", TeamPixelIcon],
+  ["/settings/audit", ShieldCheck],
+]);
 
 export function isWithin(pathname: string, href: string) {
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
@@ -49,15 +50,24 @@ export function isWithin(pathname: string, href: string) {
 export function WorkspaceSidebar({
   canEdit,
   canViewAudit = false,
+  settingsItems,
   user,
   initialTheme = "light",
 }: {
   canEdit: boolean;
   canViewAudit?: boolean;
+  settingsItems: SettingsNavItem[];
   user: WorkspaceUser;
   initialTheme?: Theme;
 }) {
   const pathname = usePathname();
+  const links = [
+    ...workspaceLinks,
+    ...settingsItems.map((item) => ({
+      ...item,
+      icon: settingsIcons.get(item.href) ?? Settings,
+    })),
+  ];
 
   return (
     <aside className="flex flex-col border-b border-border bg-sidebar px-4 py-4 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0 md:py-6">
@@ -69,7 +79,7 @@ export function WorkspaceSidebar({
         aria-label="Workspace navigation"
         className="mt-3 grid grid-cols-2 gap-1 md:grid-cols-1"
       >
-        {workspaceLinks.map(({ href, label, icon: Icon }) => {
+        {links.map(({ href, label, icon: Icon }) => {
           if (href === "/settings/audit" && !canViewAudit) return null;
           const exact = pathname === href;
           const active = isWithin(pathname, href);
