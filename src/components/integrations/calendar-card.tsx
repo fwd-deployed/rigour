@@ -27,10 +27,13 @@ export function CalendarCard({
   health?: SyncHealth;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const busy = clearing || disconnecting;
   const [message, setMessage] = useState("");
 
   async function remove(disconnect: boolean) {
+    const setBusy = disconnect ? setDisconnecting : setClearing;
     setBusy(true);
     setMessage("");
     try {
@@ -91,7 +94,7 @@ export function CalendarCard({
                 <button
                   type="button"
                   className={button}
-                  disabled={busy || syncing}
+                  disabled={disconnecting}
                   onClick={() => remove(true)}
                 >
                   Disconnect Google Calendar
