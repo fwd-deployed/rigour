@@ -81,8 +81,22 @@ export function embeddingIdentity({ embeddings, embeddingsKey }: AiConfig) {
     return null;
   if (provider === "ollama" && isHostedMode()) return null;
   const identity = `${provider}:${model}`;
-  const url = provider === "openai" && openaiEndpoint(configuredBaseUrl);
-  if (!url || url === officialEndpoints.openai) return identity;
+  const defaultOllama = "http://127.0.0.1:11434";
+  const url =
+    provider === "openai"
+      ? openaiEndpoint(configuredBaseUrl)
+      : provider === "ollama"
+        ? baseUrl(
+            configuredBaseUrl ?? process.env.OLLAMA_BASE_URL,
+            defaultOllama,
+          )
+        : null;
+  if (
+    !url ||
+    (provider === "openai" && url === officialEndpoints.openai) ||
+    (provider === "ollama" && url === defaultOllama)
+  )
+    return identity;
   // Another endpoint may serve a different model under the same name. Hashed
   // because a URL can carry credentials.
   return `${identity}@${createHash("sha256").update(url).digest("hex").slice(0, 8)}`;

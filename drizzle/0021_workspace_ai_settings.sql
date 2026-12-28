@@ -10,7 +10,7 @@ SET "mode" = CASE
     OR "embeddings_provider" = 'openai'
   THEN 'byok'::"ai_mode"
   WHEN "llm_provider" = 'ollama'
-    OR "embeddings_provider" = 'ollama'
+    AND ("embeddings_provider" IN ('ollama', 'none'))
   THEN 'ollama'::"ai_mode"
   ELSE NULL
 END

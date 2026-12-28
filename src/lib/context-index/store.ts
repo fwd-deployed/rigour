@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { aiConfig } from "../ai/config";
 import { embeddingIdentity, embedTexts } from "../ai/embeddings";
+import { getExtensions } from "../extensions/registry";
 import { repoKey, type SourceDocument } from "./adapters";
 import { chunkDocument, deploymentDocument } from "./documents";
 import { contextAdapters } from "./sources";
@@ -139,7 +140,12 @@ export type IndexResult = {
 // switching providers or while the model server was down.
 async function refreshEmbeddings(accountId: string) {
   return withActiveWorkspaceDb(async (db) => {
-    const model = embeddingIdentity(await aiConfig());
+    const config = await aiConfig();
+    const resolved = await getExtensions().ai.resolveConfig(
+      config.workspaceId ?? "",
+      config,
+    );
+    const model = embeddingIdentity(resolved);
     if (!model) return;
     const stale = await db
       .select({ id: contextChunks.id, content: contextChunks.content })

@@ -19,6 +19,10 @@ export function parseAiUrl(value: string) {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
     throw new AiSecurityError("AI base URL must use http or https.");
+  if (parsed.search !== "" || parsed.hash !== "")
+    throw new AiSecurityError(
+      "AI base URL must not include a query string or fragment.",
+    );
   return parsed;
 }
 

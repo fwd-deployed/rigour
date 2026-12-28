@@ -1,5 +1,5 @@
-import { eq, sql } from "drizzle-orm";
-import { contextChunks } from "@/db/schema";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { accounts, contextChunks } from "@/db/schema";
 import { runDetached, withWorkspaceDb } from "@/db/workspaces";
 import { getExtensions } from "../extensions/registry";
 import { aiConfig } from "./config";
@@ -82,8 +82,12 @@ export async function reembedWorkspace(
       db
         .select({ id: contextChunks.id, content: contextChunks.content })
         .from(contextChunks)
+        .innerJoin(accounts, eq(accounts.id, contextChunks.accountId))
         .where(
-          sql`${contextChunks.embeddingModel} is distinct from ${targetModel}`,
+          and(
+            isNull(accounts.archivedAt),
+            sql`${contextChunks.embeddingModel} is distinct from ${targetModel}`,
+          ),
         ),
     );
 

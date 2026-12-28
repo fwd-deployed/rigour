@@ -8,7 +8,7 @@ import { getDb } from "@/db";
 import { aiSettings } from "@/db/schema";
 import { isHostedMode } from "../deployment-mode";
 import { decryptToken } from "../token-encryption";
-import { AiSecurityError } from "./http";
+import { officialEndpoints } from "./http";
 
 export const aiModes = ["managed", "byok", "ollama"] as const;
 export const llmProviders = ["ollama", "anthropic", "openai", "mock"] as const;
@@ -144,8 +144,7 @@ function resolveMode(
   env: ReturnType<typeof envProviders>,
 ): AiMode {
   if (saved?.mode) {
-    if (hosted && saved.mode === "ollama")
-      throw new AiSecurityError("Ollama is not available in hosted mode.");
+    if (hosted && saved.mode === "ollama") return "managed";
     return saved.mode;
   }
   if (hosted) {
@@ -179,25 +178,36 @@ function resolveMode(
   return "byok";
 }
 
+function isCustomWorkspaceUrl(
+  value: string | null | undefined,
+  official: string,
+) {
+  if (!value) return false;
+  return value.trim().replace(/\/$/, "") !== official.replace(/\/$/, "");
+}
+
 export async function aiConfig() {
-  const { workspaceId, row: saved } = await readWorkspaceAiSettings();
+  const { workspaceId, row: rawSaved } = await readWorkspaceAiSettings();
   const hosted = isHostedMode();
   const env = envProviders(hosted);
 
-  if (hosted) {
-    if (
-      saved?.mode === "ollama" ||
-      saved?.llmProvider === "ollama" ||
-      saved?.embeddingsProvider === "ollama"
-    ) {
-      throw new AiSecurityError("Ollama is not available in hosted mode.");
-    }
-    if (saved?.llmBaseUrl || saved?.embeddingsBaseUrl) {
-      throw new AiSecurityError(
-        "Custom AI base URLs are blocked in hosted mode.",
-      );
-    }
-  }
+  // In hosted mode, ignore legacy Ollama or custom base URL values on read so
+  // /integrations can still load and let admins update migrated settings.
+  const saved =
+    hosted && rawSaved
+      ? {
+          ...rawSaved,
+          mode: rawSaved.mode === "ollama" ? null : rawSaved.mode,
+          llmProvider:
+            rawSaved.llmProvider === "ollama" ? null : rawSaved.llmProvider,
+          embeddingsProvider:
+            rawSaved.embeddingsProvider === "ollama"
+              ? null
+              : rawSaved.embeddingsProvider,
+          llmBaseUrl: null,
+          embeddingsBaseUrl: null,
+        }
+      : rawSaved;
 
   const mode = resolveMode(saved, hosted, env);
   const stored = (value: string | null | undefined, name: string) =>
@@ -208,7 +218,14 @@ export async function aiConfig() {
     ? choose(
         llmProviders,
         llmModels,
-        { provider: "ollama", model: saved?.llmModel },
+        {
+          provider: "ollama",
+          // Drop stale cloud model names if switching to Ollama mode without clearing them.
+          model:
+            saved?.llmProvider && saved.llmProvider !== "ollama"
+              ? null
+              : saved?.llmModel,
+        },
         env.llm,
       )
     : choose(
@@ -227,7 +244,12 @@ export async function aiConfig() {
         embeddingModels,
         {
           provider: saved?.embeddingsProvider === "none" ? "none" : "ollama",
-          model: saved?.embeddingsModel,
+          model:
+            saved?.embeddingsProvider &&
+            saved.embeddingsProvider !== "ollama" &&
+            saved.embeddingsProvider !== "none"
+              ? null
+              : saved?.embeddingsModel,
         },
         env.embeddings,
       )
@@ -235,7 +257,12 @@ export async function aiConfig() {
         embeddingsProviders,
         embeddingModels,
         {
-          provider: mode === "managed" ? null : saved?.embeddingsProvider,
+          provider:
+            saved?.embeddingsProvider === "none"
+              ? "none"
+              : mode === "managed"
+                ? null
+                : saved?.embeddingsProvider,
           model: mode === "managed" ? null : saved?.embeddingsModel,
         },
         env.embeddings,
@@ -259,6 +286,19 @@ export async function aiConfig() {
         : undefined) ||
     undefined;
 
+  const customWorkspaceAnthropicUrl = isCustomWorkspaceUrl(
+    saved?.llmBaseUrl,
+    officialEndpoints.anthropic,
+  );
+  const customWorkspaceOpenaiUrl = isCustomWorkspaceUrl(
+    saved?.llmBaseUrl,
+    officialEndpoints.openai,
+  );
+  const customWorkspaceEmbeddingsUrl = isCustomWorkspaceUrl(
+    saved?.embeddingsBaseUrl,
+    officialEndpoints.openai,
+  );
+
   return {
     workspaceId,
     mode,
@@ -267,20 +307,20 @@ export async function aiConfig() {
     anthropicKey: () => {
       if (mode === "managed") return "";
       const workspaceKey = stored(saved?.anthropicKey, "anthropic");
-      if (hosted) return workspaceKey;
+      if (hosted || customWorkspaceAnthropicUrl) return workspaceKey;
       return workspaceKey || process.env.ANTHROPIC_API_KEY || "";
     },
     openaiKey: () => {
       if (mode === "managed") return "";
       const workspaceKey = stored(saved?.openaiKey, "openai");
-      if (hosted) return workspaceKey;
+      if (hosted || customWorkspaceOpenaiUrl) return workspaceKey;
       return workspaceKey || process.env.OPENAI_API_KEY || "";
     },
-    // A custom embeddings endpoint from env only ever receives its own key.
+    // A custom embeddings endpoint never receives the operator's deployment key.
     embeddingsKey: () => {
       if (mode === "managed") return "";
       const workspaceKey = stored(saved?.openaiKey, "openai");
-      if (hosted) return workspaceKey;
+      if (hosted || customWorkspaceEmbeddingsUrl) return workspaceKey;
       if (!saved?.embeddingsBaseUrl && process.env.EMBEDDINGS_BASE_URL) {
         return process.env.EMBEDDINGS_API_KEY ?? "";
       }
