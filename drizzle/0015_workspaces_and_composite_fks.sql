@@ -23,7 +23,10 @@ VALUES ('Default', 'default') ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "workspace_members" ("workspace_id", "user_id", "role")
 SELECT w."id", u."id",
-  (CASE WHEN row_number() OVER (ORDER BY u."created_at", u."id") = 1
+  (CASE WHEN row_number() OVER (
+    ORDER BY CASE WHEN u."password_hash" <> '!' THEN 0 ELSE 1 END,
+      u."created_at", u."id"
+  ) = 1
     THEN 'owner' ELSE 'member' END)::"workspace_role"
 FROM "users" u CROSS JOIN "workspaces" w
 WHERE w."slug" = 'default';

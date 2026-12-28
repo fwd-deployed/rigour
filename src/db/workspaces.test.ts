@@ -187,29 +187,64 @@ it.skipIf(!connectionString)(
   15000,
 );
 
+async function applyWorkspaceUpgrade(pool: Pool, seed: () => Promise<void>) {
+  const migrations = readMigrationFiles({ migrationsFolder });
+  for (const migration of migrations.slice(0, 15)) {
+    for (const statement of migration.sql) await pool.query(statement);
+  }
+  await seed();
+  for (const statement of migrations[15].sql) await pool.query(statement);
+}
+
+it.skipIf(!connectionString)(
+  "backfills the earliest sign-in user as owner ahead of disabled demo users",
+  async () => {
+    await withDatabase(async (pool) => {
+      await applyWorkspaceUpgrade(pool, async () => {
+        await pool.query(
+          `INSERT INTO users (email, name, password_hash, created_at) VALUES
+            ('demo@example.com', 'Demo', '!', '2025-01-01'),
+            ('operator@example.com', 'Operator', 'fixture-hash', '2025-02-01'),
+            ('teammate@example.com', 'Teammate', 'fixture-hash', '2025-03-01')`,
+        );
+      });
+      expect(
+        (
+          await pool.query(
+            `SELECT u.email, m.role FROM workspace_members m
+             JOIN users u ON u.id = m.user_id ORDER BY u.created_at`,
+          )
+        ).rows,
+      ).toEqual([
+        { email: "demo@example.com", role: "member" },
+        { email: "operator@example.com", role: "owner" },
+        { email: "teammate@example.com", role: "member" },
+      ]);
+    });
+  },
+  15000,
+);
+
 it.skipIf(!connectionString)(
   "backfills legacy rows and enforces workspace boundaries",
   async () => {
     await withDatabase(async (pool) => {
-      const migrations = readMigrationFiles({ migrationsFolder });
-      for (const migration of migrations.slice(0, 15)) {
-        for (const statement of migration.sql) await pool.query(statement);
-      }
-      await pool.query(
-        `INSERT INTO users (id, email, name, password_hash, created_at) VALUES
-        ($1, 'member@example.com', 'Member', '!', '2025-02-01'),
-        ($2, 'owner@example.com', 'Owner', '!', '2025-01-01')`,
-        [member, owner],
-      );
       const legacy = tenantFixtures("legacy");
-      for (const [table, row] of Object.entries(legacy.rows)) {
-        await insert(
-          pool,
-          table,
-          table === "ai_settings" ? { ...row, id: 1 } : row,
+      await applyWorkspaceUpgrade(pool, async () => {
+        await pool.query(
+          `INSERT INTO users (id, email, name, password_hash, created_at) VALUES
+          ($1, 'member@example.com', 'Member', '!', '2025-02-01'),
+          ($2, 'owner@example.com', 'Owner', '!', '2025-01-01')`,
+          [member, owner],
         );
-      }
-      for (const statement of migrations[15].sql) await pool.query(statement);
+        for (const [table, row] of Object.entries(legacy.rows)) {
+          await insert(
+            pool,
+            table,
+            table === "ai_settings" ? { ...row, id: 1 } : row,
+          );
+        }
+      });
 
       const workspaceId = await getDefaultWorkspaceId(drizzle(pool));
       for (const table of Object.keys(legacy.rows)) {
