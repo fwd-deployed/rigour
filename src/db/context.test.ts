@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
@@ -13,7 +13,7 @@ import {
 } from "@/lib/integration-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
-import { getDefaultWorkspaceId } from "./workspaces";
+import { getDefaultWorkspaceId, withWorkspaceDb } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -190,6 +190,53 @@ describe.skipIf(!connectionString)("integration context storage", () => {
       .set({ archivedAt: new Date() })
       .where(eq(schema.accounts.id, account.id));
     expect(await searchContext(search)).toEqual([]);
+  });
+
+  it("finds a workspace's matches through an HNSW index crowded by another", async () => {
+    const { account } = await fixtures();
+    const [mine] = await db
+      .insert(schema.contextChunks)
+      .values(chunk(account.id, "Far but ours", embedding(0.5, 1)))
+      .returning();
+    const [otherWorkspace] = await db
+      .insert(schema.workspaces)
+      .values({ name: "Crowded", slug: "crowded" })
+      .returning();
+    const [{ fdeOwnerId }] = await db
+      .select({ fdeOwnerId: schema.accounts.fdeOwnerId })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, account.id));
+    const [theirs] = await db
+      .insert(schema.accounts)
+      .values({
+        workspaceId: otherWorkspace.id,
+        name: "Acme",
+        tier: "Startup",
+        fdeOwnerId,
+      })
+      .returning();
+    await db.insert(schema.contextChunks).values(
+      Array.from({ length: 300 }, (_, index) => ({
+        ...chunk(theirs.id, "Near but theirs", embedding(1, index / 10_000)),
+        workspaceId: otherWorkspace.id,
+      })),
+    );
+
+    const results = await withWorkspaceDb(workspaceId, async (tx) => {
+      // Leave the planner only the HNSW index.
+      await tx.execute(
+        sql`SELECT set_config('enable_seqscan', 'off', true), set_config('enable_bitmapscan', 'off', true), set_config('enable_sort', 'off', true)`,
+      );
+      return searchContext({
+        query: "",
+        embedding: embedding(1, 0),
+        minSimilarity: 0.1,
+      });
+    });
+    expect(results.map(({ id }) => id)).toContain(mine.id);
+    expect(results.map(({ content }) => content)).not.toContain(
+      "Near but theirs",
+    );
   });
 
   it("follows use case moves and applies delete policies", async () => {

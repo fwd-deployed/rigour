@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { NextRequest } from "next/server";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { embedTexts } from "@/lib/ai/embeddings";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { deleteApiToken, postApiToken, postMcp } from "@/lib/mcp/handlers";
 import * as databaseModule from "./index";
@@ -39,6 +40,7 @@ describe.skipIf(!connectionString)("MCP server", () => {
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
+    vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: userId }] = await db.select().from(schema.users);
     const created = await postApiToken(
       session("/api/settings/tokens", "POST", { name: "Test agent" }),
@@ -199,6 +201,145 @@ describe.skipIf(!connectionString)("MCP server", () => {
       expect(made.error).toContain("use case is blank");
     }
     expect(await db.select().from(schema.asks)).toHaveLength(before.length);
+  });
+
+  async function issue(body: object) {
+    const response = await postApiToken(
+      session("/api/settings/tokens", "POST", { name: "Scoped", ...body }),
+    );
+    return { status: response.status, ...(await response.json()) };
+  }
+
+  const initialize = (bearer: string) =>
+    postMcp(
+      new NextRequest(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          Accept: "application/json, text/event-stream",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+    );
+
+  it("lets a read-only token read but not record", async () => {
+    const created = await issue({ scopes: ["read"] });
+    expect(created).toMatchObject({ status: 201, scopes: ["read"] });
+    const reader = await connect(created.token);
+    const asksBefore = await db.select().from(schema.asks);
+    const activitiesBefore = await db.select().from(schema.activities);
+    const read = await reader.callTool({
+      name: "get_account_context",
+      arguments: { account: "Northstar Health" },
+    });
+    expect(read.isError).toBeFalsy();
+    for (const [name, args] of [
+      ["create_ask", { title: "Nope" }],
+      ["log_milestone", { summary: "Nope" }],
+    ] as const) {
+      const result = await reader.callTool({
+        name,
+        arguments: { account: "Northstar Health", ...args },
+      });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("write scope");
+    }
+    expect(await db.select().from(schema.asks)).toEqual(asksBefore);
+    expect(await db.select().from(schema.activities)).toEqual(activitiesBefore);
+    await reader.close();
+  });
+
+  it("refuses an expired token", async () => {
+    const created = await issue({ expiresInDays: 30 });
+    expect(created).toMatchObject({ status: 201, expired: false });
+    expect(Date.parse(created.expiresAt)).toBeGreaterThan(Date.now());
+    expect((await initialize(created.token)).status).toBe(200);
+    await db
+      .update(schema.apiTokens)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.apiTokens.id, created.id));
+    expect((await initialize(created.token)).status).toBe(401);
+  });
+
+  it("refuses a removed member's token", async () => {
+    const created = await issue({});
+    expect((await initialize(created.token)).status).toBe(200);
+    const members = await db.delete(schema.workspaceMembers).returning();
+    try {
+      expect((await initialize(created.token)).status).toBe(401);
+    } finally {
+      await db.insert(schema.workspaceMembers).values(members);
+    }
+  });
+
+  it("rejects unknown scopes and lifetimes", async () => {
+    for (const body of [
+      { scopes: [] },
+      { scopes: ["write"] },
+      { scopes: ["read", "admin"] },
+      { scopes: "read" },
+      { expiresInDays: 0 },
+      { expiresInDays: 1.5 },
+      { expiresInDays: "30" },
+      { expiresInDays: 3651 },
+    ])
+      expect((await issue(body)).status).toBe(400);
+  });
+
+  it("keeps a token and its searches inside its own workspace", async () => {
+    const [other] = await db
+      .insert(schema.workspaces)
+      .values({ name: "Other workspace", slug: "other" })
+      .returning();
+    await db
+      .insert(schema.workspaceMembers)
+      .values({ workspaceId: other.id, userId, role: "member" });
+    const [account] = await db
+      .insert(schema.accounts)
+      .values({
+        workspaceId: other.id,
+        name: "Northstar Health",
+        tier: "Startup",
+        fdeOwnerId: userId,
+      })
+      .returning();
+    const vector = (await embedTexts(["quokkaledger"])).vectors[0];
+    await db.insert(schema.contextChunks).values({
+      workspaceId: other.id,
+      accountId: account.id,
+      source: "slack",
+      sourceId: "other",
+      content: "quokkaledger",
+      embedding: vector,
+    });
+    const theirs = `rgr_${"b".repeat(43)}`;
+    await db.insert(schema.apiTokens).values({
+      workspaceId: other.id,
+      userId,
+      name: "Theirs",
+      tokenHash: createHash("sha256").update(theirs).digest("hex"),
+      scopes: ["read"],
+    });
+
+    const mine = (await issue({})).token;
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    try {
+      const search = async (bearer: string) => {
+        const connected = await connect(bearer);
+        const result = await connected.callTool({
+          name: "search_context",
+          arguments: { query: "quokkaledger", account: "Northstar Health" },
+        });
+        await connected.close();
+        expect(result.isError).toBeFalsy();
+        return JSON.stringify(result.content);
+      };
+      expect(await search(theirs)).toContain("quokkaledger");
+      expect(await search(mine)).not.toContain("quokkaledger");
+    } finally {
+      vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "self_hosted");
+    }
   });
 
   it("refuses unknown, foreign-origin, and revoked credentials", async () => {

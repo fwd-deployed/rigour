@@ -12,7 +12,11 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { withActiveWorkspaceDb, type WorkspaceDb } from "@/db/workspaces";
+import {
+  resolveWorkspaceId,
+  withActiveWorkspaceDb,
+  type WorkspaceDb,
+} from "@/db/workspaces";
 import { type AnyPgColumn, unionAll } from "drizzle-orm/pg-core";
 import { accounts, contextChunks, useCases } from "@/db/schema";
 
@@ -71,7 +75,10 @@ export async function searchContext({
   limit = 10,
 }: ContextSearch) {
   return withActiveWorkspaceDb(async (db) => {
+    const workspaceId = resolveWorkspaceId();
+    // Explicit on top of RLS, so both rankings are tenant-scoped on their own.
     const scope = and(
+      eq(contextChunks.workspaceId, workspaceId),
       accountId ? eq(contextChunks.accountId, accountId) : undefined,
       useCaseId ? eq(contextChunks.useCaseId, useCaseId) : undefined,
       deploymentId
@@ -83,7 +90,12 @@ export async function searchContext({
         db
           .select({ id: accounts.id })
           .from(accounts)
-          .where(isNull(accounts.archivedAt)),
+          .where(
+            and(
+              eq(accounts.workspaceId, workspaceId),
+              isNull(accounts.archivedAt),
+            ),
+          ),
       ),
     );
     const tsquery = anyTerm
@@ -105,9 +117,18 @@ export async function searchContext({
       .limit(candidates);
     let ranked = keyword.$dynamic();
     if (embedding) {
+      // The HNSW index is shared by all workspaces and filtered afterwards, so
+      // keep scanning until enough rows in scope are found (pgvector 0.8+).
+      await db.execute(
+        sql`SELECT set_config('hnsw.iterative_scan', 'strict_order', true), set_config('hnsw.ef_search', '100', true)`,
+      );
       const distance = cosineDistance(contextChunks.embedding, embedding);
-      const semantic = db
-        .select(rankedBy(distance))
+      // Ordered by distance alone, which is what lets the index serve it.
+      const nearest = db
+        .select({
+          id: contextChunks.id,
+          distance: sql<number>`${distance}`.as("distance"),
+        })
         .from(contextChunks)
         .where(
           and(
@@ -116,13 +137,24 @@ export async function searchContext({
             embeddingModel
               ? eq(contextChunks.embeddingModel, embeddingModel)
               : undefined,
-            minSimilarity === undefined
-              ? undefined
-              : lte(distance, 1 - minSimilarity),
           ),
         )
-        .orderBy(distance, asc(contextChunks.id))
-        .limit(candidates);
+        .orderBy(distance)
+        .limit(candidates)
+        .as("nearest");
+      const semantic = db
+        .select({
+          id: nearest.id,
+          rank: sql<number>`row_number() over (order by ${nearest.distance}, ${nearest.id})`.as(
+            "rank",
+          ),
+        })
+        .from(nearest)
+        .where(
+          minSimilarity === undefined
+            ? undefined
+            : lte(nearest.distance, 1 - minSimilarity),
+        );
       ranked = unionAll(semantic, keyword) as unknown as typeof ranked;
     }
     const matches = ranked.as("matches");

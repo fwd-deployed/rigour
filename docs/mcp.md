@@ -16,11 +16,21 @@ Rigour is a [Model Context Protocol](https://modelcontextprotocol.io) server, so
 
 Search checks current CRM records, including up to 200 open asks and 30 activities in scope, and returns up to eight matches from [indexed context](self-hosting.md#docs-and-repo-context). It reads deployment topology from live records rather than from its indexed copy. Indexed matches by meaning use the configured embeddings provider.
 
+The three tools that only read need the `read` scope; `create_ask` and `log_milestone` need `write`. A token without the scope gets a tool error and nothing is recorded.
+
 `create_ask` and `log_milestone` write immediately. Rigour has no approval step of its own for them, so keep your client's tool approval on. The other three tools are marked read-only.
 
 ## Create a token
 
-Sign in, open **Integrations** (`/integrations`), and under **Coding agents (MCP)** name the token and select **Create token**. It is shown once. It acts as you and can read every active account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash. Tokens do not expire, and a missing or revoked token returns HTTP 401.
+Sign in, open **Integrations** (`/integrations`), and under **Coding agents (MCP)** name the token and select **Create token**. It is shown once. It acts as you and can read every active account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash.
+
+- **Access:** **Read and write** (the default) or **Read only**.
+- **Expires:** **Never** (the default), or after 30 days, 90 days, or a year.
+- **Workspace:** a token belongs to the workspace it was created in and sees nothing outside it, even where another workspace has an account with the same name. Self-hosted installations serve their default workspace only.
+
+A missing, revoked, or expired token returns HTTP 401, as does a token whose owner is no longer a member of its workspace. Tokens created before scopes existed keep read and write access and do not expire.
+
+`POST /api/settings/tokens` takes `name`, and optionally `scopes` (`["read"]` or `["read", "write"]`) and `expiresInDays` (1 to 3650, or `null` for never).
 
 Keep tokens out of files you commit.
 

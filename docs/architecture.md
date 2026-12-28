@@ -239,7 +239,7 @@ Moving a use case to another account reassigns its linked asks, activities, and 
 
 An `integration_connections` row is workspace-wide, not tied to a CRM account, and unique by `(provider, external_account_id)`. [`integration-store.ts`](../src/lib/integration-store.ts) stores OAuth and API access tokens and optional refresh tokens encrypted with AES-256-GCM ([`token-encryption.ts`](../src/lib/token-encryption.ts)) and records named sync cursors per connection.
 
-Each `context_chunks` row holds source metadata, text, and an optional embedding (up to 1536 dimensions, zero-padded) with the model that made it. [`context-search.ts`](../src/lib/context-search.ts) takes query text, an optional embedding, and its model. It searches one non-archived account, or all of them, optionally narrowed to one use case. It ranks up to 50 candidates each by exact pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index; there is no approximate vector index.
+Each `context_chunks` row holds source metadata, text, and an optional embedding (up to 1536 dimensions, zero-padded) with the model that made it. [`context-search.ts`](../src/lib/context-search.ts) takes query text, an optional embedding, and its model. It searches one non-archived account, or all of them, optionally narrowed to one use case. It ranks up to 50 candidates each by pgvector cosine distance and PostgreSQL English full-text relevance, then combines the rankings with reciprocal rank fusion (10 results by default). The generated `search_vector` column has a GIN index, and `embedding` an HNSW index, so semantic ranking can be approximate. Both rankings are filtered by workspace; with pgvector's iterative scan, rows outside the filter don't use up the candidate limit (up to pgvector's `hnsw.max_scan_tuples`, 20,000 by default).
 
 Chunks without an embedding are found by keyword only. The account **Context** tab uses `GET /api/accounts/[id]/context` to search indexed context; `POST` and `DELETE` on the same route manage sources. The workspace command palette uses separate CRM record search.
 
@@ -286,7 +286,7 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 
 ## MCP and patterns
 
-The [MCP server](mcp.md) exposes five tools through `POST /api/mcp`. It authenticates with a bearer token, not a browser session. Tokens are issued and revoked from Integrations via `POST /api/settings/tokens` and `DELETE /api/settings/tokens/[id]`; `api_tokens` stores each token's hash and owner.
+The [MCP server](mcp.md) exposes five tools through `POST /api/mcp`. It authenticates with a bearer token, not a browser session. Tokens are issued and revoked from Integrations via `POST /api/settings/tokens` and `DELETE /api/settings/tokens/[id]`; `api_tokens` stores each token's hash, owner, workspace, scopes (`read`, `write`), and optional expiry. Each request checks that the token has not expired and that its owner is still a workspace member; each tool checks its scope.
 
 [`src/lib/patterns/`](../src/lib/patterns/) groups similar asks using embeddings or a keyword fallback. `pattern_runs` records the most recent grouping; the [Patterns page](self-hosting.md#cross-account-patterns) reads current account and ask data when displaying it.
 

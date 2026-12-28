@@ -19,6 +19,7 @@ import { createAsk } from "../ask-store";
 import { parseAskFields } from "../ask-validation";
 import { askKinds, askPriorities, askWaitingOnOptions } from "../asks";
 import { deploymentEnvironments } from "../deployment-topology";
+import type { TokenScope } from "./scopes";
 
 /** A message the calling agent can act on. Other errors stay on the server. */
 class ToolError extends Error {}
@@ -272,10 +273,17 @@ const useCase = z.string().optional().describe("Use case title or ID");
 const read = { readOnlyHint: true };
 const write = { readOnlyHint: false, destructiveHint: false };
 
-/** The tools, acting as one workspace user. */
-export function createMcpServer(userId: string, workspaceId: string) {
-  const scopedAnswer = (action: () => Promise<object>) =>
-    answer(() => withWorkspaceDb(workspaceId, action));
+/** The tools, acting as one workspace user within a token's scopes. */
+export function createMcpServer(
+  { userId, scopes }: { userId: string; scopes: TokenScope[] },
+  workspaceId: string,
+) {
+  const scopedAnswer = (scope: TokenScope, action: () => Promise<object>) =>
+    answer(() => {
+      if (!scopes.includes(scope))
+        throw new ToolError(`This token does not have the ${scope} scope.`);
+      return withWorkspaceDb(workspaceId, action);
+    });
   const server = new McpServer(
     { name: "rigour", version: "0.1.0" },
     {
@@ -292,7 +300,7 @@ export function createMcpServer(userId: string, workspaceId: string) {
       inputSchema: { account },
       annotations: read,
     },
-    ({ account }) => scopedAnswer(() => accountContext(account)),
+    ({ account }) => scopedAnswer("read", () => accountContext(account)),
   );
 
   server.registerTool(
@@ -307,7 +315,7 @@ export function createMcpServer(userId: string, workspaceId: string) {
       annotations: read,
     },
     ({ account, environment }) =>
-      scopedAnswer(() => topologyOf(account, environment)),
+      scopedAnswer("read", () => topologyOf(account, environment)),
   );
 
   server.registerTool(
@@ -321,7 +329,7 @@ export function createMcpServer(userId: string, workspaceId: string) {
       },
       annotations: read,
     },
-    ({ query, account }) => scopedAnswer(() => search(query, account)),
+    ({ query, account }) => scopedAnswer("read", () => search(query, account)),
   );
 
   server.registerTool(
@@ -341,7 +349,7 @@ export function createMcpServer(userId: string, workspaceId: string) {
       annotations: write,
     },
     ({ account, useCase, ...input }) =>
-      scopedAnswer(async () => {
+      scopedAnswer("write", async () => {
         const { id: accountId } = await findAccount(account);
         const useCaseId = await findUseCase(accountId, useCase);
         const fields = valid(() =>
@@ -370,7 +378,7 @@ export function createMcpServer(userId: string, workspaceId: string) {
       annotations: write,
     },
     ({ account, useCase, summary, occurredAt }) =>
-      scopedAnswer(async () => {
+      scopedAnswer("write", async () => {
         const { id: accountId } = await findAccount(account);
         const useCaseId = await findUseCase(accountId, useCase);
         const activity = await createActivity(

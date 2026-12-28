@@ -3,6 +3,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "@playwright/test";
 import { signIn } from "./auth";
+import { formerMemberToken, otherWorkspaceMarker } from "./mcp-fixtures";
 
 async function call(
   client: Client,
@@ -78,4 +79,53 @@ test("a coding agent reads and records through MCP", async ({
   await expect(spare).toBeVisible();
   await page.getByRole("button", { name: "Revoke E2E spare" }).click();
   await expect(spare).toBeHidden();
+});
+
+test("MCP stays in its workspace and honors read-only and removed members", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await signIn(page);
+  await page.goto("/integrations");
+  await page.getByLabel("Token name").fill("E2E reader");
+  await page.getByLabel("Access").selectOption("read");
+  await page.getByLabel("Expires").selectOption("30");
+  await page.getByRole("button", { name: "Create token" }).click();
+  const token = await page.getByText(/^rgr_/).innerText();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "E2E reader" }),
+  ).toContainText("read only, expires");
+
+  const reader = new Client({ name: "e2e-reader", version: "1" });
+  await reader.connect(
+    new StreamableHTTPClientTransport(new URL("/api/mcp", baseURL), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  // Another workspace has an account of the same name.
+  const found = await call(reader, "search_context", {
+    query: `PrivateLink ${otherWorkspaceMarker}`,
+    account: "Northstar Health",
+  });
+  expect(found.results.length).toBeGreaterThan(0);
+  expect(JSON.stringify(found)).not.toContain(otherWorkspaceMarker);
+
+  const refused = await reader.callTool({
+    name: "create_ask",
+    arguments: { account: "Northstar Health", title: "Not allowed" },
+  });
+  expect(refused.isError).toBe(true);
+  expect(JSON.stringify(refused.content)).toContain("write scope");
+  await reader.close();
+
+  const removed = await request.post("/api/mcp", {
+    headers: { Authorization: `Bearer ${formerMemberToken}` },
+    data: {},
+  });
+  expect(removed.status()).toBe(401);
+  await page.getByRole("button", { name: "Revoke E2E reader" }).click();
+  await expect(
+    page.getByRole("button", { name: "Revoke E2E reader" }),
+  ).toBeHidden();
 });
