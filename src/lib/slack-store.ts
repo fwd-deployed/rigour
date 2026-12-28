@@ -49,10 +49,10 @@ export function listSlackConnections() {
   });
 }
 
-export async function getSlackConnection(
-  by: { id: string } | { teamId: string },
-) {
-  const found = await withActiveWorkspaceDb(async (db) => {
+type ConnectionKey = { id: string } | { teamId: string };
+
+export function findSlackConnection(by: ConnectionKey) {
+  return withActiveWorkspaceDb(async (db) => {
     const [connection] = await db
       .select({
         id: integrationConnections.id,
@@ -71,6 +71,10 @@ export async function getSlackConnection(
       );
     return connection;
   });
+}
+
+export async function getSlackConnection(by: ConnectionKey) {
+  const found = await findSlackConnection(by);
   if (!found) return undefined;
   const { workspaceId, ...connection } = found;
   const token = await getValidAccessToken(workspaceId, connection.id);

@@ -12,6 +12,7 @@ import { createSession } from "@/lib/auth-store";
 import { registerExtensions, resetExtensions } from "@/lib/extensions/registry";
 import { getConnectionTokens } from "@/lib/integration-store";
 import { processNextJob } from "@/lib/job-worker";
+import { handleSlackEvent } from "@/lib/slack-events";
 import {
   finishSlackOAuth,
   postSlackConnection,
@@ -361,5 +362,22 @@ describe.skipIf(!connectionString)("Workspace-scoped Slack OAuth", () => {
       code: "invalid_refresh_token",
     });
     expect((await tokens())!.refreshToken).toBe(before!.refreshToken);
+
+    // A channel ID change needs no token, so it is not lost meanwhile.
+    const renamed = "C0NEW00001";
+    await handleSlackEvent(
+      {
+        team_id: teamId,
+        event: {
+          type: "channel_id_changed",
+          old_channel_id: channel,
+          new_channel_id: renamed,
+        },
+      },
+      acme.workspaceId,
+    );
+    expect(await db.select().from(schema.slackChannels)).toMatchObject([
+      { channelId: renamed },
+    ]);
   });
 });
