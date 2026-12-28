@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { accounts, activities, asks, patternRuns } from "@/db/schema";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { database } from "../agent/records";
 import { cluster } from "./cluster";
 
@@ -48,8 +49,11 @@ export async function clusterAsks() {
     (ids) => new Set(ids.map((id) => account.get(id))).size > 1,
   );
   await database().transaction(async (tx) => {
-    await tx.delete(patternRuns);
-    await tx.insert(patternRuns).values({ method, themes });
+    const workspaceId = await getDefaultWorkspaceId(tx);
+    await tx
+      .delete(patternRuns)
+      .where(eq(patternRuns.workspaceId, workspaceId));
+    await tx.insert(patternRuns).values({ workspaceId, method, themes });
   });
 }
 
@@ -59,6 +63,7 @@ export async function listPatterns() {
   const [run] = await db
     .select()
     .from(patternRuns)
+    .where(eq(patternRuns.workspaceId, await getDefaultWorkspaceId(db)))
     .orderBy(desc(patternRuns.createdAt))
     .limit(1);
   if (!run) return { ranAt: null, method: null, themes: [] };

@@ -190,7 +190,7 @@ export function createChannelMapping(values: {
   type Result = { id: string } | "account_not_found" | "already_mapped";
   return slackDatabase().transaction(async (tx): Promise<Result> => {
     const [account] = await tx
-      .select({ id: accounts.id })
+      .select({ workspaceId: accounts.workspaceId })
       .from(accounts)
       .where(
         and(eq(accounts.id, values.accountId), isNull(accounts.archivedAt)),
@@ -199,7 +199,7 @@ export function createChannelMapping(values: {
     if (!account) return "account_not_found";
     const [mapping] = await tx
       .insert(slackChannels)
-      .values(values)
+      .values({ ...values, workspaceId: account.workspaceId })
       .onConflictDoNothing()
       .returning({ id: slackChannels.id });
     return mapping ?? "already_mapped";

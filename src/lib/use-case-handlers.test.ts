@@ -24,6 +24,7 @@ const stamp = new Date("2026-12-01T00:00:00Z");
 const useCase: store.UseCaseDetails = {
   ...fields,
   id,
+  workspaceId: "workspace-1",
   account: { id: accountId, name: "Northstar", health: "Green" },
   fdeOwner: { id: fdeOwnerId, name: "Maya" },
   deploymentId: null,

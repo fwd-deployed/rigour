@@ -50,6 +50,12 @@ describe("Rigour schema", () => {
       "Note",
       "Follow-up",
     ]);
+    expect(schema.workspaceRole.enumValues).toEqual([
+      "owner",
+      "admin",
+      "member",
+      "viewer",
+    ]);
   });
 
   it("puts defaults and delete policies on the database schema", () => {
@@ -81,7 +87,10 @@ describe("Rigour schema", () => {
       const key = getTableConfig(table).foreignKeys.find(
         (key) => key.reference().foreignTable === schema.accounts,
       );
-      expect(key?.reference().columns).toEqual([table.accountId]);
+      expect(key?.reference().columns.map(({ name }) => name)).toEqual([
+        table.workspaceId.name,
+        table.accountId.name,
+      ]);
       expect(key?.onDelete).toBe("cascade");
     }
 
@@ -92,9 +101,13 @@ describe("Rigour schema", () => {
       [schema.activities, schema.activities.askId],
     ] as const) {
       const key = getTableConfig(table).foreignKeys.find((key) =>
-        key.reference().columns.includes(column),
+        key.reference().columns.some(({ name }) => name === column.name),
       );
       expect(column.notNull).toBe(false);
+      expect(key?.reference().columns.map(({ name }) => name)).toEqual([
+        table.workspaceId.name,
+        column.name,
+      ]);
       expect(key?.onDelete).toBe("set null");
     }
   });
@@ -111,6 +124,7 @@ describe("Rigour schema", () => {
       key.onDelete,
     ]);
     expect(keys).toEqual([
+      [schema.workspaces, "cascade"],
       [schema.accounts, "cascade"],
       [schema.useCases, "set null"],
       [schema.integrationConnections, "set null"],

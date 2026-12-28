@@ -13,6 +13,7 @@ import {
 } from "@/lib/integration-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -25,6 +26,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
@@ -34,6 +36,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "ab".repeat(32));
   }, 15000);
@@ -59,6 +62,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
       .insert(schema.accounts)
       .values(
         ["Acme", "Globex"].map((name) => ({
+          workspaceId,
           name,
           tier: "Startup" as const,
           fdeOwnerId: user.id,
@@ -68,6 +72,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     const [useCase] = await db
       .insert(schema.useCases)
       .values({
+        workspaceId,
         accountId: account.id,
         title: "Rollout",
         stage: "Building",
@@ -84,6 +89,7 @@ describe.skipIf(!connectionString)("integration context storage", () => {
     extra: Partial<schema.NewContextChunk> = {},
   ): schema.NewContextChunk {
     return {
+      workspaceId,
       accountId,
       content,
       embedding: vector,

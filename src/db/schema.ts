@@ -2,11 +2,13 @@ import { relations, sql } from "drizzle-orm";
 import {
   customType,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -93,10 +95,44 @@ export const users = pgTable("users", {
   ...timestamps(),
 });
 
+export const workspaceRole = pgEnum("workspace_role", [
+  "owner",
+  "admin",
+  "member",
+  "viewer",
+]);
+
+export const workspaces = pgTable("workspaces", {
+  id: uuid().defaultRandom().primaryKey(),
+  name: text().notNull(),
+  slug: text().notNull().unique(),
+  ...timestamps(),
+});
+
+const workspaceIdColumn = () =>
+  uuid("workspace_id")
+    .notNull()
+    .references(() => workspaces.id, { onDelete: "cascade" });
+
+export const workspaceMembers = pgTable(
+  "workspace_members",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: workspaceRole().notNull(),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [unique().on(table.workspaceId, table.userId)],
+);
+
 // Long-lived credentials for coding agents. Only the hash is stored.
 export const apiTokens = pgTable(
   "api_tokens",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
     userId: uuid("user_id")
       .notNull()
@@ -114,9 +150,10 @@ export const apiTokens = pgTable(
 export const accounts = pgTable(
   "accounts",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
     name: text().notNull(),
-    domain: text().unique(),
+    domain: text(),
     industry: text(),
     tier: accountTier().notNull(),
     arr: integer(),
@@ -132,7 +169,11 @@ export const accounts = pgTable(
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...timestamps(),
   },
-  (table) => [index("accounts_fde_owner_idx").on(table.fdeOwnerId)],
+  (table) => [
+    unique().on(table.workspaceId, table.id),
+    unique().on(table.workspaceId, table.domain),
+    index("accounts_fde_owner_idx").on(table.fdeOwnerId),
+  ],
 );
 
 export const deploymentType = pgEnum("deployment_type", deploymentTypes);
@@ -146,10 +187,9 @@ export const cloudProvider = pgEnum("cloud_provider", cloudProviders);
 export const deployments = pgTable(
   "deployments",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
     name: text().notNull(),
     deploymentType: deploymentType("deployment_type").notNull(),
     environment: deploymentEnvironment().notNull(),
@@ -161,21 +201,27 @@ export const deployments = pgTable(
     securityAndComplianceNotes: text("security_and_compliance_notes"),
     ...timestamps(),
   },
-  (table) => [index("deployments_account_idx").on(table.accountId)],
+  (table) => [
+    unique().on(table.workspaceId, table.id),
+    foreignKey({
+      name: "deployments_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    index("deployments_account_idx").on(table.accountId),
+  ],
 );
 
+// Drizzle cannot express the SET NULL column lists defined in migration 0015.
 export const useCases = pgTable(
   "use_cases",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
     title: text().notNull(),
     stage: stageOfUseCase().notNull(),
-    deploymentId: uuid("deployment_id").references(() => deployments.id, {
-      onDelete: "set null",
-    }),
+    deploymentId: uuid("deployment_id"),
     targetGoLiveDate: date("target_go_live_date"),
     successCriteria: text("success_criteria"),
     promisedIntegrations: text("promised_integrations"),
@@ -188,6 +234,18 @@ export const useCases = pgTable(
     ...timestamps(),
   },
   (table) => [
+    unique().on(table.workspaceId, table.id),
+    foreignKey({
+      name: "use_cases_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "use_cases_workspace_deployment_id_fk",
+      columns: [table.workspaceId, table.deploymentId],
+      foreignColumns: [deployments.workspaceId, deployments.id],
+    }).onDelete("set null"),
+
     index("use_cases_account_idx").on(table.accountId),
     index("use_cases_deployment_idx").on(table.deploymentId),
     index("use_cases_fde_owner_idx").on(table.fdeOwnerId),
@@ -197,10 +255,9 @@ export const useCases = pgTable(
 export const contacts = pgTable(
   "contacts",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
     name: text().notNull(),
     email: text(),
     roleTitle: text("role_title"),
@@ -208,19 +265,23 @@ export const contacts = pgTable(
     commsChannel: text("comms_channel"),
     ...timestamps(),
   },
-  (table) => [index("contacts_account_idx").on(table.accountId)],
+  (table) => [
+    foreignKey({
+      name: "contacts_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    index("contacts_account_idx").on(table.accountId),
+  ],
 );
 
 export const asks = pgTable(
   "asks",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    useCaseId: uuid("use_case_id").references(() => useCases.id, {
-      onDelete: "set null",
-    }),
+    accountId: uuid("account_id").notNull(),
+    useCaseId: uuid("use_case_id"),
     title: text().notNull(),
     description: text(),
     kind: askKind().notNull(),
@@ -235,6 +296,18 @@ export const asks = pgTable(
     ...timestamps(),
   },
   (table) => [
+    unique().on(table.workspaceId, table.id),
+    foreignKey({
+      name: "asks_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "asks_workspace_use_case_id_fk",
+      columns: [table.workspaceId, table.useCaseId],
+      foreignColumns: [useCases.workspaceId, useCases.id],
+    }).onDelete("set null"),
+
     index("asks_account_idx").on(table.accountId),
     index("asks_use_case_idx").on(table.useCaseId),
   ],
@@ -243,6 +316,7 @@ export const asks = pgTable(
 // The latest clustering run. Only membership is kept, so that rollups always
 // read current asks and ARR.
 export const patternRuns = pgTable("pattern_runs", {
+  workspaceId: workspaceIdColumn(),
   id: uuid().defaultRandom().primaryKey(),
   method: text().notNull(),
   themes: jsonb().$type<string[][]>().notNull(),
@@ -254,14 +328,11 @@ export const patternRuns = pgTable("pattern_runs", {
 export const activities = pgTable(
   "activities",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    useCaseId: uuid("use_case_id").references(() => useCases.id, {
-      onDelete: "set null",
-    }),
-    askId: uuid("ask_id").references(() => asks.id, { onDelete: "set null" }),
+    accountId: uuid("account_id").notNull(),
+    useCaseId: uuid("use_case_id"),
+    askId: uuid("ask_id"),
     kind: activityKind().notNull(),
     summary: text().notNull(),
     authorId: uuid("author_id")
@@ -273,6 +344,23 @@ export const activities = pgTable(
     createdAt: timestamps().createdAt,
   },
   (table) => [
+    unique().on(table.workspaceId, table.id),
+    foreignKey({
+      name: "activities_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "activities_workspace_use_case_id_fk",
+      columns: [table.workspaceId, table.useCaseId],
+      foreignColumns: [useCases.workspaceId, useCases.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "activities_workspace_ask_id_fk",
+      columns: [table.workspaceId, table.askId],
+      foreignColumns: [asks.workspaceId, asks.id],
+    }).onDelete("set null"),
+
     index("activities_account_occurred_idx").on(
       table.accountId,
       table.occurredAt,
@@ -284,32 +372,57 @@ export const activities = pgTable(
 );
 
 // Slack messages the app has sent, so retries and schedules send them once.
-export const slackDeliveries = pgTable("slack_deliveries", {
-  key: text().primaryKey(),
-  createdAt: timestamps().createdAt,
-});
+export const slackDeliveries = pgTable(
+  "slack_deliveries",
+  {
+    workspaceId: workspaceIdColumn(),
+    key: text().notNull(),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.key] })],
+);
 
 // A cache of upcoming events that matched an account; each sync replaces it.
 export const calendarEvents = pgTable(
   "calendar_events",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    externalId: text("external_id").notNull().unique(),
+    externalId: text("external_id").notNull(),
+    connectionId: uuid("connection_id"),
     title: text().notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     url: text(),
     meetingUrl: text("meeting_url"),
     attendeeEmails: text("attendee_emails").array().notNull(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    useCaseId: uuid("use_case_id").references(() => useCases.id, {
-      onDelete: "set null",
-    }),
+    accountId: uuid("account_id").notNull(),
+    useCaseId: uuid("use_case_id"),
     createdAt: timestamps().createdAt,
   },
   (table) => [
+    unique()
+      .on(table.workspaceId, table.connectionId, table.externalId)
+      .nullsNotDistinct(),
+    foreignKey({
+      name: "calendar_events_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "calendar_events_workspace_use_case_id_fk",
+      columns: [table.workspaceId, table.useCaseId],
+      foreignColumns: [useCases.workspaceId, useCases.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "calendar_events_workspace_connection_id_fk",
+      columns: [table.workspaceId, table.connectionId],
+      foreignColumns: [
+        integrationConnections.workspaceId,
+        integrationConnections.id,
+      ],
+    }).onDelete("cascade"),
+
     index("calendar_events_account_idx").on(table.accountId),
     index("calendar_events_starts_idx").on(table.startsAt),
   ],
@@ -319,19 +432,26 @@ export const calendarEvents = pgTable(
 export const contextSources = pgTable(
   "context_sources",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id").notNull(),
     url: text().notNull(),
     createdAt: timestamps().createdAt,
   },
-  (table) => [unique().on(table.accountId, table.url)],
+  (table) => [
+    foreignKey({
+      name: "context_sources_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    unique().on(table.accountId, table.url),
+  ],
 );
 
 export const integrationConnections = pgTable(
   "integration_connections",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
     provider: text().notNull(),
     externalAccountId: text("external_account_id").notNull(),
@@ -351,6 +471,8 @@ export const integrationConnections = pgTable(
     ...timestamps(),
   },
   (table) => [
+    unique().on(table.workspaceId, table.id),
+
     unique("integration_connections_provider_external_unique").on(
       table.provider,
       table.externalAccountId,
@@ -361,17 +483,11 @@ export const integrationConnections = pgTable(
 export const contextChunks = pgTable(
   "context_chunks",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    useCaseId: uuid("use_case_id").references(() => useCases.id, {
-      onDelete: "set null",
-    }),
-    connectionId: uuid("connection_id").references(
-      () => integrationConnections.id,
-      { onDelete: "set null" },
-    ),
+    accountId: uuid("account_id").notNull(),
+    useCaseId: uuid("use_case_id"),
+    connectionId: uuid("connection_id"),
     source: text().notNull(),
     sourceId: text("source_id").notNull(),
     sourceUrl: text("source_url"),
@@ -385,6 +501,25 @@ export const contextChunks = pgTable(
     ...timestamps(),
   },
   (table) => [
+    foreignKey({
+      name: "context_chunks_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "context_chunks_workspace_use_case_id_fk",
+      columns: [table.workspaceId, table.useCaseId],
+      foreignColumns: [useCases.workspaceId, useCases.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "context_chunks_workspace_connection_id_fk",
+      columns: [table.workspaceId, table.connectionId],
+      foreignColumns: [
+        integrationConnections.workspaceId,
+        integrationConnections.id,
+      ],
+    }).onDelete("set null"),
+
     index("context_chunks_account_idx").on(table.accountId),
     index("context_chunks_use_case_idx").on(table.useCaseId),
     index("context_chunks_connection_idx").on(table.connectionId),
@@ -393,27 +528,37 @@ export const contextChunks = pgTable(
 );
 
 // What a finished call proposes. Nothing reaches the CRM until approved.
-export const callCloseouts = pgTable("call_closeouts", {
-  id: uuid().defaultRandom().primaryKey(),
-  /** Sent by the caller, so that a retry doesn't draft the call twice. */
-  key: uuid().notNull().unique(),
-  accountId: uuid("account_id")
-    .notNull()
-    .references(() => accounts.id, { onDelete: "cascade" }),
-  title: text().notNull(),
-  createdBy: uuid("created_by")
-    .notNull()
-    .references(() => users.id),
-  createdAt: timestamps().createdAt,
-});
+export const callCloseouts = pgTable(
+  "call_closeouts",
+  {
+    workspaceId: workspaceIdColumn(),
+    id: uuid().defaultRandom().primaryKey(),
+    /** Sent by the caller, so that a retry doesn't draft the call twice. */
+    key: uuid().notNull(),
+    accountId: uuid("account_id").notNull(),
+    title: text().notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    unique().on(table.workspaceId, table.id),
+    unique().on(table.workspaceId, table.key),
+    foreignKey({
+      name: "call_closeouts_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+  ],
+);
 
 export const closeoutItems = pgTable(
   "closeout_items",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    closeoutId: uuid("closeout_id")
-      .notNull()
-      .references(() => callCloseouts.id, { onDelete: "cascade" }),
+    closeoutId: uuid("closeout_id").notNull(),
     position: integer().notNull(),
     type: text({ enum: ["call", "ask", "follow_up", "feedback"] }).notNull(),
     /** The body the record's own API accepts. */
@@ -423,12 +568,19 @@ export const closeoutItems = pgTable(
       .notNull(),
     ...timestamps(),
   },
-  (table) => [index("closeout_items_closeout_idx").on(table.closeoutId)],
+  (table) => [
+    foreignKey({
+      name: "closeout_items_workspace_closeout_id_fk",
+      columns: [table.workspaceId, table.closeoutId],
+      foreignColumns: [callCloseouts.workspaceId, callCloseouts.id],
+    }).onDelete("cascade"),
+    index("closeout_items_closeout_idx").on(table.closeoutId),
+  ],
 );
 
 // A single row of workspace overrides; empty fields follow the environment.
 export const aiSettings = pgTable("ai_settings", {
-  id: integer().primaryKey(),
+  workspaceId: workspaceIdColumn().primaryKey(),
   llmProvider: text("llm_provider"),
   llmModel: text("llm_model"),
   embeddingsProvider: text("embeddings_provider"),
@@ -441,18 +593,29 @@ export const aiSettings = pgTable("ai_settings", {
 export const slackChannels = pgTable(
   "slack_channels",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    connectionId: uuid("connection_id")
-      .notNull()
-      .references(() => integrationConnections.id, { onDelete: "cascade" }),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id").notNull(),
+    accountId: uuid("account_id").notNull(),
     channelId: text("channel_id").notNull(),
     name: text().notNull(),
     ...timestamps(),
   },
   (table) => [
+    foreignKey({
+      name: "slack_channels_workspace_connection_id_fk",
+      columns: [table.workspaceId, table.connectionId],
+      foreignColumns: [
+        integrationConnections.workspaceId,
+        integrationConnections.id,
+      ],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "slack_channels_workspace_account_id_fk",
+      columns: [table.workspaceId, table.accountId],
+      foreignColumns: [accounts.workspaceId, accounts.id],
+    }).onDelete("cascade"),
+
     unique("slack_channels_connection_channel_unique").on(
       table.connectionId,
       table.channelId,
@@ -466,20 +629,36 @@ export const slackChannels = pgTable(
 export const slackCaptures = pgTable(
   "slack_captures",
   {
+    workspaceId: workspaceIdColumn(),
     id: uuid().defaultRandom().primaryKey(),
-    connectionId: uuid("connection_id")
-      .notNull()
-      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id").notNull(),
     channelId: text("channel_id").notNull(),
     messageTs: text("message_ts").notNull(),
     kind: text({ enum: ["ask", "followup"] }).notNull(),
-    askId: uuid("ask_id").references(() => asks.id, { onDelete: "cascade" }),
-    activityId: uuid("activity_id").references(() => activities.id, {
-      onDelete: "cascade",
-    }),
+    askId: uuid("ask_id"),
+    activityId: uuid("activity_id"),
     createdAt: timestamps().createdAt,
   },
   (table) => [
+    foreignKey({
+      name: "slack_captures_workspace_connection_id_fk",
+      columns: [table.workspaceId, table.connectionId],
+      foreignColumns: [
+        integrationConnections.workspaceId,
+        integrationConnections.id,
+      ],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "slack_captures_workspace_ask_id_fk",
+      columns: [table.workspaceId, table.askId],
+      foreignColumns: [asks.workspaceId, asks.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "slack_captures_workspace_activity_id_fk",
+      columns: [table.workspaceId, table.activityId],
+      foreignColumns: [activities.workspaceId, activities.id],
+    }).onDelete("cascade"),
+
     unique("slack_captures_message_kind_unique").on(
       table.connectionId,
       table.channelId,

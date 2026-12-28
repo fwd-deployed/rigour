@@ -21,6 +21,7 @@ import { botToken, teamId } from "../../mock-slack/fixtures";
 import { createSlackMock } from "../../mock-slack/server";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -36,6 +37,7 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
   let app: Server;
   let mock: Server;
   let mockUrl: string;
@@ -48,6 +50,7 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
 
     // Stands in for the Next.js events route.
@@ -104,7 +107,12 @@ describe.skipIf(!connectionString)("Mock Slack end to end", () => {
       .returning();
     const [account] = await db
       .insert(schema.accounts)
-      .values({ name: "Acme", tier: "Startup", fdeOwnerId: owner.id })
+      .values({
+        workspaceId,
+        name: "Acme",
+        tier: "Startup",
+        fdeOwnerId: owner.id,
+      })
       .returning();
     const connectionId = await saveConnection({
       provider: "slack",

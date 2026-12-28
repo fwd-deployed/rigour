@@ -101,11 +101,12 @@ function activeAccounts(db: WriteSession) {
 
 async function checkAccount(db: WriteSession, id: string) {
   const [account] = await db
-    .select({ id: accounts.id })
+    .select({ workspaceId: accounts.workspaceId })
     .from(accounts)
     .where(and(eq(accounts.id, id), isNull(accounts.archivedAt)))
     .for("share");
   if (!account) throw new InvalidUseCaseAccount();
+  return account.workspaceId;
 }
 
 async function checkDeployment(
@@ -129,11 +130,11 @@ async function checkDeployment(
 
 export async function createUseCase(fields: UseCaseFields) {
   const id = await database().transaction(async (tx) => {
-    await checkAccount(tx, fields.accountId);
+    const workspaceId = await checkAccount(tx, fields.accountId);
     await checkDeployment(tx, fields.accountId, fields.deploymentId);
     const [record] = await tx
       .insert(useCases)
-      .values(fields)
+      .values({ ...fields, workspaceId })
       .returning({ id: useCases.id });
     return record.id;
   });

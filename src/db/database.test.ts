@@ -37,6 +37,7 @@ import * as session from "@/lib/session";
 import { loadStatusExport } from "@/lib/status-export-action";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -63,6 +64,7 @@ it.skipIf(!connectionString)(
       await migrate(db, { migrationsFolder: "drizzle" });
       await migrate(db, { migrationsFolder: "drizzle" });
       expect(await db.$count(schema.accounts)).toBe(0);
+      const workspaceId = await getDefaultWorkspaceId(db);
 
       const extraUser = (
         await db
@@ -78,6 +80,7 @@ it.skipIf(!connectionString)(
         await db
           .insert(schema.accounts)
           .values({
+            workspaceId,
             name: "Existing Account",
             domain: "northstar.example",
             tier: "Enterprise",
@@ -317,6 +320,7 @@ it.skipIf(!connectionString)(
         const [archived] = await db
           .insert(schema.accounts)
           .values({
+            workspaceId,
             name: String.raw`Triage%_C:\ops`,
             tier: "Startup",
             fdeOwnerId: first[0][0].id,
@@ -325,6 +329,7 @@ it.skipIf(!connectionString)(
         const [useCase] = await db
           .insert(schema.useCases)
           .values({
+            workspaceId,
             accountId: archived.id,
             title: archived.name,
             stage: "Building",
@@ -332,11 +337,13 @@ it.skipIf(!connectionString)(
           })
           .returning();
         await db.insert(schema.contacts).values({
+          workspaceId,
           accountId: archived.id,
           name: archived.name,
           persona: "Operator",
         });
         await db.insert(schema.deployments).values({
+          workspaceId,
           accountId: archived.id,
           name: archived.name,
           deploymentType: "SaaS",
@@ -345,6 +352,7 @@ it.skipIf(!connectionString)(
           status: "Active",
         });
         await db.insert(schema.asks).values({
+          workspaceId,
           accountId: archived.id,
           useCaseId: useCase.id,
           title: archived.name,
@@ -415,6 +423,7 @@ it.skipIf(!connectionString)(
         const [unlinkedUseCase] = await db
           .insert(schema.useCases)
           .values({
+            workspaceId,
             accountId: originalAccount,
             title: "Unlinked use case",
             stage: "Scoping",
@@ -651,6 +660,7 @@ it.skipIf(!connectionString)(
           .insert(schema.activities)
           .values([
             {
+              workspaceId,
               accountId: originalAccount,
               kind: "Follow-up",
               summary: "Unlinked follow-up",
@@ -658,6 +668,7 @@ it.skipIf(!connectionString)(
               occurredAt: asOf,
             },
             {
+              workspaceId,
               accountId: originalAccount,
               useCaseId,
               kind: "Follow-up",
@@ -677,6 +688,7 @@ it.skipIf(!connectionString)(
           .insert(schema.asks)
           .values([
             {
+              workspaceId,
               ...askBase,
               title: "Blocked task",
               kind: "Delivery Task",
@@ -684,12 +696,14 @@ it.skipIf(!connectionString)(
               updatedAt: asOf,
             },
             {
+              workspaceId,
               ...askBase,
               title: "Closed blocker",
               kind: "Blocker",
               status: "Done",
             },
             {
+              workspaceId,
               ...askBase,
               title: "Declined blocker",
               kind: "Blocker",

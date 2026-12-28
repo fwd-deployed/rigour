@@ -54,6 +54,7 @@ export function completeLinkedAsks(
         .where(eq(accounts.id, ask.accountId))
         .returning({ fdeOwnerId: accounts.fdeOwnerId });
       await tx.insert(activities).values({
+        workspaceId: ask.workspaceId,
         accountId: ask.accountId,
         useCaseId: ask.useCaseId,
         askId: ask.id,

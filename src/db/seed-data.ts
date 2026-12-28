@@ -8,7 +8,7 @@ import type {
   NewUser,
 } from "./schema";
 
-type Fixture<T> = T & { id: string };
+type Fixture<T> = Omit<T, "workspaceId"> & { id: string };
 
 function id(sequence: number) {
   return `7269676f-7572-4000-8000-${String(sequence).padStart(12, "0")}`;

@@ -12,6 +12,7 @@ import { postAsk } from "@/lib/ask-handlers";
 import { createSessionToken, SESSION_COOKIE } from "@/lib/auth";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -22,6 +23,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
   let accountId: string;
 
   beforeAll(async () => {
@@ -32,6 +34,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
@@ -109,6 +112,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
   }
 
   const chunk = (content: string, values: object = {}) => ({
+    workspaceId,
     accountId,
     source: "markdown",
     sourceId: randomUUID(),
@@ -311,6 +315,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
     const { hosted, other } = await hosting();
     const [{ id: authorId }] = await db.select().from(schema.users);
     const activity = (useCaseId: string, summary: string, year: number) => ({
+      workspaceId,
       accountId,
       useCaseId,
       authorId,
@@ -353,6 +358,7 @@ describe.skipIf(!connectionString)("Context agent", () => {
   it("says whether a follow-up is still open", async () => {
     const [{ id: authorId }] = await db.select().from(schema.users);
     const followUp = (summary: string, completedAt: Date | null) => ({
+      workspaceId,
       accountId,
       authorId,
       kind: "Follow-up" as const,

@@ -15,6 +15,7 @@ import { mockMarkdownUrl } from "@/lib/context-index/mock";
 import { searchContext } from "@/lib/context-search";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -24,6 +25,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
   let accountId: string;
 
   beforeAll(async () => {
@@ -34,6 +36,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     [{ id: accountId }] = await db
@@ -116,6 +119,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
       return Response.json({ message: { content: "Ok [1]" } });
     });
     await db.insert(schema.contextChunks).values({
+      workspaceId,
       accountId,
       source: "slack",
       sourceId: "forged",
@@ -130,6 +134,7 @@ describe.skipIf(!connectionString)("AI settings and cited answers", () => {
 
   it("labels vectors stored before providers existed", async () => {
     await db.insert(schema.contextChunks).values({
+      workspaceId,
       accountId,
       source: "slack",
       sourceId: "legacy",

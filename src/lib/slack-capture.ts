@@ -65,11 +65,16 @@ function saveCapture(capture: Capture) {
       .where(
         and(eq(accounts.id, mapping.accountId), isNull(accounts.archivedAt)),
       )
-      .returning({ id: accounts.id, fdeOwnerId: accounts.fdeOwnerId });
+      .returning({
+        id: accounts.id,
+        fdeOwnerId: accounts.fdeOwnerId,
+        workspaceId: accounts.workspaceId,
+      });
     if (!account) return;
     const [claim] = await tx
       .insert(slackCaptures)
       .values({
+        workspaceId: account.workspaceId,
         connectionId: mapping.connectionId,
         channelId: mapping.channelId,
         messageTs,
@@ -83,6 +88,7 @@ function saveCapture(capture: Capture) {
       const [ask] = await tx
         .insert(asks)
         .values({
+          workspaceId: account.workspaceId,
           accountId: account.id,
           title: capture.title,
           description: capture.description,
@@ -112,6 +118,7 @@ function saveCapture(capture: Capture) {
     const [activity] = await tx
       .insert(activities)
       .values({
+        workspaceId: account.workspaceId,
         accountId: account.id,
         kind: "Follow-up",
         summary: `${capture.title}\n${capture.url}`,

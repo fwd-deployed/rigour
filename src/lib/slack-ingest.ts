@@ -119,7 +119,10 @@ export function ingestThread(target: Target, threadTs: string) {
     await slackDatabase().transaction(async (tx) => {
       // Re-read under lock: the channel may have been unmapped meanwhile.
       const [mapping] = await tx
-        .select({ accountId: slackChannels.accountId })
+        .select({
+          accountId: slackChannels.accountId,
+          workspaceId: slackChannels.workspaceId,
+        })
         .from(slackChannels)
         .innerJoin(accounts, eq(slackChannels.accountId, accounts.id))
         .where(
@@ -154,6 +157,7 @@ export function ingestThread(target: Target, threadTs: string) {
       if (!chunks.length) return;
       await tx.insert(contextChunks).values(
         chunks.map((content, chunkIndex) => ({
+          workspaceId: mapping.workspaceId,
           accountId: mapping.accountId,
           connectionId,
           source: "slack",

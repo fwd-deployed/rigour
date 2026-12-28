@@ -18,6 +18,7 @@ import {
 } from "@/lib/slack-store";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -26,6 +27,7 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
 
   // Slack's side of the conversation, keyed by thread root.
   const base = Math.floor(Date.now() / 1000) - 3600;
@@ -54,7 +56,12 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     const [owner] = await db.select().from(schema.users).limit(1);
     const [account] = await db
       .insert(schema.accounts)
-      .values({ name: channelId, tier: "Startup", fdeOwnerId: owner.id })
+      .values({
+        workspaceId,
+        name: channelId,
+        tier: "Startup",
+        fdeOwnerId: owner.id,
+      })
       .returning();
     const connectionId = await saveConnection({
       provider: "slack",
@@ -117,6 +124,7 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("INTEGRATION_ENCRYPTION_KEY", "ab".repeat(32));
     vi.stubEnv("EMBEDDINGS_API_KEY", "");
@@ -145,7 +153,12 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
       .returning();
     const [account] = await db
       .insert(schema.accounts)
-      .values({ name: "Acme", tier: "Startup", fdeOwnerId: owner.id })
+      .values({
+        workspaceId,
+        name: "Acme",
+        tier: "Startup",
+        fdeOwnerId: owner.id,
+      })
       .returning();
     const connectionId = await saveConnection({
       provider: "slack",
@@ -285,6 +298,7 @@ describe.skipIf(!connectionString)("Slack ingestion and capture", () => {
     const { account } = await setup("CSHARED");
     const other = await setup("COTHER");
     await db.insert(schema.contextChunks).values({
+      workspaceId,
       accountId: other.account.id,
       source: "slack",
       sourceId: `CSHARED:${root}`,

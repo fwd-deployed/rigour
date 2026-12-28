@@ -1,6 +1,7 @@
 import { eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { users, workspaceMembers } from "@/db/schema";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { DISABLED_PASSWORD_HASH } from "./auth";
 
 const publicFields = { id: users.id, name: users.name, email: users.email };
@@ -41,7 +42,13 @@ export async function createFirstUser(input: {
       .values(input)
       .onConflictDoNothing({ target: users.email })
       .returning(publicFields);
-    return user ?? null;
+    if (!user) return null;
+    await tx.insert(workspaceMembers).values({
+      workspaceId: await getDefaultWorkspaceId(tx),
+      userId: user.id,
+      role: "owner",
+    });
+    return user;
   });
 }
 

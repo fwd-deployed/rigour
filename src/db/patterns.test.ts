@@ -11,6 +11,7 @@ import { cluster, group } from "@/lib/patterns/cluster";
 import { getPatterns, postPatterns } from "@/lib/patterns/handlers";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -69,6 +70,7 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
@@ -78,6 +80,7 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
@@ -140,6 +143,7 @@ describe.skipIf(!connectionString)("Cross-account patterns", () => {
   it("counts an account once and rolls up the records as they are now", async () => {
     const northstar = await account("Northstar Health");
     await db.insert(schema.asks).values({
+      workspaceId,
       accountId: northstar.id,
       title: "Audit history export",
       kind: "Blocker",

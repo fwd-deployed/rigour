@@ -78,6 +78,7 @@ describe("Accounts routes", () => {
     const account = {
       ...fields,
       id,
+      workspaceId: "workspace-1",
       health: "Green",
       fdeOwnerId: user.id,
       fdeOwner: { id: user.id, name: user.name },

@@ -12,6 +12,7 @@ import { postLiveContext } from "@/lib/live/handlers";
 import type { Card } from "@/lib/live/types";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 import { seedDatabase } from "./seed";
 
 const connectionString = process.env.DATABASE_URL;
@@ -22,6 +23,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
   let accountId: string;
   let useCaseId: string;
 
@@ -33,6 +35,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     await seedDatabase(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("SESSION_SECRET", secret);
@@ -124,6 +127,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
   it("recalls compliance notes, tracked blockers and Slack decisions", async () => {
     const [user] = await db.select().from(schema.users);
     await db.insert(schema.asks).values({
+      workspaceId,
       accountId,
       title: "Fix webhook retry timeout",
       kind: "Blocker",
@@ -133,6 +137,7 @@ describe.skipIf(!connectionString)("Live context cards", () => {
       externalUrl: "https://linear.app/rigour/issue/RIG-7/retry",
     });
     await db.insert(schema.activities).values({
+      workspaceId,
       accountId,
       authorId: user.id,
       kind: "Slack Decision",

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { apiTokens } from "@/db/schema";
+import { getDefaultWorkspaceId } from "@/db/workspaces";
 import { database } from "../agent/records";
 
 const tokenPattern = /^rgr_[\w-]{43}$/;
@@ -18,7 +19,12 @@ export async function createApiToken(userId: string, name: string) {
   const token = `rgr_${randomBytes(32).toString("base64url")}`;
   const [record] = await database()
     .insert(apiTokens)
-    .values({ userId, name, tokenHash: hash(token) })
+    .values({
+      userId,
+      name,
+      tokenHash: hash(token),
+      workspaceId: await getDefaultWorkspaceId(),
+    })
     .returning(listed);
   return { ...record, token };
 }

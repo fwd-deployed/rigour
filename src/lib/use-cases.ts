@@ -11,7 +11,7 @@ export const useCaseStages = [
 export type UseCaseStage = UseCase["stage"];
 export type UseCaseFields = Omit<
   UseCase,
-  "id" | "createdAt" | "updatedAt" | "deploymentId"
+  "id" | "workspaceId" | "createdAt" | "updatedAt" | "deploymentId"
 > & { deploymentId?: string | null };
 export type UseCaseFilters = {
   stage?: UseCaseStage;

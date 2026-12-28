@@ -14,6 +14,7 @@ import {
 } from "../../mock-trackers/fixtures";
 import * as databaseModule from "./index";
 import * as schema from "./schema";
+import { getDefaultWorkspaceId } from "./workspaces";
 
 const connectionString = process.env.DATABASE_URL;
 const secret = "test-secret";
@@ -23,6 +24,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
   let admin: Pool;
   let pool: Pool;
   let db: ReturnType<typeof drizzle<typeof schema>>;
+  let workspaceId: string;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString, connectionTimeoutMillis: 3000 });
@@ -32,6 +34,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     pool = new Pool({ connectionString: url.href });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
+    workspaceId = await getDefaultWorkspaceId(db);
     vi.spyOn(databaseModule, "getDb").mockReturnValue(db);
     vi.stubEnv("LINEAR_WEBHOOK_SECRET", secret);
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", secret);
@@ -78,6 +81,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
       .insert(schema.accounts)
       .values(
         [null, new Date()].map((archivedAt) => ({
+          workspaceId,
           name: "Acme",
           tier: "Enterprise" as const,
           fdeOwnerId: owner.id,
@@ -91,6 +95,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
       const [ask] = await db
         .insert(schema.asks)
         .values({
+          workspaceId,
           accountId,
           externalUrl,
           title: externalUrl,
