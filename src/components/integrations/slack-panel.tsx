@@ -6,6 +6,8 @@ import { useState, type FormEvent } from "react";
 import { IntegrationsPixelIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { SyncHealth } from "@/lib/job-store";
+import { SyncControl } from "./sync-control";
 
 type Workspace = {
   id: string;
@@ -18,6 +20,7 @@ type Workspace = {
     accountName: string;
     archived: boolean;
     syncedThrough: string | null;
+    health?: SyncHealth;
   }[];
 };
 
@@ -175,7 +178,7 @@ export function SlackPanel({
                   key={mapping.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <span>
+                  <div>
                     <span className="font-semibold">#{mapping.name}</span> →{" "}
                     {mapping.archived ? (
                       `${mapping.accountName} (archived)`
@@ -192,25 +195,15 @@ export function SlackPanel({
                         ? `History synced through ${mapping.syncedThrough}`
                         : "History not synced yet"}
                     </span>
-                  </span>
+                    <SyncControl
+                      integrationKey={`slack:${mapping.id}`}
+                      initial={mapping.health}
+                      label={`Sync #${mapping.name}`}
+                      canEdit={!mapping.archived && !busy}
+                      endpoint={`/api/slack/channels/${mapping.id}/sync`}
+                    />
+                  </div>
                   <span className="flex gap-2">
-                    {!mapping.archived && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={secondary}
-                        aria-label={`Sync #${mapping.name}`}
-                        onClick={() =>
-                          void send(
-                            `/api/slack/channels/${mapping.id}/sync`,
-                            "POST",
-                            "Sync started.",
-                          )
-                        }
-                      >
-                        Sync
-                      </button>
-                    )}
                     <button
                       type="button"
                       disabled={busy}

@@ -6,9 +6,10 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --env-file-if-exists=.env --import tsx src/dev-cli.ts",
     "build": "next build",
     "start": "next start",
+    "worker": "node --env-file-if-exists=.env --import tsx src/worker-cli.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

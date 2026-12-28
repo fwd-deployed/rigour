@@ -17,12 +17,12 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
 
    If you supply your own password containing URL punctuation, percent-encode it in the URL. `APP_URL` is the canonical public HTTPS origin used in Open Graph metadata. `INTEGRATION_ENCRYPTION_KEY` is optional at startup but must be set to 64 hex characters before storing or reading integration tokens. Keep it stable and back it up separately, because existing tokens cannot be decrypted without the original key. The optional `RIGOUR_PORT` sets the host loopback port (default: 3000).
 
-2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app:
+2. Start PostgreSQL, apply the versioned migrations with the one-off tools service, then start the app and worker:
 
    ```sh
    docker compose --env-file .env.production -f compose.production.yml up -d --wait postgres
    docker compose --env-file .env.production -f compose.production.yml run --rm --build tools
-   docker compose --env-file .env.production -f compose.production.yml up -d --build --wait app
+   docker compose --env-file .env.production -f compose.production.yml up -d --build --wait app worker
    curl --fail http://127.0.0.1:3000/api/health
    ```
 
@@ -35,6 +35,14 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
 - `DATABASE_URL` is the runtime connection. Migration 0016 creates the non-bypass `rigour_app` role; every workspace transaction sets that role and its workspace locally. For separate credentials, create a non-owner login with no elevated privileges, grant it `rigour_app`, and point this URL at that login. Do not grant this login the migration role.
 - `DATABASE_MIGRATION_URL` is the separate connection for migrations and system operations (health, default workspace discovery, and hosted webhook routing). For a split setup, point it at a trusted login such as `rigour_migrator`. Provision that login as the database/schema owner (including ownership of existing objects if upgrading), with permission to create or grant `rigour_app`. Install pgvector as an administrator if the login cannot install it. Hosted routing lookups require the system login to have `BYPASSRLS`; provision that attribute as a database administrator and keep this connection private. If this URL is unset, the system pool and migration CLI use `DATABASE_URL`; the standard single-workspace Compose setup can continue to use its database owner login for both pools.
 - `RIGOUR_DEPLOYMENT_MODE` defaults to `self_hosted`, using the Default workspace when none is explicitly selected. Keep this default for ordinary self-hosted setup. In `hosted` mode, browser sign-in scopes requests to the session's workspace and public signup requires [verification email](local-setup.md#hosted-signup-and-verification-email).
+
+### Background worker
+
+Run the worker continuously alongside the web app. Without it, signed Slack events and queued sync requests are accepted but remain pending, and scheduled work does not run. The production Compose stack includes the worker; check it with `docker compose --env-file .env.production -f compose.production.yml logs -f worker`.
+
+For deployments outside Compose, install from the same release (including `tsx` from the dev dependencies), run `npm run db:migrate` once, then supervise `npm run worker` separately from `npm start`. Give both processes the same database, deployment mode, integration and AI configuration, and `INTEGRATION_ENCRYPTION_KEY`. Put the scheduling settings below on the worker. When using a supervisor, send SIGTERM to the worker process (`node --env-file-if-exists=.env --import tsx src/worker-cli.ts`) and allow the current job time to finish.
+
+The worker renews a two-minute lease while processing. If it stops abruptly, another worker can reclaim the job when the lease expires. Failures back off and move to the dead-letter state after five attempts. Work is at least once: an external request can succeed just before a worker loses its lease. Signed Slack redeliveries are deduplicated by delivery ID before enqueueing. Use **Settings → Integrations** (`/settings/integrations`) to see sync status, the last error, and retry failed Calendar, context, or Slack channel syncs. Failed jobs are retained for diagnosis; access to the queue should be restricted because failed Slack events can contain customer messages.
 
 ### Optional demo data
 
@@ -164,13 +172,13 @@ Briefs open from **Upcoming Calls** in Command Center, and **Send to my Slack DM
 - a pre-call brief 15 minutes before a matched call, to attending Rigour users, otherwise the use case or account owner;
 - the Monday triage, from 08:00 UTC on Mondays, to every Rigour user.
 
-Scheduled briefs use synced calendar events. With `CALENDAR_SYNC_MODE=live` the schedule also re-reads the calendar every 5 minutes. Run one app instance with the schedule enabled.
+Scheduled briefs use synced calendar events. In self-hosted mode with `CALENDAR_SYNC_MODE=live` the worker also re-reads the calendar every 5 minutes.
 
 ## Cross-account patterns
 
 `/patterns` groups similar Product Feedback and Blocker asks, leaving out **Won't Do** asks and archived accounts, and lists the themes that reach at least two accounts, largest ARR first. Each shows the affected accounts, their summed ARR (each account once, with a count of those that have none recorded), open asks, and resolved asks with the last activity logged on them, or else their description, as the workaround.
 
-Select **Find patterns** to group now, or set `PATTERN_CLUSTER_INTERVAL_MINUTES` to regroup while the app runs. The API is `GET /api/patterns` to read and `POST /api/patterns` (JSON body `{}`) to regroup, with a session cookie. Membership changes at the next run; ARR, statuses, and archived accounts are always current. A run covers the 1,000 newest matching asks.
+Select **Find patterns** to group now, or set `PATTERN_CLUSTER_INTERVAL_MINUTES` on the worker to regroup on a schedule. The API is `GET /api/patterns` to read and `POST /api/patterns` (JSON body `{}`) to regroup, with a session cookie. Membership changes at the next run; ARR, statuses, and archived accounts are always current. A run covers the 1,000 newest matching asks.
 
 Grouping compares ask titles and descriptions with the [embeddings provider](#ai-providers), local Ollama by default; a hosted provider receives that text. With `mock` or `none`, or when the provider fails, asks are grouped by shared title words instead, and the page says which was used. Themes are suggestions: related asks can be missed, and the similarity thresholds were only checked on a few examples with `nomic-embed-text`.
 
@@ -208,7 +216,7 @@ An account's **Context** tab indexes, for hybrid search:
 - Markdown URLs added as sources (up to 1 MB each).
 - Its deployment topology records, including connector endpoints and compliance notes.
 
-**Index now** covers one account; **Index all accounts** on the Integrations page covers every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` to also index on a schedule while the app is running (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without working embeddings, search is keyword-only.
+**Index now** covers one account; **Index all accounts** on the Integrations page queues indexing for every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` on the worker to also index on a schedule (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without working embeddings, search is keyword-only.
 
 The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and serves only built-in fixtures. In either mode, indexed text (including deployment topology and compliance notes) and search queries are sent to the [embeddings provider](#ai-providers). Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
 

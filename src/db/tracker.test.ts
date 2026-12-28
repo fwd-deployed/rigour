@@ -116,9 +116,11 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
       await add(issue, archived.id),
     ];
 
-    const linear = () =>
-      deliver("linear", linearRequest(linearDone(issue), secret));
+    const delivery = linearRequest(linearDone(issue), secret);
+    const linear = () => deliver("linear", delivery);
     expect(await (await linear()).json()).toEqual({ completed: 1 });
+    // Redelivery must not touch a newly linked ask.
+    const linkedAfterDelivery = await add(issue);
     expect(await (await linear()).json()).toEqual({ completed: 0 });
     const merged = await deliver(
       "github",
@@ -130,6 +132,8 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     const status = (id: string) => asks.find((ask) => ask.id === id)?.status;
     expect([fromLinear, fromGitHub].map(status)).toEqual(["Done", "Done"]);
     expect(untouched.map(status)).toEqual(["Blocked", "Blocked", "Blocked"]);
+    expect(status(linkedAfterDelivery)).toBe("Blocked");
+    expect(await db.select().from(schema.webhookDeliveries)).toHaveLength(2);
     const milestones = await db.select().from(schema.activities);
     expect(milestones).toHaveLength(2);
     expect(milestones.find((row) => row.askId === fromLinear)).toMatchObject({

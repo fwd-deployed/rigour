@@ -53,26 +53,23 @@ describe("Slack request verification", () => {
     ).toBe(false);
   });
 
-  it("answers the URL challenge and defers events", async () => {
-    const defer = vi.fn();
-    expect((await postSlackEvent(event("{}"), defer)).status).toBe(503);
+  it("answers the URL challenge and validates callbacks before queueing", async () => {
+    expect((await postSlackEvent(event("{}"))).status).toBe(503);
     vi.stubEnv("SLACK_SIGNING_SECRET", secret);
     const challenge = JSON.stringify({
       type: "url_verification",
       challenge: "abc",
     });
-    expect(
-      await (await postSlackEvent(event(challenge), defer)).json(),
-    ).toEqual({ challenge: "abc" });
+    expect(await (await postSlackEvent(event(challenge))).json()).toEqual({
+      challenge: "abc",
+    });
     const bad = { ...sign("{}"), signature: "v0=bad" };
-    expect((await postSlackEvent(event("{}", bad), defer)).status).toBe(401);
-    expect((await postSlackEvent(event("nope"), defer)).status).toBe(400);
+    expect((await postSlackEvent(event("{}", bad))).status).toBe(401);
+    expect((await postSlackEvent(event("nope"))).status).toBe(400);
     const huge = "x".repeat(1024 * 1024 + 1);
-    expect((await postSlackEvent(event(huge), defer)).status).toBe(413);
-    expect(defer).not.toHaveBeenCalled();
+    expect((await postSlackEvent(event(huge))).status).toBe(413);
     const callback = JSON.stringify({ type: "event_callback" });
-    expect((await postSlackEvent(event(callback), defer)).status).toBe(200);
-    expect(defer).toHaveBeenCalledOnce();
+    expect((await postSlackEvent(event(callback))).status).toBe(200);
   });
 
   it("requires a signed-in user for setup", async () => {

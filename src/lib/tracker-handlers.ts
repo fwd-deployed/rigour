@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { readLimited } from "./read-limited";
 import { completeLinkedAsks } from "./tracker-store";
@@ -33,9 +34,15 @@ export async function postTrackerWebhook(
     return json({ error: "Invalid JSON." }, 400);
   }
   const item = adapter.completedItem(request.headers, payload);
-  if (!item) return json({ completed: 0 });
+  const deliveryHeader =
+    provider === "linear" ? "linear-delivery" : "x-github-delivery";
+  const deliveryId =
+    request.headers.get(deliveryHeader) ||
+    createHash("sha256").update(body).digest("hex");
   try {
-    return json({ completed: await completeLinkedAsks(adapter, item) });
+    return json({
+      completed: await completeLinkedAsks(adapter, item, deliveryId),
+    });
   } catch (cause) {
     console.error(
       `${provider} webhook failed.`,

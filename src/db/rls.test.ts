@@ -167,6 +167,7 @@ describe.skipIf(!connectionString)("workspace row-level security", () => {
       "ai_settings",
       "api_tokens",
       "asks",
+      "background_jobs",
       "calendar_events",
       "call_closeouts",
       "closeout_items",
@@ -179,7 +180,9 @@ describe.skipIf(!connectionString)("workspace row-level security", () => {
       "slack_captures",
       "slack_channels",
       "slack_deliveries",
+      "sync_runs",
       "use_cases",
+      "webhook_deliveries",
     ]);
   });
 

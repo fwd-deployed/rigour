@@ -33,6 +33,7 @@ type MessageRef = { ts?: string; thread_ts?: string };
 export type SlackEventPayload = {
   type?: string;
   challenge?: string;
+  event_id?: string;
   team_id?: string;
   authorizations?: { team_id?: string; user_id?: string }[];
   event?: MessageRef & {
@@ -53,12 +54,19 @@ export type SlackEventPayload = {
   };
 };
 
-export async function handleSlackEvent(payload: SlackEventPayload) {
-  const { event } = payload;
+export function slackEventTeam(payload: SlackEventPayload) {
   // In shared channels team_id may name the other organization.
-  const teamId = payload.authorizations?.[0]?.team_id ?? payload.team_id;
+  return payload.authorizations?.[0]?.team_id ?? payload.team_id;
+}
+
+export async function handleSlackEvent(
+  payload: SlackEventPayload,
+  workspaceId?: string,
+) {
+  const { event } = payload;
+  const teamId = slackEventTeam(payload);
   if (!event || !teamId) return;
-  const workspaceId = await findSlackWorkspace(teamId);
+  workspaceId ??= await findSlackWorkspace(teamId);
   if (!workspaceId) return;
 
   if (event.type === "reaction_added") {

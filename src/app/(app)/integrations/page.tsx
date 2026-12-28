@@ -10,6 +10,7 @@ import { contextIndexMode } from "@/lib/context-index/sources";
 import { calendarMode } from "@/lib/calendar";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
+import { listSyncHealth } from "@/lib/job-store";
 import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listApiTokens } from "@/lib/mcp/tokens";
@@ -48,7 +49,7 @@ export default async function Integrations({
   if (!user) redirect("/login");
   const canEdit = hasWorkspaceRole(user.role, "member");
   const canManageSettings = hasWorkspaceRole(user.role, "admin");
-  const [{ slack }, connections, mappings, accounts, calls, ai, tokens] =
+  const [{ slack }, connections, mappings, accounts, calls, ai, tokens, runs] =
     await Promise.all([
       searchParams,
       canManageSettings ? listSlackConnections() : [],
@@ -57,7 +58,9 @@ export default async function Integrations({
       countCalendarEvents(),
       canManageSettings ? getAiSettings() : null,
       canManageSettings ? listApiTokens(user.id) : [],
+      listSyncHealth(user.workspaceId),
     ]);
+  const health = new Map(runs.map((run) => [run.integrationKey, run]));
   const workspaces = await Promise.all(
     connections.map(async ({ id, teamId, syncCursors }) => {
       const channels = await availableChannels(id);
@@ -83,6 +86,7 @@ export default async function Integrations({
           accountId: row.accountId,
           accountName: row.accountName,
           archived: Boolean(row.accountArchivedAt),
+          health: health.get(`slack:${row.id}`),
           syncedThrough: syncCursors[row.channelId]
             ? new Date(Number(syncCursors[row.channelId]) * 1000)
                 .toISOString()
@@ -133,8 +137,14 @@ export default async function Integrations({
           canEdit={canEdit}
           mode={contextIndexMode()}
           minutes={Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES) || 0}
+          health={health.get("context_index")}
         />
-        <CalendarCard canEdit={canEdit} mode={calendarMode()} matched={calls} />
+        <CalendarCard
+          canEdit={canEdit}
+          mode={calendarMode()}
+          matched={calls}
+          health={health.get("calendar_sync")}
+        />
         <TrackerCard
           mode={trackerMode()}
           trackers={(

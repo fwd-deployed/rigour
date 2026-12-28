@@ -7,6 +7,7 @@ import {
   withWorkspaceDb,
   type WorkspaceDb,
 } from "@/db/workspaces";
+import { recordWebhookDelivery } from "./job-store";
 import type { CompletedItem, TrackerAdapter } from "./trackers/adapter";
 
 const hosts = { linear: "linear.app", github: "github.com" };
@@ -36,9 +37,15 @@ async function matchingAsks(
 
 export async function completeLinkedAsks(
   adapter: TrackerAdapter,
-  item: CompletedItem,
+  item: CompletedItem | null,
+  deliveryId: string,
 ) {
   const complete = async (db: WorkspaceDb) => {
+    if (
+      !(await recordWebhookDelivery(db, adapter.provider, deliveryId)) ||
+      !item
+    )
+      return 0;
     const ids = (await matchingAsks(db, adapter, item.key)).map(({ id }) => id);
     if (!ids.length) return 0;
     // Only asks that change here get a milestone, so redeliveries are no-ops.
@@ -94,6 +101,7 @@ export async function completeLinkedAsks(
   )
     return withActiveWorkspaceDb(complete);
 
+  if (!item) return 0;
   const system = getSystemDb();
   if (!system) throw new Error("Database unavailable");
   const matches = await matchingAsks(system, adapter, item.key);
