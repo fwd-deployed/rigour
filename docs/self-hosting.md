@@ -92,7 +92,7 @@ docker compose --env-file .env.production -f compose.production.yml exec -T post
   pg_restore -U rigour -d rigour --exit-on-error < rigour-YYYY-MM-DD.dump
 ```
 
-Context search needs pgvector 0.8 or later; the Compose image includes it. The migration that adds the HNSW index on `context_chunks.embedding` blocks writes to that table while it builds, so upgrade during a quiet period if you have indexed a lot of content.
+Context search uses the HNSW index with pgvector 0.8 or later, which the Compose image includes; on older versions it compares every embedding in scope instead, which slows down as content grows. The migration that adds the HNSW index on `context_chunks.embedding` blocks writes to that table while it builds, so upgrade during a quiet period if you have indexed a lot of content.
 
 ### Moving from `postgres:16-alpine` to pgvector
 

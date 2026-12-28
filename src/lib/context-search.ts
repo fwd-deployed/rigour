@@ -118,9 +118,11 @@ export async function searchContext({
     let ranked = keyword.$dynamic();
     if (embedding) {
       // The HNSW index is shared by all workspaces and filtered afterwards, so
-      // keep scanning until enough rows in scope are found (pgvector 0.8+).
-      await db.execute(
-        sql`SELECT set_config('hnsw.iterative_scan', 'strict_order', true), set_config('hnsw.ef_search', '100', true)`,
+      // keep scanning until enough rows in scope are found. That needs pgvector
+      // 0.8; older versions reject the setting, so it is only set if it exists.
+      await db.execute(sql`SELECT '[1]'::vector`); // Loads its settings.
+      const { rowCount: iterative } = await db.execute(
+        sql`SELECT set_config('hnsw.iterative_scan', 'strict_order', true), set_config('hnsw.ef_search', '100', true) WHERE current_setting('hnsw.iterative_scan', true) IS NOT NULL`,
       );
       const distance = cosineDistance(contextChunks.embedding, embedding);
       // Ordered by distance alone, which is what lets the index serve it.
@@ -139,7 +141,8 @@ export async function searchContext({
               : undefined,
           ),
         )
-        .orderBy(distance)
+        // "+ 0" bypasses the index, for an exact scan without iterative scans.
+        .orderBy(iterative ? distance : sql`(${distance}) + 0`)
         .limit(candidates)
         .as("nearest");
       const semantic = db
