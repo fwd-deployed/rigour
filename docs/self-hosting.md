@@ -46,6 +46,32 @@ docker compose --env-file .env.production -f compose.production.yml run --rm too
 
 Seeded demo users cannot sign in. Use `/signup` to create the first usable account.
 
+## Google Sign-In
+
+Optionally, people can sign in with Google (OpenID Connect) as well as with email and password. This uses its own OAuth client and only the `openid`, `email`, and `profile` scopes; it grants no access to [Google Calendar](#google-calendar) and does not use the calendar settings.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), select or create a project and set up the OAuth consent screen (**Google Auth Platform** → **Branding** and **Audience**). Choose the **Internal** audience if everyone who signs in belongs to your Google Workspace organization. An **External** app in testing mode only admits the test users you list.
+2. Under **Google Auth Platform** → **Clients**, create an OAuth client of type **Web application**.
+3. Add the authorized redirect URI `https://crm.example.com/api/auth/google/callback`, using your `APP_URL` origin. It must match exactly. For local development, add `http://localhost:3000/api/auth/google/callback`.
+4. Add the client's credentials to `.env.production` and rerun the app's `up -d` command:
+
+   ```dotenv
+   GOOGLE_SIGNIN_CLIENT_ID=<client id>.apps.googleusercontent.com
+   GOOGLE_SIGNIN_CLIENT_SECRET=<client secret>
+   ```
+
+With both set, `/login` and `/signup` show **Continue with Google**. The app server must be able to reach `oauth2.googleapis.com` and `www.googleapis.com`.
+
+Who can sign in:
+
+- A Google account is linked to the Rigour account with the same email address on first sign-in, and recognized by its Google ID afterwards. An existing password keeps working.
+- First-time sign-in needs an address Google is authoritative for: a `@gmail.com` address or a Google Workspace account. A Google account registered with another provider's address cannot be linked or create an account.
+- In `self_hosted` mode, Google can create only the first owner account. Invite everyone else from **Settings → Team**; after accepting with a password, they can use Google.
+- In `hosted` mode, a new Google user gets their own workspace. Linking an account whose email was never verified removes its password.
+- An account created with Google has no password. Use **Forgot password?** to set one, for example to sign in to Rigour Live.
+
+The flow has been tested against a mock provider only, so verify it with your own OAuth client before relying on it.
+
 ## Going live
 
 Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
@@ -172,7 +198,7 @@ An event is stored when an attendee matches an active account: by a contact's em
 
 Everyone in the workspace sees matched events, including their titles, so choose a calendar that is safe to share.
 
-The default `CALENDAR_SYNC_MODE="mock"` reads a built-in demo feed. `live` calls the Google Calendar API for `GOOGLE_CALENDAR_ID` with `GOOGLE_CALENDAR_ACCESS_TOKEN` (scope `calendar.events.readonly`). Rigour has no Google OAuth flow or token refresh yet, and access tokens expire after about an hour. Live mode has not been verified against Google.
+The default `CALENDAR_SYNC_MODE="mock"` reads a built-in demo feed. `live` calls the Google Calendar API for `GOOGLE_CALENDAR_ID` with `GOOGLE_CALENDAR_ACCESS_TOKEN` (scope `calendar.events.readonly`). Rigour has no Google Calendar OAuth flow or token refresh yet ([Google Sign-In](#google-sign-in) is separate), and access tokens expire after about an hour. Live mode has not been verified against Google.
 
 ## Docs and repo context
 

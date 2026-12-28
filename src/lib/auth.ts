@@ -3,6 +3,8 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 export const SESSION_COOKIE = "rigour_session";
 export const SESSION_TTL = 60 * 60 * 24 * 7;
 export const DISABLED_PASSWORD_HASH = "!";
+/** An enabled account that has no password, such as one created with Google. */
+export const NO_PASSWORD_HASH = "none";
 
 const saltPattern = /^[0-9a-f]{32}$/;
 const keyPattern = /^[0-9a-f]{128}$/;

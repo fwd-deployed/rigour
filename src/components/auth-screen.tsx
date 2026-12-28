@@ -28,6 +28,8 @@ type AuthScreenProps =
       hosted: boolean;
       mode: "login" | "signup";
       signupOpen: boolean;
+      google: boolean;
+      error?: string;
     }
   | { mode: "invite"; children: ReactNode };
 
@@ -64,8 +66,23 @@ export function AuthScreen(props: AuthScreenProps) {
                       : "Create the first sign-in account for this workspace."
                     : "Sign in to your Forward Deployed Engineering workspace."}
                 </p>
+                {props.error && (
+                  <p role="alert" className="mt-4 text-sm text-destructive">
+                    {props.error}
+                  </p>
+                )}
                 {(!signup || props.signupOpen) && (
-                  <AuthForm hosted={props.hosted} mode={props.mode} />
+                  <>
+                    <AuthForm hosted={props.hosted} mode={props.mode} />
+                    {props.google && (
+                      <a
+                        href="/api/auth/google/start"
+                        className="mt-3 flex min-h-11 w-full items-center justify-center rounded-lg border border-input bg-card px-4 text-sm font-semibold shadow-xs hover:bg-muted"
+                      >
+                        Continue with Google
+                      </a>
+                    )}
+                  </>
                 )}
                 {signup && !props.signupOpen && (
                   <p className="mt-5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">

@@ -113,6 +113,8 @@ Admins and owners can send seven-day, single-use invitations from **Settings →
 
 Password reset links are single-use and expire after one hour. Completing a reset invalidates the user's other reset links, revokes all of their active sessions across workspaces, and clears the current browser's session cookie.
 
+Google Sign-In ([`google-oidc.ts`](../src/lib/google-oidc.ts)) is an authorization-code flow with PKCE, state, and nonce through `/api/auth/google/start` and `/api/auth/google/callback`. `user_identities` maps a Google subject to a user; the first sign-in links by email only when Google is authoritative for the address. It uses its own OAuth client, separate from Google Calendar access. See [Google Sign-In](self-hosting.md#google-sign-in).
+
 ## Data model
 
 Accounts are the customer organizations. Use Cases are implementation projects, contacts are customer stakeholders, asks track work or feedback, and activities capture events and follow-ups. Users own accounts and use cases and author activities. [`src/db/schema.ts`](../src/db/schema.ts) is the source of truth; the diagram uses SQL names and shows keys and selected domain fields.
@@ -122,6 +124,7 @@ erDiagram
     users ||..o{ accounts : owns
     users ||..o{ use_cases : owns
     users ||..o{ activities : authors
+    users ||..o{ user_identities : "signs in with"
     accounts ||..o{ use_cases : has
     accounts ||..o{ deployments : has
     deployments |o..o{ use_cases : hosts
@@ -144,6 +147,12 @@ erDiagram
         uuid id PK
         text email UK
         text name
+    }
+    user_identities {
+        uuid id PK
+        uuid user_id FK
+        text provider
+        text provider_subject
     }
     accounts {
         uuid id PK

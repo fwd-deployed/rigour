@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { SESSION_COOKIE } from "../src/lib/auth";
 import { fillCredentials, signIn, user } from "./auth";
 
@@ -372,4 +372,85 @@ test("invites a teammate and enforces the workspace role matrix with real sessio
   await expect(
     page.getByText(/This invitation is invalid or has expired/),
   ).toBeVisible();
+});
+
+async function continueWithGoogle(page: Page, email: string, name: string) {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Continue with Google" }).click();
+  await page.getByLabel("Google email").fill(email);
+  await page.getByLabel("Google name").fill(name);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Command Center" }),
+  ).toBeVisible();
+  return (await (await page.request.get("/api/auth/me")).json()).user;
+}
+
+test("signs a new Google user up with their own workspace", async ({
+  page,
+}) => {
+  const email = "google-new@example.test";
+  const first = await continueWithGoogle(page, email, "Google Newcomer");
+  expect(first).toMatchObject({
+    email,
+    name: "Google Newcomer",
+    role: "owner",
+    emailVerifiedAt: expect.any(String),
+  });
+  await page.context().clearCookies();
+  const again = await continueWithGoogle(page, email, "Renamed At Google");
+  expect(again).toMatchObject({
+    id: first.id,
+    name: "Google Newcomer",
+    workspaceId: first.workspaceId,
+  });
+});
+
+test("links Google to an existing email account", async ({ page, request }) => {
+  const account = {
+    ...user,
+    email: "google-link@example.test",
+    workspaceName: "Google Link E2E",
+  };
+  expect(
+    (await request.post("/api/auth/signup", { data: account })).status(),
+  ).toBe(201);
+  const verifyLink = async () => {
+    const log = await readFile("test-results/hosted-verification.log", "utf8");
+    return log
+      .split(`[email] To: ${account.email}\n`)[1]
+      ?.split("\n")
+      .find((line) => line.includes("/verify-email?token="));
+  };
+  await expect.poll(verifyLink).toBeTruthy();
+  const token = new URL((await verifyLink())!).searchParams.get("token");
+  expect(
+    (
+      await request.post("/api/auth/verify-email", { data: { token } })
+    ).status(),
+  ).toBe(200);
+  const login = { email: account.email, password: account.password };
+  expect(
+    (await request.post("/api/auth/login", { data: login })).status(),
+  ).toBe(200);
+  const { user: owner } = await (await request.get("/api/auth/me")).json();
+
+  const linked = await continueWithGoogle(page, account.email, "Other Name");
+  expect(linked).toMatchObject({
+    id: owner.id,
+    name: account.name,
+    workspaceId: owner.workspaceId,
+  });
+  expect(
+    (await request.post("/api/auth/login", { data: login })).status(),
+  ).toBe(200);
+});
+
+test("explains a Google sign-in that did not complete", async ({ page }) => {
+  await page.goto("/api/auth/google/callback?code=forged&state=forged");
+  await expect(page).toHaveURL("/login?error=failed");
+  await expect(
+    page.getByRole("region", { name: "Sign In to Rigour" }).getByRole("alert"),
+  ).toHaveText("Google sign-in didn’t complete. Try again.");
+  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
 });

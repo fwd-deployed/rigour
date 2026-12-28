@@ -18,6 +18,11 @@ const oauthEnv: Partial<
     clientSecret: undefined,
     signingSecret: "GITHUB_WEBHOOK_SECRET",
   },
+  google_signin: {
+    clientId: "GOOGLE_SIGNIN_CLIENT_ID",
+    clientSecret: "GOOGLE_SIGNIN_CLIENT_SECRET",
+    signingSecret: undefined,
+  },
 };
 
 export const defaultExtensions: Readonly<Extensions> = {

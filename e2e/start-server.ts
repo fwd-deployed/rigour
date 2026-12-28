@@ -4,6 +4,7 @@ import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { createGoogleMock } from "../mock-google/server";
 import { createSlackMock } from "../mock-slack/server";
 import * as schema from "../src/db/schema";
 import { seedDatabase } from "../src/db/seed";
@@ -73,6 +74,10 @@ async function main() {
     appUrl: origin,
     signingSecret,
   });
+  const google = createGoogleMock({
+    clientId: "mock-google-client",
+    clientSecret: "mock-google-secret",
+  });
   let stopping = false;
 
   function stop() {
@@ -102,11 +107,14 @@ async function main() {
     if (hosted) {
       mkdirSync("test-results", { recursive: true });
       rmSync(verificationLog, { force: true });
-    } else
-      await new Promise<void>((resolve, reject) => {
-        slack.once("error", reject);
-        slack.listen(3023, "127.0.0.1", resolve);
-      });
+    }
+    const [mock, mockPort] = hosted
+      ? ([google, 3025] as const)
+      : ([slack, 3023] as const);
+    await new Promise<void>((resolve, reject) => {
+      mock.once("error", reject);
+      mock.listen(mockPort, "127.0.0.1", resolve);
+    });
     const exitCode = await new Promise<number | null>((resolve, reject) => {
       server = spawn(
         process.execPath,
@@ -138,6 +146,9 @@ async function main() {
             SLACK_CLIENT_SECRET: "mock-secret",
             SLACK_ASK_EMOJI: "",
             SLACK_FOLLOWUP_EMOJI: "",
+            GOOGLE_SIGNIN_BASE_URL: hosted ? "http://127.0.0.1:3025" : "",
+            GOOGLE_SIGNIN_CLIENT_ID: hosted ? "mock-google-client" : "",
+            GOOGLE_SIGNIN_CLIENT_SECRET: hosted ? "mock-google-secret" : "",
             INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
             EMBEDDINGS_API_KEY: "",
             EMBEDDINGS_PROVIDER: "mock",
@@ -156,6 +167,8 @@ async function main() {
   } finally {
     slack.close();
     slack.closeAllConnections();
+    google.close();
+    google.closeAllConnections();
     try {
       if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
     } finally {

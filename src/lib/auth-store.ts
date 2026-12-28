@@ -96,35 +96,42 @@ export async function createHostedUser(input: NewUser, workspaceName: string) {
       .returning(publicFields);
     if (!user) return null;
 
-    const prefix = workspaceName
-      .normalize("NFKD")
-      .replace(/\p{Mark}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 48)
-      .replace(/^-|-$/g, "");
-    const [workspace] = await tx
-      .insert(workspaces)
-      .values({
-        name: workspaceName,
-        slug: `${prefix || "workspace"}-${randomUUID()}`,
-      })
-      .returning({
-        id: workspaces.id,
-        name: workspaces.name,
-        slug: workspaces.slug,
-      });
-    await tx.insert(workspaceMembers).values({
-      workspaceId: workspace.id,
-      userId: user.id,
-      role: "owner",
-    });
+    const workspace = await insertOwnedWorkspace(tx, user.id, workspaceName);
     return {
       user,
       workspace,
       token: await insertVerificationToken(tx, user.id),
     };
   });
+}
+
+export async function insertOwnedWorkspace(
+  db: AuthWriter,
+  userId: string,
+  workspaceName: string,
+) {
+  const prefix = workspaceName
+    .normalize("NFKD")
+    .replace(/\p{Mark}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 48)
+    .replace(/^-|-$/g, "");
+  const [workspace] = await db
+    .insert(workspaces)
+    .values({
+      name: workspaceName,
+      slug: `${prefix || "workspace"}-${randomUUID()}`,
+    })
+    .returning({
+      id: workspaces.id,
+      name: workspaces.name,
+      slug: workspaces.slug,
+    });
+  await db
+    .insert(workspaceMembers)
+    .values({ workspaceId: workspace.id, userId, role: "owner" });
+  return workspace;
 }
 
 export async function issueVerificationToken(email: string) {
