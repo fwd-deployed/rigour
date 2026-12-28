@@ -193,18 +193,22 @@ export async function aiConfig() {
 
   // In hosted mode, ignore legacy Ollama or custom base URL values on read so
   // /integrations can still load and let admins update migrated settings.
-  const customWorkspaceAnthropicUrl = isCustomWorkspaceUrl(
-    rawSaved?.llmBaseUrl,
-    officialEndpoints.anthropic,
-  );
-  const customWorkspaceOpenaiUrl = isCustomWorkspaceUrl(
-    rawSaved?.llmBaseUrl,
-    officialEndpoints.openai,
-  );
-  const customWorkspaceEmbeddingsUrl = isCustomWorkspaceUrl(
-    rawSaved?.embeddingsBaseUrl,
-    officialEndpoints.openai,
-  );
+  const customWorkspaceAnthropicUrl =
+    rawSaved?.llmProvider === "anthropic" &&
+    isCustomWorkspaceUrl(rawSaved.llmBaseUrl, officialEndpoints.anthropic);
+  const customWorkspaceOpenaiUrl =
+    rawSaved?.llmProvider === "openai" &&
+    isCustomWorkspaceUrl(rawSaved.llmBaseUrl, officialEndpoints.openai);
+  const customWorkspaceEmbeddingsUrl =
+    rawSaved?.embeddingsProvider === "openai" &&
+    isCustomWorkspaceUrl(rawSaved.embeddingsBaseUrl, officialEndpoints.openai);
+
+  const legacyOllamaLlm =
+    rawSaved?.llmProvider === "ollama" ||
+    (rawSaved?.mode === "ollama" && !rawSaved.llmProvider);
+  const legacyOllamaEmbeddings =
+    rawSaved?.embeddingsProvider === "ollama" ||
+    (rawSaved?.mode === "ollama" && !rawSaved.embeddingsProvider);
 
   const saved =
     hosted && rawSaved
@@ -213,19 +217,14 @@ export async function aiConfig() {
           mode: rawSaved.mode === "ollama" ? null : rawSaved.mode,
           llmProvider:
             rawSaved.llmProvider === "ollama" ? null : rawSaved.llmProvider,
-          llmModel:
-            rawSaved.mode === "ollama" || rawSaved.llmProvider === "ollama"
-              ? null
-              : rawSaved.llmModel,
+          llmModel: legacyOllamaLlm ? null : rawSaved.llmModel,
           embeddingsProvider:
             rawSaved.embeddingsProvider === "ollama"
               ? null
               : rawSaved.embeddingsProvider,
-          embeddingsModel:
-            rawSaved.mode === "ollama" ||
-            rawSaved.embeddingsProvider === "ollama"
-              ? null
-              : rawSaved.embeddingsModel,
+          embeddingsModel: legacyOllamaEmbeddings
+            ? null
+            : rawSaved.embeddingsModel,
           llmBaseUrl: null,
           embeddingsBaseUrl: null,
         }

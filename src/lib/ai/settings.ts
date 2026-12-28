@@ -42,6 +42,12 @@ export async function getAiSettings(workspaceId?: string) {
       config,
     );
     const hosted = isHostedMode();
+    const legacyOllamaLlm =
+      saved?.llmProvider === "ollama" ||
+      (saved?.mode === "ollama" && !saved.llmProvider);
+    const legacyOllamaEmbeddings =
+      saved?.embeddingsProvider === "ollama" ||
+      (saved?.mode === "ollama" && !saved.embeddingsProvider);
     return {
       hosted,
       mode: hosted && saved?.mode === "ollama" ? "" : (saved?.mode ?? ""),
@@ -50,20 +56,14 @@ export async function getAiSettings(workspaceId?: string) {
         hosted && saved?.llmProvider === "ollama"
           ? ""
           : (saved?.llmProvider ?? ""),
-      llmModel:
-        hosted && (saved?.mode === "ollama" || saved?.llmProvider === "ollama")
-          ? ""
-          : (saved?.llmModel ?? ""),
+      llmModel: hosted && legacyOllamaLlm ? "" : (saved?.llmModel ?? ""),
       llmBaseUrl: hosted ? "" : (saved?.llmBaseUrl ?? ""),
       embeddingsProvider:
         hosted && saved?.embeddingsProvider === "ollama"
           ? ""
           : (saved?.embeddingsProvider ?? ""),
       embeddingsModel:
-        hosted &&
-        (saved?.mode === "ollama" || saved?.embeddingsProvider === "ollama")
-          ? ""
-          : (saved?.embeddingsModel ?? ""),
+        hosted && legacyOllamaEmbeddings ? "" : (saved?.embeddingsModel ?? ""),
       embeddingsBaseUrl: hosted ? "" : (saved?.embeddingsBaseUrl ?? ""),
       active: {
         llm: { provider: resolved.llm.provider, model: resolved.llm.model },
