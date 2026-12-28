@@ -96,6 +96,23 @@ The public [`GET /api/health` handler](../src/app/api/health/route.ts) uses [`ge
 
 The response is not cached and also includes the app name, package version, and timestamp. The probe does not read any CRM tables, so it can report `connected` before migrations are applied.
 
+## Roles & Permissions
+
+Roles belong to a user's membership in a workspace. Higher roles inherit lower-role permissions.
+
+| Minimum role | API permissions                                                                                                                                                                                                                                                       | Workspace UI                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `viewer`     | Read CRM records (accounts, deployments, use cases, contacts, asks, and activities), search, view briefs and patterns, look up active calls and live context, and read the team roster. AI answers, agent Q&A, and live queries are read-only even when sent as POST. | Browse records and team members, search, and ask questions; no CRM editing controls or pending invites.                 |
+| `member`     | Create, update, and delete CRM records; submit closeouts and approve or dismiss items; find patterns; sync or clear calendar events; manage account context sources and run indexing.                                                                                 | Use CRM editing tools, including quick-add, and run calendar sync and context indexing.                                 |
+| `admin`      | Manage AI settings, MCP tokens, Slack connections and channels, pending team invites, and members who aren't owners.                                                                                                                                                  | Configure AI, MCP, and Slack and manage the team. Non-admins see a read-only notice instead of those integration forms. |
+| `owner`      | Invite, assign, change, or remove owners as well as exercising all lower-role permissions. The workspace must keep at least one owner.                                                                                                                                | Manage owner roles in Team settings.                                                                                    |
+
+[`requireWorkspaceRole(request, minRole)`](../src/lib/rbac.ts) verifies the session cookie and compares the current workspace membership role with the minimum. It returns `401` for an invalid or missing session and `403` for insufficient permission. Server-rendered UI uses the same role hierarchy to show controls; hiding a control does not replace authorization in its handler. Public auth and invitation endpoints, signed webhooks, and token-authenticated MCP use their own access checks.
+
+Admins and owners can send seven-day, single-use invitations from **Settings → Team**. The server stores only the invitation token hash. [`EntitlementsProvider.checkSeatLimit()`](../src/lib/extensions/registry.ts) runs when issuing an invitation and again before accepting it if acceptance would add a member. Removing a member revokes their sessions for that workspace.
+
+Password reset links are single-use and expire after one hour. Completing a reset invalidates the user's other reset links, revokes all of their active sessions across workspaces, and clears the current browser's session cookie.
+
 ## Data model
 
 Accounts are the customer organizations. Use Cases are implementation projects, contacts are customer stakeholders, asks track work or feedback, and activities capture events and follow-ups. Users own accounts and use cases and author activities. [`src/db/schema.ts`](../src/db/schema.ts) is the source of truth; the diagram uses SQL names and shows keys and selected domain fields.

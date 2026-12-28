@@ -1,10 +1,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "./accounts";
-import { SESSION_COOKIE } from "./auth";
 import { saveConnection } from "./integration-store";
 import { readLimited } from "./read-limited";
-import { resolveSession } from "./session";
+import { requireWorkspaceRole } from "./rbac";
 import { slackApi, SlackError, slackUrl } from "./slack-api";
 import {
   handleSlackEvent,
@@ -91,10 +90,8 @@ async function authenticated(
   action: () => Promise<Response>,
 ) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    return user ? await action() : error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, "admin");
+    return auth.ok ? await action() : auth.response;
   } catch (cause) {
     if (cause instanceof SlackError)
       return error(`Slack rejected the request (${cause.code}).`, 502);

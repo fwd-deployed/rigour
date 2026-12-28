@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { listPatterns } from "@/lib/patterns/store";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Patterns" };
@@ -20,14 +21,16 @@ const money = new Intl.NumberFormat("en-US", {
 });
 
 export default async function Patterns() {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const { ranAt, method, themes } = await listPatterns();
   return (
     <>
       <WorkspaceHeading
         title="Patterns"
         description="Feedback and blockers that more than one account has hit"
-        actions={<FindPatterns />}
+        actions={canEdit && <FindPatterns />}
       />
       <p className="mt-4 text-xs text-muted-foreground">
         {ranAt

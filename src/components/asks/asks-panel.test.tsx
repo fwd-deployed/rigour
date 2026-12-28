@@ -26,6 +26,7 @@ const ask: Ask = {
 function render(asks: Ask[], filters: AskFilters = {}) {
   return renderToStaticMarkup(
     <AsksPanel
+      canEdit
       asks={asks}
       accountId={ask.accountId}
       useCases={[{ id: "useCase-1", title: "Cloud rollout" }]}

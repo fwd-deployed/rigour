@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AccountsIcon, UseCasesIcon, ProductFeedbackIcon } from "./icons";
 import { BrandLogo } from "./brand";
@@ -22,16 +23,16 @@ const focus = [
   },
 ];
 
-export function AuthScreen({
-  hosted,
-  mode,
-  signupOpen,
-}: {
-  hosted: boolean;
-  mode: "login" | "signup";
-  signupOpen: boolean;
-}) {
-  const signup = mode === "signup";
+type AuthScreenProps =
+  | {
+      hosted: boolean;
+      mode: "login" | "signup";
+      signupOpen: boolean;
+    }
+  | { mode: "invite"; children: ReactNode };
+
+export function AuthScreen(props: AuthScreenProps) {
+  const signup = props.mode === "signup";
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col p-5 sm:p-8">
       <header className="mb-5 flex items-center justify-between gap-3">
@@ -44,52 +45,62 @@ export function AuthScreen({
               id="auth-title"
               className="font-display text-4xl font-semibold sm:text-5xl"
             >
-              {signup
-                ? hosted
-                  ? "Create a Rigour Workspace"
-                  : "Set Up Rigour"
-                : "Sign In to Rigour"}
+              {props.mode === "invite"
+                ? "Join a Rigour Workspace"
+                : signup
+                  ? props.hosted
+                    ? "Create a Rigour Workspace"
+                    : "Set Up Rigour"
+                  : "Sign In to Rigour"}
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              {signup
-                ? hosted
-                  ? "Create a workspace and verify your email to get started."
-                  : "Create the first sign-in account for this workspace."
-                : "Sign in to your Forward Deployed Engineering workspace."}
-            </p>
-            {(!signup || signupOpen) && (
-              <AuthForm hosted={hosted} mode={mode} />
+            {props.mode === "invite" ? (
+              props.children
+            ) : (
+              <>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  {signup
+                    ? props.hosted
+                      ? "Create a workspace and verify your email to get started."
+                      : "Create the first sign-in account for this workspace."
+                    : "Sign in to your Forward Deployed Engineering workspace."}
+                </p>
+                {(!signup || props.signupOpen) && (
+                  <AuthForm hosted={props.hosted} mode={props.mode} />
+                )}
+                {signup && !props.signupOpen && (
+                  <p className="mt-5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+                    Signup is closed or the workspace database is unavailable.
+                  </p>
+                )}
+                <div className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
+                  {signup ? (
+                    <>
+                      Already have an account?{" "}
+                      <Link
+                        className="font-semibold text-link underline underline-offset-4"
+                        href="/login"
+                      >
+                        Sign in
+                      </Link>
+                    </>
+                  ) : props.signupOpen ? (
+                    <>
+                      {props.hosted ? "New to Rigour?" : "Setting up Rigour?"}{" "}
+                      <Link
+                        className="font-semibold text-link underline underline-offset-4"
+                        href="/signup"
+                      >
+                        {props.hosted
+                          ? "Create a workspace"
+                          : "Create the first account"}
+                      </Link>
+                    </>
+                  ) : (
+                    "Workspace signup is only available during initial setup."
+                  )}
+                </div>
+              </>
             )}
-            {signup && !signupOpen && (
-              <p className="mt-5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-                Signup is closed or the workspace database is unavailable.
-              </p>
-            )}
-            <div className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
-              {signup ? (
-                <>
-                  Already have an account?{" "}
-                  <Link
-                    className="font-semibold text-link underline underline-offset-4"
-                    href="/login"
-                  >
-                    Sign in
-                  </Link>
-                </>
-              ) : signupOpen ? (
-                <>
-                  {hosted ? "New to Rigour?" : "Setting up Rigour?"}{" "}
-                  <Link
-                    className="font-semibold text-link underline underline-offset-4"
-                    href="/signup"
-                  >
-                    {hosted ? "Create a workspace" : "Create the first account"}
-                  </Link>
-                </>
-              ) : (
-                "Workspace signup is only available during initial setup."
-              )}
-            </div>
           </section>
         </div>
         <aside

@@ -26,7 +26,13 @@ function details({ type, body }: Item) {
   return null;
 }
 
-export function ReviewQueue({ items }: { items: Item[] }) {
+export function ReviewQueue({
+  items,
+  canEdit,
+}: {
+  items: Item[];
+  canEdit: boolean;
+}) {
   const [statuses, setStatuses] = useState<Record<string, Item["status"]>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -70,7 +76,7 @@ export function ReviewQueue({ items }: { items: Item[] }) {
                 </p>
               )}
               <p className="text-muted-foreground">{details(item)}</p>
-              {status === "pending" ? (
+              {canEdit && status === "pending" ? (
                 <div className="mt-1 flex gap-2">
                   <button
                     type="button"

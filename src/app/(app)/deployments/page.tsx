@@ -11,6 +11,7 @@ import {
 } from "@/lib/deployment-topology";
 import { parseDeploymentFilters } from "@/lib/deployment-validation";
 import { toSearchParams } from "@/lib/filter-query";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import type { DetailSearch } from "@/components/detail-tabs";
@@ -27,7 +28,9 @@ export default async function DeploymentsPage({
 }: {
   searchParams: DetailSearch;
 }) {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const query = toSearchParams(await searchParams);
   let filters;
   try {
@@ -44,7 +47,7 @@ export default async function DeploymentsPage({
       <WorkspaceHeading
         title="Deployments"
         description="Track infrastructure topology, networking, and connectors"
-        actions={<DeploymentActions accounts={accounts} />}
+        actions={canEdit && <DeploymentActions accounts={accounts} />}
       />
       <div className="my-4">
         <FilterToolbar

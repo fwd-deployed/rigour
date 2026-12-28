@@ -46,20 +46,26 @@ function parseMessages(input: unknown): Message[] | null {
 }
 
 export function getAgentScope(request: NextRequest) {
-  return authenticated(request, "The agent is unavailable.", async () => {
-    const params = request.nextUrl.searchParams;
-    const scope = parseScope(
-      params.get("type") ?? undefined,
-      params.get("id") ?? undefined,
-    );
-    const resolved = scope === null ? undefined : await resolveScope(scope);
-    return resolved ? json({ label: resolved.label }) : notFound();
-  });
+  return authenticated(
+    request,
+    "viewer",
+    "The agent is unavailable.",
+    async () => {
+      const params = request.nextUrl.searchParams;
+      const scope = parseScope(
+        params.get("type") ?? undefined,
+        params.get("id") ?? undefined,
+      );
+      const resolved = scope === null ? undefined : await resolveScope(scope);
+      return resolved ? json({ label: resolved.label }) : notFound();
+    },
+  );
 }
 
 export function postAgentMessage(request: NextRequest) {
   return authenticated(
     request,
+    "viewer",
     "No answer: check that the configured AI provider is running.",
     async (body) => {
       const messages = parseMessages(body.messages);

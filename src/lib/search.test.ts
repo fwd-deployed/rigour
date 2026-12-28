@@ -11,6 +11,7 @@ const user = {
   name: "User",
   email: "user@example.com",
   workspaceId: "test-workspace",
+  role: "viewer" as const,
   emailVerifiedAt: null,
 };
 const results = {

@@ -9,11 +9,11 @@ const respond = async () =>
   });
 
 export function getPatterns(request: NextRequest) {
-  return authenticated(request, failure, respond);
+  return authenticated(request, "viewer", failure, respond);
 }
 
 export function postPatterns(request: NextRequest) {
-  return authenticated(request, failure, async () => {
+  return authenticated(request, "member", failure, async () => {
     await clusterAsks();
     return respond();
   });

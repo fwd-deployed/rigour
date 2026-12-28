@@ -10,6 +10,7 @@ import {
   IntegrationsPixelIcon,
   PatternsPixelIcon,
   ProductFeedbackPixelIcon,
+  TeamPixelIcon,
   UseCasesPixelIcon,
 } from "./icons";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ export const workspaceLinks = [
   { href: "/patterns", label: "Patterns", icon: PatternsPixelIcon },
   { href: "/closeouts", label: "Call Closeouts", icon: CloseoutsPixelIcon },
   { href: "/integrations", label: "Integrations", icon: IntegrationsPixelIcon },
+  { href: "/settings/team", label: "Team", icon: TeamPixelIcon },
 ];
 
 export function isWithin(pathname: string, href: string) {
@@ -39,9 +41,11 @@ export function isWithin(pathname: string, href: string) {
 }
 
 export function WorkspaceSidebar({
+  canEdit,
   user,
   initialTheme = "light",
 }: {
+  canEdit: boolean;
   user: WorkspaceUser;
   initialTheme?: Theme;
 }) {
@@ -52,7 +56,7 @@ export function WorkspaceSidebar({
       <Link href="/" className="w-fit rounded-lg">
         <BrandLogo />
       </Link>
-      <CommandPalette />
+      <CommandPalette canEdit={canEdit} />
       <nav
         aria-label="Workspace navigation"
         className="mt-3 grid grid-cols-2 gap-1 md:grid-cols-1"

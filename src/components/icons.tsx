@@ -120,6 +120,9 @@ export const CloseoutsPixelIcon = pixelIcon(
 export const IntegrationsPixelIcon = pixelIcon(
   "M8 3h2v5h4V3h2v5h3v2h-2v5h-2v2h-2v4h-2v-4H9v-2H7v-5H5V8h3zM9 10v4h2v2h2v-2h2v-4z",
 );
+export const TeamPixelIcon = pixelIcon(
+  "M5 5h6v6H5zM13 5h6v6h-6zM3 15h2v-2h6v2h2v5H3zM15 15h-2v-2h6v2h2v5h-6z",
+);
 export const WatchPixelIcon = pixelIcon(
   "M8 4h8v2h2v2h2v8h-2v2h-2v2H8v-2H6v-2H4V8h2V6h2zM8 8H6v8h2v2h8v-2h2V8h-2V6H8zM10 8h2v4h4v2h-6z",
 );

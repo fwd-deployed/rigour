@@ -18,6 +18,7 @@ import { listAccountOwners } from "@/lib/account-store";
 import { accountLinkOut, isUuid } from "@/lib/accounts";
 import { listDeploymentOptions } from "@/lib/deployment-store";
 import { getUseCase, listUseCaseAccounts } from "@/lib/use-case-store";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 export default async function UseCaseDetail({
@@ -27,7 +28,9 @@ export default async function UseCaseDetail({
   params: Promise<{ id: string }>;
   searchParams: DetailSearch;
 }) {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const useCase = await getUseCase(id);
@@ -68,12 +71,14 @@ export default async function UseCaseDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusExportActions kind="useCase" id={useCase.id} />
-          <UseCaseActions
-            deployments={deployments}
-            useCase={useCase}
-            accounts={accounts}
-            owners={owners}
-          />
+          {canEdit && (
+            <UseCaseActions
+              deployments={deployments}
+              useCase={useCase}
+              accounts={accounts}
+              owners={owners}
+            />
+          )}
         </div>
       </header>
       <DetailTabs path={path} active={query.tab} />
@@ -84,6 +89,7 @@ export default async function UseCaseDetail({
       <>
         {heading}
         <ScopedAsks
+          canEdit={canEdit}
           accountId={useCase.accountId}
           useCaseId={id}
           path={path}
@@ -96,6 +102,7 @@ export default async function UseCaseDetail({
       <>
         {heading}
         <ScopedActivity
+          canEdit={canEdit}
           accountId={useCase.accountId}
           useCaseId={useCase.id}
           path={path}
@@ -132,6 +139,7 @@ export default async function UseCaseDetail({
             </dt>
             <dd className="max-w-40">
               <StageSelect
+                canEdit={canEdit}
                 id={id}
                 title={useCase.title}
                 stage={useCase.stage}

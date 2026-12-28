@@ -41,7 +41,7 @@ describe.skipIf(!connectionString)("MCP server", () => {
     vi.spyOn(databaseModule, "getSystemDb").mockReturnValue(db);
     vi.stubEnv("EMBEDDINGS_PROVIDER", "mock");
     [{ id: userId }] = await db.select().from(schema.users);
-    cookie = await sessionCookie(db, userId);
+    cookie = await sessionCookie(db, userId, "admin");
     const created = await postApiToken(
       session("/api/settings/tokens", "POST", { name: "Test agent" }),
     );

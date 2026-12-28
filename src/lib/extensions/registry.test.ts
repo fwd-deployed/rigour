@@ -73,9 +73,10 @@ describe("open-source defaults", () => {
     });
   });
 
-  it("lists the existing settings page", async () => {
+  it("lists the default settings pages", async () => {
     expect(await getExtensions().settingsNav.items("w")).toEqual([
       { label: "Integrations", href: "/integrations" },
+      { label: "Team", href: "/settings/team" },
     ]);
   });
 });

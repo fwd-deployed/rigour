@@ -2,22 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   DISABLED_PASSWORD_HASH,
   hashPassword,
+  isOpaqueToken,
   SESSION_COOKIE,
   SESSION_TTL,
   verifyPassword,
 } from "./auth";
 import {
+  consumePasswordResetToken,
   consumeVerificationToken,
   createFirstUser,
   createHostedUser,
   createSession,
   findUserForLogin,
+  issuePasswordResetToken,
   issueVerificationToken,
   revokeSessionByToken,
   type WorkspaceUser,
 } from "./auth-store";
 import { isHostedMode } from "./deployment-mode";
-import { sendVerificationEmail } from "./email";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./email";
 import { resolveSession } from "./session";
 
 function json(body: object, status = 200) {
@@ -40,7 +43,7 @@ const unauthorized = () => error("Email or password is incorrect.", 401);
 const verificationDeliveryError =
   "Could not send the verification email. Try again in a minute.";
 
-function cookieOptions(request: NextRequest, maxAge: number) {
+export function cookieOptions(request: NextRequest, maxAge: number) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
@@ -74,7 +77,7 @@ function expectsJson(request: NextRequest) {
   );
 }
 
-async function jsonFields(request: NextRequest) {
+export async function jsonFields(request: NextRequest) {
   if (!expectsJson(request)) return error("Expected a JSON request.", 415);
   let body: unknown;
   try {
@@ -87,7 +90,7 @@ async function jsonFields(request: NextRequest) {
   return body as Record<string, unknown>;
 }
 
-function normalizedEmail(value: unknown) {
+export function normalizedEmail(value: unknown) {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
   return email.length <= 254 &&
     /^[^\s@<>,;:"()\\]+@[^\s@<>,;:"()\\]+\.[^\s@<>,;:"()\\]+$/.test(email) &&
@@ -108,22 +111,27 @@ async function credentials(request: NextRequest) {
   return { email, password, name, workspaceName: fields.workspaceName };
 }
 
+export function authLink(
+  request: NextRequest,
+  path: "/verify-email" | "/reset-password" | "/invite",
+  token: string,
+) {
+  const url = new URL(path, process.env.APP_URL || request.nextUrl.origin);
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new Error("APP_URL must be an HTTP(S) URL.");
+  url.searchParams.set("token", token);
+  return url.href;
+}
+
 async function deliverVerification(
   request: NextRequest,
   user: WorkspaceUser,
   token: string,
 ) {
-  const url = new URL(
-    "/verify-email",
-    process.env.APP_URL || request.nextUrl.origin,
-  );
-  if (url.protocol !== "https:" && url.protocol !== "http:")
-    throw new Error("APP_URL must be an HTTP(S) URL.");
-  url.searchParams.set("token", token);
   await sendVerificationEmail({
     to: user.email,
     name: user.name,
-    verifyUrl: url.href,
+    verifyUrl: authLink(request, "/verify-email", token),
   });
 }
 
@@ -215,7 +223,7 @@ export async function login(request: NextRequest) {
     if (!user || !verified) return unauthorized();
     if (isHostedMode() && !user.emailVerifiedAt)
       return error("Verify your email address before signing in.", 403);
-    const token = await createSession(user.id);
+    const token = await createSession(user.id, user.passwordHash);
     if (!token) return unauthorized();
     return authenticated(
       request,
@@ -274,6 +282,59 @@ export async function resendVerification(request: NextRequest) {
     return json({
       message: "If this address needs verification, we’ll send a link.",
     });
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function forgotPassword(request: NextRequest) {
+  const fields = await jsonFields(request);
+  if (fields instanceof Response) return fields;
+  const email = normalizedEmail(fields.email);
+  if (!email) return error("Enter a valid email address.", 400);
+
+  try {
+    const result = await issuePasswordResetToken(email);
+    if (result) {
+      await sendPasswordResetEmail({
+        to: result.user.email,
+        name: result.user.name,
+        resetUrl: authLink(request, "/reset-password", result.token),
+      });
+    }
+    return json({
+      ok: true,
+      message:
+        "If an account exists for that email, we’ve sent a password reset link.",
+    });
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function resetPassword(request: NextRequest) {
+  const fields = await jsonFields(request);
+  if (fields instanceof Response) return fields;
+  const { token, password } = fields;
+  const invalidLink = () =>
+    error("This password reset link is invalid or has expired.", 400);
+  if (typeof token !== "string" || !isOpaqueToken(token)) return invalidLink();
+  if (
+    typeof password !== "string" ||
+    password.length < 12 ||
+    Buffer.byteLength(password) > 128
+  )
+    return error(
+      "Enter a password of at least 12 characters and up to 128 bytes.",
+      400,
+    );
+
+  try {
+    if (!(await consumePasswordResetToken(token, await hashPassword(password))))
+      return invalidLink();
+    const response = json({ ok: true });
+    response.cookies.set(SESSION_COOKIE, "", cookieOptions(request, 0));
+    return response;
   } catch {
     return unavailable();
   }

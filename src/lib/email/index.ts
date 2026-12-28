@@ -1,4 +1,5 @@
 import { createTransport } from "nodemailer";
+import type { WorkspaceRole } from "../auth-store";
 import { isHostedMode } from "../deployment-mode";
 
 type Email = { to: string; subject: string; text: string; html: string };
@@ -70,6 +71,28 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
+export async function sendWorkspaceInviteEmail({
+  to,
+  workspaceName,
+  inviterName,
+  role,
+  inviteUrl,
+}: {
+  to: string;
+  workspaceName: string;
+  inviterName: string;
+  role: WorkspaceRole;
+  inviteUrl: string;
+}) {
+  const invitation = `${inviterName} invited you to join ${workspaceName} as ${role}.`;
+  await sendEmail({
+    to,
+    subject: "You’ve been invited to a Rigour workspace",
+    text: `${invitation}\n\nAccept your invitation:\n${inviteUrl}\n\nThis link expires in 7 days.`,
+    html: `<p>${escapeHtml(invitation)}</p><p><a href="${escapeHtml(inviteUrl)}">Accept your invitation</a></p><p>This link expires in 7 days.</p>`,
+  });
+}
+
 export async function sendVerificationEmail({
   to,
   name,
@@ -84,5 +107,22 @@ export async function sendVerificationEmail({
     subject: "Verify your Rigour email address",
     text: `Hi ${name},\n\nVerify your email address to sign in to Rigour:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
     html: `<p>Hi ${escapeHtml(name)},</p><p><a href="${escapeHtml(verifyUrl)}">Verify your email address</a> to sign in to Rigour.</p><p>This link expires in 24 hours.</p>`,
+  });
+}
+
+export async function sendPasswordResetEmail({
+  to,
+  name,
+  resetUrl,
+}: {
+  to: string;
+  name: string;
+  resetUrl: string;
+}) {
+  await sendEmail({
+    to,
+    subject: "Reset your Rigour password",
+    text: `Hi ${name},\n\nReset your Rigour password:\n${resetUrl}\n\nThis link expires in 1 hour. If you didn’t request a reset, you can ignore this email.`,
+    html: `<p>Hi ${escapeHtml(name)},</p><p><a href="${escapeHtml(resetUrl)}">Reset your Rigour password</a>.</p><p>This link expires in 1 hour. If you didn’t request a reset, you can ignore this email.</p>`,
   });
 }

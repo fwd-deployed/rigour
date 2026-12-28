@@ -12,8 +12,8 @@ import {
   parseActivityCreate,
   parseActivityFilters,
 } from "./activity-validation";
-import { SESSION_COOKIE } from "./auth";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -26,13 +26,12 @@ function error(message: string, status = 400) {
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: (authorId: string) => Promise<Response>,
 ) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    return user ? await action(user.id) : error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    return auth.ok ? await action(auth.user.id) : auth.response;
   } catch (cause) {
     if (cause instanceof InvalidActivity) return error(cause.message);
     return error("Activities are unavailable. Try again shortly.", 503);
@@ -66,7 +65,7 @@ async function readFields<T>(
 }
 
 export function getActivities(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     const filters = validate(() =>
       parseActivityFilters(request.nextUrl.searchParams),
     );
@@ -77,7 +76,7 @@ export function getActivities(request: NextRequest) {
 }
 
 export function postActivity(request: NextRequest) {
-  return authenticated(request, async (authorId) => {
+  return authenticated(request, "member", async (authorId) => {
     const fields = await readFields(request, parseActivityCreate);
     if (fields instanceof Response) return fields;
     const activity = await createActivity(fields, authorId);
@@ -93,7 +92,7 @@ function withId(
   context: Context,
   action: (id: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const { id } = await context.params;
     return isUuid(id) ? action(id) : error("Invalid activity ID.");
   });

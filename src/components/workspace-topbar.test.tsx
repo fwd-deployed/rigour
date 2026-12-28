@@ -7,13 +7,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 it("names the current section on a detail route", () => {
-  expect(renderToStaticMarkup(<WorkspaceTopbar />)).toContain(
+  expect(renderToStaticMarkup(<WorkspaceTopbar canEdit />)).toContain(
     ">Accounts</span>",
   );
 });
 
 it("offers the Context Agent from the header", () => {
-  expect(renderToStaticMarkup(<WorkspaceTopbar />)).toMatch(
+  expect(renderToStaticMarkup(<WorkspaceTopbar canEdit />)).toMatch(
     /^<header[^>]*>.*aria-label="Ask agent Ctrl\+J".*<\/header>$/,
   );
 });

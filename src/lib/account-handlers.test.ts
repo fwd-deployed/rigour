@@ -13,6 +13,7 @@ const user = {
   name: "Alex Rivera",
   email: "alex@example.com",
   workspaceId: "test-workspace",
+  role: "member" as const,
   emailVerifiedAt: null,
 };
 const id = "7269676f-7572-4000-8000-000000000002";

@@ -25,10 +25,12 @@ type Result = {
 };
 
 export function AccountContext({
+  canEdit,
   accountId,
   sources,
   indexed,
 }: {
+  canEdit: boolean;
   accountId: string;
   sources: { id: string; url: string }[];
   indexed: { source: string; chunks: number }[];
@@ -107,34 +109,38 @@ export function AccountContext({
           {sources.map((source) => (
             <li key={source.id} className="flex items-center gap-3">
               <span className="min-w-0 wrap-anywhere">{source.url}</span>
-              <button
-                type="button"
-                className="text-link hover:underline"
-                aria-label={`Remove ${source.url}`}
-                onClick={async () => {
-                  if (await request(api, "DELETE", { sourceId: source.id }))
-                    router.refresh();
-                }}
-              >
-                Remove
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="text-link hover:underline"
+                  aria-label={`Remove ${source.url}`}
+                  onClick={async () => {
+                    if (await request(api, "DELETE", { sourceId: source.id }))
+                      router.refresh();
+                  }}
+                >
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
-        <form onSubmit={add} className="mt-3 flex flex-wrap gap-2">
-          <input
-            name="url"
-            type="url"
-            required
-            aria-label="Source URL"
-            placeholder="Markdown or GitHub repository URL"
-            className={input}
-          />
-          <button type="submit" className={contextButton}>
-            Add source
-          </button>
-        </form>
-        <IndexButton accountId={accountId} label="Index now" />
+        {canEdit && (
+          <form onSubmit={add} className="mt-3 flex flex-wrap gap-2">
+            <input
+              name="url"
+              type="url"
+              required
+              aria-label="Source URL"
+              placeholder="Markdown or GitHub repository URL"
+              className={input}
+            />
+            <button type="submit" className={contextButton}>
+              Add source
+            </button>
+          </form>
+        )}
+        {canEdit && <IndexButton accountId={accountId} label="Index now" />}
         <p className="mt-2 text-xs text-muted-foreground">
           {indexed.length
             ? `Indexed chunks: ${indexed

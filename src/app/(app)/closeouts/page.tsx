@@ -7,12 +7,15 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WorkspaceHeading } from "@/components/workspace-view";
 import { pendingCloseouts } from "@/lib/closeouts/store";
+import { hasWorkspaceRole } from "@/lib/rbac";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Call closeouts" };
 
 export default async function CloseoutsPage() {
-  if (!(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const canEdit = hasWorkspaceRole(user.role, "member");
   const closeouts = await pendingCloseouts();
 
   return (
@@ -38,6 +41,7 @@ export default async function CloseoutsPage() {
               </header>
               <div className="px-4 pb-2">
                 <ReviewQueue
+                  canEdit={canEdit}
                   items={closeout.items.map(({ id, type, body, status }) => ({
                     id,
                     type,

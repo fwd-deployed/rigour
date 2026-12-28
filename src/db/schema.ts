@@ -151,6 +151,46 @@ export const emailVerificationTokens = pgTable(
   (table) => [index("email_verification_tokens_user_idx").on(table.userId)],
 );
 
+export const passwordResetTokens = pgTable(
+  "password_reset_tokens",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [index("password_reset_tokens_user_idx").on(table.userId)],
+);
+
+export const workspaceInvites = pgTable(
+  "workspace_invites",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    email: text().notNull(),
+    role: workspaceRole().notNull().default("member"),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedByUserId: uuid("invited_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamps().createdAt,
+  },
+  (table) => [
+    index("workspace_invites_workspace_idx").on(table.workspaceId),
+    index("workspace_invites_workspace_email_idx").on(
+      table.workspaceId,
+      table.email,
+    ),
+  ],
+);
+
 export const workspaceMembers = pgTable(
   "workspace_members",
   {

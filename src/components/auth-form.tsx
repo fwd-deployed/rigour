@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 export function AuthForm({
@@ -176,6 +177,14 @@ export function AuthForm({
           </span>
         )}
       </label>
+      {!signup && (
+        <Link
+          className="inline-block text-sm font-semibold text-link underline underline-offset-4"
+          href="/forgot-password"
+        >
+          Forgot password?
+        </Link>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

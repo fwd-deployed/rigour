@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE } from "../auth";
-import { resolveSession } from "../session";
+import { requireWorkspaceRole } from "../rbac";
 import { activeCalls } from "./active";
 import { clearCalendarEvents, syncCalendar } from "./store";
 
@@ -15,8 +14,8 @@ async function authenticated(
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
-      return json({ error: "Sign in to continue." }, 401);
+    const auth = await requireWorkspaceRole(request, "member");
+    if (!auth.ok) return auth.response;
     if (
       request.headers.get("content-type")?.split(";")[0].trim() !==
       "application/json"
@@ -45,11 +44,9 @@ export function deleteCalendarSync(request: NextRequest) {
 
 export async function getActiveCalls(request: NextRequest) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    if (!user) return json({ error: "Sign in to continue." }, 401);
-    return json({ calls: await activeCalls(user.email) });
+    const auth = await requireWorkspaceRole(request, "viewer");
+    if (!auth.ok) return auth.response;
+    return json({ calls: await activeCalls(auth.user.email) });
   } catch (cause) {
     console.error(
       "Active call lookup failed.",

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sendEmail, sendVerificationEmail } from "./index";
+import {
+  sendEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "./index";
 
 const { createTransport, sendMail } = vi.hoisted(() => {
   const sendMail = vi.fn();
@@ -27,6 +31,25 @@ afterEach(() => {
 });
 
 describe("transactional email", () => {
+  it("sends a reset link with an hour expiry and escapes it in HTML", async () => {
+    vi.stubEnv("EMAIL_PROVIDER", "smtp");
+    vi.stubEnv("SMTP_HOST", "smtp.example.com");
+    const resetUrl =
+      "https://rigour.example/reset-password?token=example&source=email";
+    await sendPasswordResetEmail({ to: email.to, name: "<Alex>", resetUrl });
+    expect(sendMail).toHaveBeenCalledExactlyOnceWith({
+      to: email.to,
+      from,
+      subject: "Reset your Rigour password",
+      text: expect.stringContaining(resetUrl),
+      html: expect.stringContaining(`${resetUrl.replace("&", "&amp;")}`),
+    });
+    const [message] = sendMail.mock.calls[0];
+    expect(message.html).toContain("&lt;Alex&gt;");
+    expect(message.text).toContain("expires in 1 hour");
+    expect(message.html).toContain("expires in 1 hour");
+  });
+
   it("prints verification links to the console by default", async () => {
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     const verifyUrl = "https://rigour.example/verify-email?token=example";

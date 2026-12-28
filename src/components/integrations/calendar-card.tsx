@@ -8,9 +8,11 @@ const button =
   "rounded-md border border-border bg-card px-3 py-1.5 text-sm font-semibold text-link [box-shadow:var(--bevel)] hover:bg-secondary disabled:opacity-60";
 
 export function CalendarCard({
+  canEdit,
   mode,
   matched,
 }: {
+  canEdit: boolean;
   mode: "mock" | "live";
   matched: number;
 }) {
@@ -53,24 +55,26 @@ export function CalendarCard({
           : "Live mode: reads your Google Calendar."}{" "}
         Matched events stored: {matched}.
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          onClick={() => send("POST")}
-        >
-          Sync calendar
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={busy || !matched}
-          onClick={() => send("DELETE")}
-        >
-          Remove synced events
-        </button>
-      </div>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            onClick={() => send("POST")}
+          >
+            Sync calendar
+          </button>
+          <button
+            type="button"
+            className={button}
+            disabled={busy || !matched}
+            onClick={() => send("DELETE")}
+          >
+            Remove synced events
+          </button>
+        </div>
+      )}
       {message && (
         <p role="status" className="mt-3 text-sm">
           {message}

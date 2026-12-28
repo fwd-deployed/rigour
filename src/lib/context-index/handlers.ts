@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "../accounts";
-import { SESSION_COOKIE } from "../auth";
 import { retrieveContext } from "../ai/rag";
-import { resolveSession } from "../session";
+import type { WorkspaceRole } from "../auth-store";
+import { requireWorkspaceRole } from "../rbac";
 import { repoKey } from "./adapters";
 import {
   addContextSource,
@@ -21,11 +21,12 @@ const error = (message: string, status = 400) =>
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value)))
-      return error("Sign in to continue.", 401);
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
     return await action();
   } catch (cause) {
     console.error(
@@ -67,7 +68,7 @@ function sourceUrl(value: unknown) {
 }
 
 export function getAccountContext(request: NextRequest, { params }: Context) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     const { id } = await params;
     if (!isUuid(id)) return error("Account not found.", 404);
     const query = request.nextUrl.searchParams.get("q")?.trim();
@@ -79,7 +80,7 @@ export function getAccountContext(request: NextRequest, { params }: Context) {
 }
 
 export function postContextSource(request: NextRequest, { params }: Context) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const { id } = await params;
     if (!isUuid(id)) return error("Account not found.", 404);
     const body = await readBody(request);
@@ -96,7 +97,7 @@ export function postContextSource(request: NextRequest, { params }: Context) {
 }
 
 export function deleteContextSource(request: NextRequest, { params }: Context) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const { id } = await params;
     const body = await readBody(request);
     if (body instanceof Response) return body;
@@ -111,7 +112,7 @@ export function deleteContextSource(request: NextRequest, { params }: Context) {
 }
 
 export function postContextIndex(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const body = await readBody(request);
     if (body instanceof Response) return body;
     const { accountId } = body;

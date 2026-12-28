@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "../accounts";
-import { SESSION_COOKIE } from "../auth";
-import { resolveSession } from "../session";
+import { requireWorkspaceRole } from "../rbac";
 import { preCallBrief, triageBrief } from "./content";
 import { sendBrief } from "./deliver";
 
@@ -14,10 +13,8 @@ const json = (body: object, status = 200) =>
 /** Sends a brief on demand, only to the signed-in user. */
 export async function postBrief(request: NextRequest) {
   try {
-    const user = await resolveSession(
-      request.cookies.get(SESSION_COOKIE)?.value,
-    );
-    if (!user) return json({ error: "Sign in to continue." }, 401);
+    const auth = await requireWorkspaceRole(request, "viewer");
+    if (!auth.ok) return auth.response;
     if (
       request.headers.get("content-type")?.split(";")[0].trim() !==
       "application/json"
@@ -35,7 +32,7 @@ export async function postBrief(request: NextRequest) {
       return json({ error: "Invalid fields." }, 400);
     const brief = eventId ? await preCallBrief(eventId) : await triageBrief();
     if (!brief) return json({ error: "This call was not found." }, 404);
-    return (await sendBrief(brief, user.email))
+    return (await sendBrief(brief, auth.user.email))
       ? json({ ok: true })
       : json(
           {

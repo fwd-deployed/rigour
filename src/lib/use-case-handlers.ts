@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "./accounts";
-import { SESSION_COOKIE } from "./auth";
 import {
   createUseCase,
   deleteUseCase,
@@ -11,7 +10,8 @@ import {
   updateUseCase,
 } from "./use-case-store";
 import { parseUseCaseFields, parseUseCaseFilters } from "./use-case-validation";
-import { resolveSession } from "./session";
+import type { WorkspaceRole } from "./auth-store";
+import { requireWorkspaceRole } from "./rbac";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -27,12 +27,12 @@ const notFound = () => error("Use Case not found.", 404);
 
 async function authenticated(
   request: NextRequest,
+  minRole: WorkspaceRole,
   action: () => Promise<Response>,
 ) {
   try {
-    if (!(await resolveSession(request.cookies.get(SESSION_COOKIE)?.value))) {
-      return error("Sign in to continue.", 401);
-    }
+    const auth = await requireWorkspaceRole(request, minRole);
+    if (!auth.ok) return auth.response;
     return await action();
   } catch (cause) {
     if (cause instanceof InvalidUseCaseAccount)
@@ -73,7 +73,7 @@ async function readFields(request: NextRequest) {
 }
 
 export function getUseCases(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "viewer", async () => {
     let filters;
     try {
       filters = parseUseCaseFilters(request.nextUrl.searchParams);
@@ -85,7 +85,7 @@ export function getUseCases(request: NextRequest) {
 }
 
 export function postUseCase(request: NextRequest) {
-  return authenticated(request, async () => {
+  return authenticated(request, "member", async () => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     if (
@@ -118,23 +118,24 @@ type Context = { params: Promise<{ id: string }> };
 function byId(
   request: NextRequest,
   context: Context,
+  minRole: WorkspaceRole,
   action: (id: string) => Promise<Response>,
 ) {
-  return authenticated(request, async () => {
+  return authenticated(request, minRole, async () => {
     const { id } = await context.params;
     return isUuid(id) ? action(id) : error("Invalid use case ID.");
   });
 }
 
 export function getUseCaseById(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
+  return byId(request, context, "viewer", async (id) => {
     const useCase = await getUseCase(id);
     return useCase ? json({ useCase }) : notFound();
   });
 }
 
 export function patchUseCase(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
+  return byId(request, context, "member", async (id) => {
     const fields = await readFields(request);
     if (fields instanceof Response) return fields;
     if (!Object.keys(fields).length)
@@ -145,7 +146,7 @@ export function patchUseCase(request: NextRequest, context: Context) {
 }
 
 export function removeUseCase(request: NextRequest, context: Context) {
-  return byId(request, context, async (id) => {
+  return byId(request, context, "member", async (id) => {
     return (await deleteUseCase(id))
       ? new NextResponse(null, { status: 204, headers })
       : notFound();

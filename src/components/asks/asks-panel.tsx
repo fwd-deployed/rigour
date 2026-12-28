@@ -63,6 +63,7 @@ function Options({
 type Mode = { type: "create" } | { type: "edit" | "delete"; ask: Ask };
 
 export function AsksPanel({
+  canEdit,
   asks,
   accountId,
   useCaseId,
@@ -70,6 +71,7 @@ export function AsksPanel({
   filters,
   toolbar,
 }: {
+  canEdit: boolean;
   asks: Ask[];
   accountId: string;
   useCaseId?: string;
@@ -145,14 +147,16 @@ export function AsksPanel({
     <section className="mt-5" aria-label="Asks">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {toolbar}
-        <button
-          type="button"
-          className={primary}
-          onClick={() => open({ type: "create" })}
-          disabled={pending}
-        >
-          <Plus aria-hidden className="size-4" /> New ask
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            className={primary}
+            onClick={() => open({ type: "create" })}
+            disabled={pending}
+          >
+            <Plus aria-hidden className="size-4" /> New ask
+          </button>
+        )}
       </div>
       <Card className="overflow-hidden">
         {!mode && error && (
@@ -210,7 +214,7 @@ export function AsksPanel({
                         <ExternalLink aria-hidden className="size-4" />
                       </a>
                     )}
-                    {ask.status !== "Done" && (
+                    {canEdit && ask.status !== "Done" && (
                       <button
                         type="button"
                         disabled={pending}
@@ -223,24 +227,28 @@ export function AsksPanel({
                         <Check aria-hidden className="size-4" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={pending}
-                      {...tooltip("Edit", `Edit ${ask.title}`)}
-                      className={secondary}
-                      onClick={() => open({ type: "edit", ask })}
-                    >
-                      <Pencil aria-hidden className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      {...tooltip("Delete", `Delete ${ask.title}`)}
-                      className={secondary}
-                      onClick={() => open({ type: "delete", ask })}
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        {...tooltip("Edit", `Edit ${ask.title}`)}
+                        className={secondary}
+                        onClick={() => open({ type: "edit", ask })}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        {...tooltip("Delete", `Delete ${ask.title}`)}
+                        className={secondary}
+                        onClick={() => open({ type: "delete", ask })}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -271,7 +279,7 @@ export function AsksPanel({
         }}
         className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/40"
       >
-        {mode && (
+        {canEdit && mode && (
           <form className="space-y-4" onSubmit={submit}>
             <h2
               id="ask-dialog-heading"
