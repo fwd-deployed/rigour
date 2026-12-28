@@ -32,12 +32,17 @@ export function AuthForm({
       const result = (await response.json()) as {
         error?: string;
         verificationRequired?: boolean;
+        verificationEmailSent?: boolean;
       };
       if (
         hosted &&
         (result.verificationRequired || (!signup && response.status === 403))
       ) {
         setVerificationEmail(String(data.get("email")));
+        if (result.verificationEmailSent === false)
+          setError(
+            "Your account was created, but we couldn’t send the verification email. Wait a minute, then request a new link.",
+          );
       } else if (response.ok) {
         window.location.replace("/");
         return;
@@ -60,9 +65,15 @@ export function AuthForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: verificationEmail }),
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(
+          result.error ?? "Could not resend the verification email. Try again.",
+        );
+        return;
+      }
       setResendMessage(
-        "If this address needs verification, we’ll send a new link.",
+        "If this address needs verification and a link hasn’t been sent in the last minute, we’ll send a new link.",
       );
     } catch {
       setError("Could not resend the verification email. Try again.");

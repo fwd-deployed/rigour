@@ -208,6 +208,7 @@ describe("hosted verification", () => {
       user,
       workspace,
       verificationRequired: true,
+      verificationEmailSent: true,
     });
     expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
     expect(store.createHostedUser).toHaveBeenCalledWith(
@@ -221,6 +222,48 @@ describe("hosted verification", () => {
     });
     expect((await signup(post("signup", input))).status).toBe(409);
     expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a delivery failure without rolling back signup", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      store.createHostedUser.mockResolvedValueOnce({ user, workspace, token });
+      sendVerificationEmail.mockRejectedValueOnce(
+        new Error("provider unavailable"),
+      );
+      const response = await signup(
+        post("signup", { name: user.name, email: user.email, password }),
+      );
+      expect(response.status).toBe(201);
+      expect(await response.json()).toEqual({
+        user,
+        workspace,
+        verificationRequired: true,
+        verificationEmailSent: false,
+      });
+      expect(response.cookies.get(SESSION_COOKIE)).toBeUndefined();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports a resend delivery failure without disclosing provider details", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      store.issueVerificationToken.mockResolvedValueOnce({ user, token });
+      sendVerificationEmail.mockRejectedValueOnce(
+        new Error("private provider details"),
+      );
+      const response = await resendVerification(
+        post("resend-verification", { email: user.email }),
+      );
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: "Could not send the verification email. Try again in a minute.",
+      });
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("requires verification before login and accepts an unused link", async () => {

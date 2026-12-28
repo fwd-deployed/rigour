@@ -37,6 +37,8 @@ const unavailable = () =>
     503,
   );
 const unauthorized = () => error("Email or password is incorrect.", 401);
+const verificationDeliveryError =
+  "Could not send the verification email. Try again in a minute.";
 
 function cookieOptions(request: NextRequest, maxAge: number) {
   return {
@@ -111,24 +113,24 @@ async function deliverVerification(
   user: WorkspaceUser,
   token: string,
 ) {
-  try {
-    const url = new URL(
-      "/verify-email",
-      process.env.APP_URL || request.nextUrl.origin,
-    );
-    if (url.protocol !== "https:" && url.protocol !== "http:")
-      throw new Error("APP_URL must be an HTTP(S) URL.");
-    url.searchParams.set("token", token);
-    await sendVerificationEmail({
-      to: user.email,
-      name: user.name,
-      verifyUrl: url.href,
-    });
-  } catch {
-    console.error(
-      "Could not send the email verification link. Check email configuration.",
-    );
-  }
+  const url = new URL(
+    "/verify-email",
+    process.env.APP_URL || request.nextUrl.origin,
+  );
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    throw new Error("APP_URL must be an HTTP(S) URL.");
+  url.searchParams.set("token", token);
+  await sendVerificationEmail({
+    to: user.email,
+    name: user.name,
+    verifyUrl: url.href,
+  });
+}
+
+function logVerificationFailure() {
+  console.error(
+    "Could not send the email verification link. Check email configuration.",
+  );
 }
 
 export async function signup(request: NextRequest) {
@@ -167,12 +169,23 @@ export async function signup(request: NextRequest) {
         workspaceName || input.name,
       );
       if (!result) return error("This email is already in use.", 409);
-      await deliverVerification(request, result.user, result.token);
+      const verificationEmailSent = await deliverVerification(
+        request,
+        result.user,
+        result.token,
+      ).then(
+        () => true,
+        () => {
+          logVerificationFailure();
+          return false;
+        },
+      );
       return json(
         {
           user: result.user,
           workspace: result.workspace,
           verificationRequired: true,
+          verificationEmailSent,
         },
         201,
       );
@@ -250,7 +263,14 @@ export async function resendVerification(request: NextRequest) {
   if (!email) return error("Enter a valid email address.", 400);
   try {
     const result = await issueVerificationToken(email);
-    if (result) await deliverVerification(request, result.user, result.token);
+    if (result) {
+      try {
+        await deliverVerification(request, result.user, result.token);
+      } catch {
+        logVerificationFailure();
+        return error(verificationDeliveryError, 503);
+      }
+    }
     return json({
       message: "If this address needs verification, we’ll send a link.",
     });

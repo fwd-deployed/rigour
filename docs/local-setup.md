@@ -75,13 +75,13 @@ Set `INTEGRATION_ENCRYPTION_KEY` to 64 hex characters (`openssl rand -hex 32`) b
 
 ### Hosted signup and verification email
 
-Set `RIGOUR_DEPLOYMENT_MODE=hosted` to allow public signup. Each signup creates a workspace, and the owner verifies their email before they can sign in. Set `APP_URL` to your public HTTPS origin in production so verification links use the configured host. Verification links expire after 24 hours; users can request another from signup or after attempting to sign in.
+Set `RIGOUR_DEPLOYMENT_MODE=hosted` to allow public signup. Each signup creates a workspace, and the owner verifies their email before they can sign in. Set `APP_URL` to your public HTTPS origin in production so verification links use the configured host. Verification links expire after 24 hours; users can request another from signup or after attempting to sign in, at most once per minute. In hosted production, set `EMAIL_PROVIDER` explicitly, preferably to `resend` or `smtp`.
 
-| `EMAIL_PROVIDER`    | Configuration                                                                                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `console` (default) | Prints email text and verification links to the server console. Use only for local development.                                                                   |
-| `resend`            | Set `RESEND_API_KEY` and `EMAIL_FROM` to a sender authorized by Resend.                                                                                           |
-| `smtp`              | Set `EMAIL_FROM`, `SMTP_HOST` and optionally `SMTP_PORT` (default 587; 465 uses implicit TLS). Set both `SMTP_USER` and `SMTP_PASS` if your relay requires login. |
+| `EMAIL_PROVIDER`    | Configuration                                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `console` (default) | Prints email text and verification links to the server console. Use only for local development.                                                                                                     |
+| `resend`            | Set `RESEND_API_KEY` and `EMAIL_FROM` to a sender authorized by Resend.                                                                                                                             |
+| `smtp`              | Set `EMAIL_FROM`, `SMTP_HOST` and optionally `SMTP_PORT` (default 587; 465 uses implicit TLS, all other ports require STARTTLS). Set both `SMTP_USER` and `SMTP_PASS` if your relay requires login. |
 
 ### Mock Slack
 

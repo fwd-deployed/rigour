@@ -130,10 +130,25 @@ export async function issueVerificationToken(email: string) {
       .from(users)
       .where(
         and(eq(users.email, email), isNull(users.emailVerifiedAt), enabledUser),
-      );
-    return user
-      ? { user, token: await insertVerificationToken(tx, user.id) }
-      : null;
+      )
+      .for("no key update");
+    if (!user) return null;
+    const [recent] = await tx
+      .select({ id: emailVerificationTokens.id })
+      .from(emailVerificationTokens)
+      .where(
+        and(
+          eq(emailVerificationTokens.userId, user.id),
+          gt(
+            emailVerificationTokens.createdAt,
+            sql`clock_timestamp() - interval '60 seconds'`,
+          ),
+        ),
+      )
+      .limit(1);
+    return recent
+      ? null
+      : { user, token: await insertVerificationToken(tx, user.id) };
   });
 }
 

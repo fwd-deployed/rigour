@@ -111,14 +111,29 @@ describe.skipIf(!connectionString)("database-backed authentication", () => {
       .where(eq(schema.emailVerificationTokens.userId, first.user.id));
     expect(stored.tokenHash).toBe(hashOpaqueToken(first.token));
     expect(+stored.expiresAt - +stored.createdAt).toBe(24 * 60 * 60 * 1000);
+    expect(await issueVerificationToken(first.user.email)).toBeNull();
     await db
       .update(schema.emailVerificationTokens)
-      .set({ expiresAt: sql`now() - interval '1 second'` })
+      .set({
+        expiresAt: sql`now() - interval '1 second'`,
+        createdAt: sql`now() - interval '61 seconds'`,
+      })
       .where(eq(schema.emailVerificationTokens.id, stored.id));
     expect(await consumeVerificationToken(first.token)).toBe(false);
     expect(await consumeVerificationToken(createOpaqueToken())).toBe(false);
     expect(await issueVerificationToken("unknown@example.test")).toBeNull();
-    const resend = (await issueVerificationToken(first.user.email))!;
+    const [resend] = (
+      await Promise.all([
+        issueVerificationToken(first.user.email),
+        issueVerificationToken(first.user.email),
+      ])
+    ).filter((result) => result !== null);
+    expect(resend).toBeDefined();
+    const tokens = await db
+      .select({ id: schema.emailVerificationTokens.id })
+      .from(schema.emailVerificationTokens)
+      .where(eq(schema.emailVerificationTokens.userId, first.user.id));
+    expect(tokens).toHaveLength(2);
     const consumed = await Promise.all([
       consumeVerificationToken(resend.token),
       consumeVerificationToken(resend.token),

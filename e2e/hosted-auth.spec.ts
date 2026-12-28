@@ -38,15 +38,16 @@ test("hosted workspace signup, email verification, and server-side logout", asyn
   expect(blocked.status()).toBe(403);
   await page.getByRole("button", { name: "Resend verification email" }).click();
   await expect(page.getByRole("status")).toContainText("we’ll send a new link");
-  await expect.poll(async () => (await verificationLinks()).length).toBe(2);
+  expect(await verificationLinks()).toHaveLength(1);
 
-  const [, latest] = await verificationLinks();
-  await page.goto(latest);
+  const [link] = await verificationLinks();
+  if (!link) throw new Error("The verification email did not include a link.");
+  await page.goto(link);
   await page.getByRole("button", { name: "Verify email" }).click();
   await expect(page.getByRole("status")).toHaveText(
     "Email verified. You can now sign in.",
   );
-  const token = new URL(latest).searchParams.get("token");
+  const token = new URL(link).searchParams.get("token");
   expect(
     (
       await request.post("/api/auth/verify-email", { data: { token } })
@@ -73,4 +74,32 @@ test("hosted workspace signup, email verification, and server-side logout", asyn
     headers: { cookie: `${SESSION_COOKIE}=${session.value}` },
   });
   expect(replay.status()).toBe(401);
+});
+
+test("surfaces signup and resend delivery failures", async ({ page }) => {
+  await page.route("**/api/auth/signup", (route) =>
+    route.fulfill({
+      status: 201,
+      json: { verificationRequired: true, verificationEmailSent: false },
+    }),
+  );
+  await page.route("**/api/auth/resend-verification", (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        error: "Could not send the verification email. Try again in a minute.",
+      },
+    }),
+  );
+  await page.goto("/signup");
+  await page.getByLabel("Full name").fill(user.name);
+  await fillCredentials(page);
+  await page.getByRole("button", { name: "Create workspace account" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Your account was created, but we couldn’t send the verification email.",
+  );
+  await page.getByRole("button", { name: "Resend verification email" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not send the verification email. Try again in a minute.",
+  );
 });

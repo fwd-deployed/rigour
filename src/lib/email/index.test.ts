@@ -60,6 +60,17 @@ describe("transactional email", () => {
     );
   });
 
+  it("requires an explicit provider in hosted production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    await expect(sendEmail(email)).rejects.toThrow("Configure EMAIL_PROVIDER");
+    expect(log).not.toHaveBeenCalled();
+    vi.stubEnv("EMAIL_PROVIDER", "console");
+    await sendEmail(email);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
   it("escapes user-provided content in verification HTML", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response());
     vi.stubGlobal("fetch", fetch);
@@ -95,6 +106,23 @@ describe("transactional email", () => {
     vi.stubEnv("SMTP_PORT", "bad");
     await expect(sendEmail(email)).rejects.toThrow(
       "SMTP_PORT must be a valid port.",
+    );
+  });
+
+  it("requires STARTTLS on non-implicit TLS SMTP even without authentication", async () => {
+    vi.stubEnv("EMAIL_PROVIDER", "smtp");
+    vi.stubEnv("SMTP_HOST", "smtp.example.com");
+    vi.stubEnv("SMTP_PORT", "587");
+    vi.stubEnv("SMTP_USER", "");
+    vi.stubEnv("SMTP_PASS", "");
+    await sendEmail(email);
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        auth: undefined,
+      }),
     );
   });
 

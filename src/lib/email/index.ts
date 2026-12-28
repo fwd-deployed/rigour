@@ -1,4 +1,5 @@
 import { createTransport } from "nodemailer";
+import { isHostedMode } from "../deployment-mode";
 
 type Email = { to: string; subject: string; text: string; html: string };
 
@@ -9,7 +10,10 @@ function required(key: string) {
 }
 
 export async function sendEmail(email: Email) {
-  switch (process.env.EMAIL_PROVIDER || "console") {
+  const provider = process.env.EMAIL_PROVIDER;
+  if (!provider && process.env.NODE_ENV === "production" && isHostedMode())
+    throw new Error("Configure EMAIL_PROVIDER to send email in hosted mode.");
+  switch (provider || "console") {
     case "console":
       console.info(
         `[email] To: ${email.to}\nSubject: ${email.subject}\n${email.text}`,
@@ -44,7 +48,7 @@ export async function sendEmail(email: Email) {
         host,
         port,
         secure: port === 465,
-        requireTLS: Boolean(user) && port !== 465,
+        requireTLS: port !== 465,
         auth: user && pass ? { user, pass } : undefined,
         connectionTimeout: 10_000,
         greetingTimeout: 10_000,
