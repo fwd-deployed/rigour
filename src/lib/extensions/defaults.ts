@@ -1,0 +1,62 @@
+import type { Extensions, OAuthAppConfig, OAuthProvider } from "./types";
+
+const oauthEnv: Partial<
+  Record<OAuthProvider, Record<keyof OAuthAppConfig, string | undefined>>
+> = {
+  slack: {
+    clientId: "SLACK_CLIENT_ID",
+    clientSecret: "SLACK_CLIENT_SECRET",
+    signingSecret: "SLACK_SIGNING_SECRET",
+  },
+  linear: {
+    clientId: undefined,
+    clientSecret: undefined,
+    signingSecret: "LINEAR_WEBHOOK_SECRET",
+  },
+  github: {
+    clientId: undefined,
+    clientSecret: undefined,
+    signingSecret: "GITHUB_WEBHOOK_SECRET",
+  },
+};
+
+export const defaultExtensions: Readonly<Extensions> = {
+  entitlements: {
+    isFeatureEnabled: async () => true,
+    checkSeatLimit: async () => ({ allowed: true }),
+    checkIntegrationLimit: async () => ({ allowed: true }),
+  },
+  auth: {
+    ssoFor: async () => null,
+    requiresEmailVerification: () => false,
+  },
+  ai: {
+    resolveConfig: async (_workspaceId, config) => config,
+    authorize: async () => ({ allowed: true }),
+    recordUsage: async () => {},
+  },
+  oauth: {
+    async getConfig(provider) {
+      const config: OAuthAppConfig = {};
+      for (const [field, name] of Object.entries(oauthEnv[provider] ?? {})) {
+        const value = name && process.env[name];
+        if (value) config[field as keyof OAuthAppConfig] = value;
+      }
+      return Object.keys(config).length ? config : null;
+    },
+  },
+  audit: {
+    async record(event) {
+      console.log(
+        JSON.stringify({
+          type: "audit",
+          at: new Date().toISOString(),
+          ...event,
+        }),
+      );
+    },
+  },
+  settingsNav: {
+    items: async () => [{ label: "Integrations", href: "/integrations" }],
+  },
+};

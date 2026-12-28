@@ -1,5 +1,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { loadExtensions } = await import("./lib/extensions/load");
+    await loadExtensions();
     const minutes = Number(process.env.CONTEXT_INDEX_INTERVAL_MINUTES);
     if (minutes > 0) {
       const { scheduleContextIndexing } =

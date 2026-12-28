@@ -341,3 +341,5 @@ The 01 Loop identity lives in the [shared logo component](../src/components/bran
 The root layout also loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
 Rigour is a single-workspace internal CRM, not a customer portal.
+
+The [extension registry](extensions.md) is the boundary where a hosted or commercial distribution replaces the open-source defaults.
