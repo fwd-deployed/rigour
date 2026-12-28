@@ -3,7 +3,6 @@ import {
   readJson,
   type Transport,
 } from "../integration-adapter";
-import { mockCalendar } from "./mock";
 
 export type CalendarEvent = {
   externalId: string;
@@ -106,21 +105,4 @@ export function createGoogleCalendarAdapter(
       return events;
     },
   };
-}
-
-export function calendarMode() {
-  return process.env.CALENDAR_SYNC_MODE === "live" ? "live" : "mock";
-}
-
-function liveCalendar(): ReturnType<Transport> {
-  const token = process.env.GOOGLE_CALENDAR_ACCESS_TOKEN;
-  if (!token) throw new Error("Set GOOGLE_CALENDAR_ACCESS_TOKEN.");
-  return { fetch, token };
-}
-
-export function calendarAdapter() {
-  return createGoogleCalendarAdapter(
-    calendarMode() === "live" ? liveCalendar : mockCalendar,
-    process.env.GOOGLE_CALENDAR_ID || "primary",
-  );
 }

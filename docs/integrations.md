@@ -90,3 +90,16 @@ Slack must reach `/api/slack/events` from the internet. Allow that one path thro
 Rigour stores access and refresh tokens encrypted and refreshes expiring tokens automatically. Set `TRACKER_SYNC_MODE=live` to send ask status changes back to Linear with the owning workspace's OAuth credentials. In the default mock mode, outbound changes are just logged.
 
 When a signed Issue webhook reports completion, Rigour uses its `organizationId` to find the connected workspace. Only asks in that workspace are eligible to complete. Events for unknown organizations are ignored. Organization-less deliveries are accepted only in self-hosted mode, where the [local mock command](local-setup.md#mock-linear-and-github) works without an OAuth installation.
+
+## Google Calendar OAuth
+
+Google Calendar uses a separate OAuth client from [Google Sign-In](self-hosting.md#google-sign-in). It requests only `https://www.googleapis.com/auth/calendar.readonly` and doesn't sign anyone into Rigour.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Calendar API**, configure the OAuth consent screen, and add the users who will authorize access as test users if the app is still in Testing.
+2. Create a **Web application** OAuth client. Add the exact authorized redirect URI `https://rigour.example.com/api/calendar/oauth/callback` using your `APP_URL` origin (or `http://localhost:3000/api/calendar/oauth/callback` for local development).
+3. Set `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, and a stable `INTEGRATION_ENCRYPTION_KEY` in your environment. Rigour reads the app credentials through the [OAuth extension hook](extensions.md). By default it connects the consenting user's primary calendar; self-hosted operators can set `GOOGLE_CALENDAR_ID` before connecting to use a specific calendar that user can read.
+4. As an admin or owner, open **Settings → Integrations**, select **Connect Google Calendar**, and grant access. Select **Sync calendar** to import the next 14 days. Matched event titles and details are visible to the workspace, so choose a calendar you can share.
+
+Each workspace has its own connection and event cache. Rigour stores access and refresh tokens encrypted and refreshes access automatically. Google refresh tokens for external apps in Testing can expire after seven days; use a published app for ongoing access and follow Google's verification requirements. If access expires or is revoked, select **Reconnect Google Calendar**. **Disconnect Google Calendar** removes the local credentials and synced events; to revoke the provider grant, use your Google Account's third-party access settings.
+
+Without a connection, the default is the demo feed. Set `CALENDAR_SYNC_MODE=live` to require an OAuth connection instead of falling back to the demo, or use `RIGOUR_USE_MOCKS=true` to force the mock adapter. When upgrading from the old `GOOGLE_CALENDAR_ACCESS_TOKEN` setup, remove that variable and connect with OAuth.

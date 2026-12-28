@@ -84,17 +84,17 @@ The flow has been tested against a mock provider only, so verify it with your ow
 
 Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
 
-If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For Slack and Linear OAuth, the user's browser must also be able to reach the OAuth callback after authorization.
+If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For Slack, Linear, and Google Calendar OAuth, the user's browser must also be able to reach the OAuth callback after authorization.
 
 | Integration     | How it authenticates                              | To go live                                                                                | Inbound from the internet |
 | --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
 | Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                   | `/api/slack/events`       |
 | Linear          | Webhook secret and workspace OAuth                | Follow [Linear setup](integrations.md#linear); set `TRACKER_SYNC_MODE=live` to write back | `/api/linear/webhook`     |
 | GitHub          | Webhook secret, and a token for updates           | Set `GITHUB_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `GITHUB_TOKEN` to write back    | `/api/github/webhook`     |
-| Google Calendar | A short-lived access token; **no OAuth flow yet** | Set `CALENDAR_SYNC_MODE=live`, `GOOGLE_CALENDAR_ID`, and `GOOGLE_CALENDAR_ACCESS_TOKEN`   | none                      |
+| Google Calendar | Read-only OAuth with offline refresh              | Follow [Google Calendar OAuth](integrations.md#google-calendar-oauth)                     | none                      |
 | Docs and repos  | `GITHUB_TOKEN` (optional for public repositories) | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                     | none                      |
 
-The Google access token expires after about an hour and Rigour does not refresh it, so live calendar sync needs something outside Rigour to replace the token and restart the app. If you tried Slack against the mock, disconnect that workspace and connect the real one.
+If you tried Slack against the mock, disconnect that workspace and connect the real one.
 
 Then set up what your team uses:
 
@@ -164,7 +164,7 @@ Briefs open from **Upcoming Calls** in Command Center, and **Send to my Slack DM
 - a pre-call brief 15 minutes before a matched call, to attending Rigour users, otherwise the use case or account owner;
 - the Monday triage, from 08:00 UTC on Mondays, to every Rigour user.
 
-Scheduled briefs use synced calendar events. In self-hosted mode with `CALENDAR_SYNC_MODE=live` the worker also re-reads the calendar every 5 minutes.
+Scheduled briefs use synced calendar events. The worker also refreshes connected Google Calendars every five minutes.
 
 ## Cross-account patterns
 
@@ -198,7 +198,7 @@ An event is stored when an attendee matches an active account: by a contact's em
 
 Everyone in the workspace sees matched events, including their titles, so choose a calendar that is safe to share.
 
-The default `CALENDAR_SYNC_MODE="mock"` reads a built-in demo feed. `live` calls the Google Calendar API for `GOOGLE_CALENDAR_ID` with `GOOGLE_CALENDAR_ACCESS_TOKEN` (scope `calendar.events.readonly`). Rigour has no Google Calendar OAuth flow or token refresh yet ([Google Sign-In](#google-sign-in) is separate), and access tokens expire after about an hour. Live mode has not been verified against Google.
+See [Google Calendar OAuth](integrations.md#google-calendar-oauth) to connect a live calendar with automatic token refresh. Without a connection, Rigour defaults to a built-in demo feed unless `CALENDAR_SYNC_MODE=live` is set. [Google Sign-In](#google-sign-in) is separate.
 
 ## Docs and repo context
 

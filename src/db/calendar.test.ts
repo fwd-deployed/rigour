@@ -51,8 +51,14 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
   });
 
   it("links mock events to the account, use case, and contact", async () => {
-    expect(await syncCalendar()).toEqual({ events: 3, matched: 2 });
-    expect(await syncCalendar()).toEqual({ events: 3, matched: 2 });
+    expect(await syncCalendar(workspaceId, null)).toEqual({
+      events: 3,
+      matched: 2,
+    });
+    expect(await syncCalendar(workspaceId, null)).toEqual({
+      events: 3,
+      matched: 2,
+    });
 
     const [owner] = await db.select().from(schema.users);
     const { calls } = await getCommandCenter("all", owner.id);
@@ -76,7 +82,10 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
       .set({ archivedAt: new Date() })
       .where(eq(schema.accounts.id, calls[0].account.id));
     expect((await getCommandCenter("all", owner.id)).calls).toHaveLength(1);
-    expect(await syncCalendar()).toEqual({ events: 3, matched: 1 });
+    expect(await syncCalendar(workspaceId, null)).toEqual({
+      events: 3,
+      matched: 1,
+    });
   });
 
   it("requires a session and removes synced events", async () => {
@@ -91,17 +100,17 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
 
     const cookie = await sessionCookie(db, user.id);
     expect((await postCalendarSync(request(cookie))).status).toBe(200);
-    expect(await countCalendarEvents()).toBeGreaterThan(0);
+    expect(await countCalendarEvents(workspaceId, null)).toBeGreaterThan(0);
     await withWorkspaceDb(workspaceId, (tx) =>
       enqueueJob(tx, { kind: "calendar_sync" }),
     );
     expect((await deleteCalendarSync(request(cookie))).status).toBe(409);
     const job = (await claimJob(workspaceId))!;
     expect((await deleteCalendarSync(request(cookie))).status).toBe(409);
-    expect(await countCalendarEvents()).toBeGreaterThan(0);
+    expect(await countCalendarEvents(workspaceId, null)).toBeGreaterThan(0);
     await finishJob(job);
     expect((await deleteCalendarSync(request(cookie))).status).toBe(204);
-    expect(await countCalendarEvents()).toBe(0);
+    expect(await countCalendarEvents(workspaceId, null)).toBe(0);
     vi.unstubAllEnvs();
   });
 
@@ -174,7 +183,7 @@ describe.skipIf(!connectionString)("Calendar sync", () => {
   it("offers a call in progress in the mock feed only on request", async () => {
     await db.update(schema.accounts).set({ archivedAt: null });
     vi.stubEnv("CALENDAR_MOCK_LIVE_CALL", "true");
-    expect((await syncCalendar()).events).toBe(4);
+    expect((await syncCalendar(workspaceId, null)).events).toBe(4);
     expect(await activeCalls("maya@rigour.example")).toMatchObject([
       { title: "Northstar architecture call", attending: true },
     ]);

@@ -3,6 +3,7 @@ import { getSystemDb } from "@/db";
 import { workspaces } from "@/db/schema";
 import { withWorkspaceDb } from "@/db/workspaces";
 import { sendDuePreCallBriefs, sendMondayTriage } from "./briefs/deliver";
+import { calendarSyncTarget } from "./calendar/connections";
 import { syncCalendar } from "./calendar/store";
 import { indexAllAccounts } from "./context-index/store";
 import { isHostedMode } from "./deployment-mode";
@@ -10,6 +11,7 @@ import {
   claimJob,
   enqueueJob,
   finishJob,
+  lockCalendarQueue,
   renewJobLease,
   type Job,
   type JobLane,
@@ -58,13 +60,11 @@ function schedules(): Schedule[] {
   if (patterns)
     result.push({ kind: "pattern_clustering", intervalMs: patterns });
   if (process.env.BRIEF_SCHEDULE_ENABLED === "true") {
-    // The legacy live calendar uses a global credential, not a hosted connection.
-    if (!isHostedMode() && process.env.CALENDAR_SYNC_MODE === "live")
-      result.push({
-        kind: "calendar_sync",
-        intervalMs: 300_000,
-        integrationKey: "calendar_sync",
-      });
+    result.push({
+      kind: "calendar_sync",
+      intervalMs: 300_000,
+      integrationKey: "calendar_sync",
+    });
     result.push({ kind: "pre_call_briefs", intervalMs: 60_000 });
     result.push({ kind: "monday_triage", intervalMs: 60_000 });
   }
@@ -83,8 +83,16 @@ export async function enqueueScheduledJobs(
   if (!due.length) return;
   return withWorkspaceDb(workspaceId, async (db) => {
     for (const { kind, intervalMs, integrationKey } of due) {
+      let payload;
+      if (kind === "calendar_sync") {
+        await lockCalendarQueue(db);
+        const connectionId = await calendarSyncTarget(db);
+        if (!connectionId) continue;
+        payload = { connectionId };
+      }
       await enqueueJob(db, {
         kind,
+        payload,
         activeKey: kind,
         integrationKey,
         scheduleKey: `${kind}:${intervalMs}:${Math.floor(now / intervalMs)}`,
@@ -128,14 +136,18 @@ async function runJob(job: Job): Promise<JobOutcome | void> {
     await syncChannel(job.payload.mappingId, job.workspaceId);
     return;
   }
+  if (job.kind === "calendar_sync") {
+    const { connectionId } = job.payload;
+    const { events, matched } = await syncCalendar(
+      job.workspaceId,
+      typeof connectionId === "string" ? connectionId : null,
+    );
+    return {
+      summary: `Synced ${events} events; ${matched} matched an account.`,
+    };
+  }
   return withWorkspaceDb(job.workspaceId, async () => {
     switch (job.kind) {
-      case "calendar_sync": {
-        const { events, matched } = await syncCalendar();
-        return {
-          summary: `Synced ${events} events; ${matched} matched an account.`,
-        };
-      }
       case "context_index": {
         const { documents, errors } = await indexAllAccounts();
         return errors.length

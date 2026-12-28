@@ -7,7 +7,9 @@ import { SlackPanel } from "@/components/integrations/slack-panel";
 import { TrackerCard } from "@/components/integrations/tracker-card";
 import { getAiSettings } from "@/lib/ai/settings";
 import { contextIndexMode } from "@/lib/context-index/sources";
-import { calendarMode } from "@/lib/calendar";
+import { withWorkspaceDb } from "@/db/workspaces";
+import { calendarSyncTarget } from "@/lib/calendar/connections";
+import { calendarOAuthConfig } from "@/lib/calendar/google-oauth";
 import { countCalendarEvents } from "@/lib/calendar/store";
 import { listUseCaseAccounts } from "@/lib/use-case-store";
 import { listSyncHealth } from "@/lib/job-store";
@@ -45,18 +47,18 @@ async function availableChannels(connectionId: string) {
 export default async function Integrations({
   searchParams,
 }: {
-  searchParams: Promise<{ slack?: string; linear?: string }>;
+  searchParams: Promise<{ slack?: string; linear?: string; calendar?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   const canEdit = hasWorkspaceRole(user.role, "member");
   const canManageSettings = hasWorkspaceRole(user.role, "admin");
   const [
-    { slack, linear },
+    { slack, linear, calendar },
     connections,
     mappings,
     accounts,
-    calls,
+    calendarId,
     ai,
     tokens,
     runs,
@@ -66,16 +68,21 @@ export default async function Integrations({
     canManageSettings ? listSlackConnections() : [],
     canManageSettings ? listChannelMappings() : [],
     canManageSettings ? listUseCaseAccounts() : [],
-    countCalendarEvents(),
+    withWorkspaceDb(user.workspaceId, calendarSyncTarget),
     canManageSettings ? getAiSettings() : null,
     canManageSettings ? listApiTokens(user.id) : [],
     listSyncHealth(user.workspaceId),
     listLinearConnections(),
   ]);
+  const calls =
+    calendarId === undefined
+      ? 0
+      : await countCalendarEvents(user.workspaceId, calendarId);
   const { oauth } = getExtensions();
-  const [slackApp, linearApp] = await Promise.all([
+  const [slackApp, linearApp, calendarApp] = await Promise.all([
     oauth.getConfig("slack"),
     oauth.getConfig("linear"),
+    calendarOAuthConfig(),
   ]);
   const health = new Map(runs.map((run) => [run.integrationKey, run]));
   const workspaces = await Promise.all(
@@ -163,8 +170,15 @@ export default async function Integrations({
           health={health.get("context_index")}
         />
         <CalendarCard
-          canEdit={canEdit}
-          mode={calendarMode()}
+          canEdit={canEdit && calendarId !== undefined}
+          connectionId={calendarId}
+          canManage={canManageSettings}
+          oauth={Boolean(
+            calendarApp &&
+            process.env.INTEGRATION_ENCRYPTION_KEY &&
+            process.env.RIGOUR_USE_MOCKS !== "true",
+          )}
+          oauthResult={calendar}
           matched={calls}
           health={health.get("calendar_sync")}
         />

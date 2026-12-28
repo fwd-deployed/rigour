@@ -7,6 +7,10 @@ import {
   type WorkspaceDb,
 } from "@/db/workspaces";
 import { getExtensions } from "./extensions/registry";
+import {
+  calendarOAuthConfig,
+  requestCalendarToken,
+} from "./calendar/google-oauth";
 import { tokenContext } from "./integration-store";
 import { exchangeLinearToken } from "./linear-api";
 import { slackApi } from "./slack-api";
@@ -64,8 +68,22 @@ async function refreshLinearToken(refreshToken: string): Promise<Refreshed> {
   };
 }
 
+async function refreshCalendarToken(refreshToken: string): Promise<Refreshed> {
+  const app = await calendarOAuthConfig();
+  if (!app) throw new Error("Google Calendar OAuth is not configured.");
+  const next = await requestCalendarToken(app, {
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  });
+  return { ...next, refreshToken: next.refreshToken ?? refreshToken };
+}
+
 const refreshers: Record<string, (refreshToken: string) => Promise<Refreshed>> =
-  { slack: refreshSlackToken, linear: refreshLinearToken };
+  {
+    slack: refreshSlackToken,
+    linear: refreshLinearToken,
+    google_calendar: refreshCalendarToken,
+  };
 
 type Connection = typeof integrationConnections.$inferSelect;
 
