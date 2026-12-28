@@ -99,6 +99,8 @@ jobs:
                 --key-id "$RIGOUR_APPLE_API_KEY" \
                 --issuer "$RIGOUR_APPLE_API_ISSUER" \
                 --wait
+              xcrun stapler staple "$APP_PATH"
+              xcrun stapler validate "$APP_PATH"
               xcrun stapler staple "$DMG_PATH"
               xcrun stapler validate "$DMG_PATH"
             elif [ -n "${RIGOUR_APPLE_ID:-}" ] && [ -n "${RIGOUR_APPLE_PASSWORD:-}" ] && [ -n "${RIGOUR_APPLE_TEAM_ID:-}" ]; then
@@ -107,6 +109,8 @@ jobs:
                 --password "$RIGOUR_APPLE_PASSWORD" \
                 --team-id "$RIGOUR_APPLE_TEAM_ID" \
                 --wait
+              xcrun stapler staple "$APP_PATH"
+              xcrun stapler validate "$APP_PATH"
               xcrun stapler staple "$DMG_PATH"
               xcrun stapler validate "$DMG_PATH"
             fi
