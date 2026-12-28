@@ -64,7 +64,7 @@ With both set, `/login` and `/signup` show **Continue with Google**. The app ser
 
 Who can sign in:
 
-- A Google account is linked to the Rigour account with the same email address on first sign-in, and recognized by its Google ID afterwards. An existing password keeps working.
+- A Google account is linked to the Rigour account with the same email address on first sign-in, and recognized by its Google ID afterwards. An existing password keeps working. If Google later reports a new address for it, the Rigour account moves to that address at the next Google sign-in, unless another account already uses it.
 - First-time sign-in needs an address Google is authoritative for: a `@gmail.com` address or a Google Workspace account. A Google account registered with another provider's address cannot be linked or create an account.
 - In `self_hosted` mode, Google can create only the first owner account. Invite everyone else from **Settings → Team**; after accepting with a password, they can use Google.
 - In `hosted` mode, a new Google user gets their own workspace. Linking an account whose email was never verified removes its password.

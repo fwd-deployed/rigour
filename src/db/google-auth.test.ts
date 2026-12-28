@@ -15,7 +15,12 @@ import {
   vi,
 } from "vitest";
 import { NO_PASSWORD_HASH, SESSION_COOKIE } from "@/lib/auth";
-import { createFirstUser, createHostedUser } from "@/lib/auth-store";
+import {
+  consumePasswordResetToken,
+  createFirstUser,
+  createHostedUser,
+  issuePasswordResetToken,
+} from "@/lib/auth-store";
 import { googleCallback, startGoogleSignIn } from "@/lib/google-auth-handlers";
 import { resolveSession } from "@/lib/session";
 import { createGoogleMock } from "../../mock-google/server";
@@ -130,12 +135,38 @@ describe.skipIf(!connectionString)("Google sign-in", () => {
     });
     expect((await storedUsers())[0].passwordHash).toBe(NO_PASSWORD_HASH);
 
-    const renamed = await signIn({ email: "renamed@example.test", sub: "1" });
+    const again = await signIn({ email: "new@example.test", sub: "1" });
+    expect(again.user).toMatchObject({ id: first.user!.id });
+    expect(await identities()).toHaveLength(1);
+  });
+
+  it("moves account recovery with a changed Google address", async () => {
+    const first = await signIn({ email: "old@example.test", sub: "1" });
+    const reset = (await issuePasswordResetToken("old@example.test"))!;
+
+    const renamed = await signIn({ email: "new@example.test", sub: "1" });
     expect(renamed.user).toMatchObject({
       id: first.user!.id,
       email: "new@example.test",
     });
-    expect(await identities()).toHaveLength(1);
+    expect(await identities()).toMatchObject([{ email: "new@example.test" }]);
+    expect(await issuePasswordResetToken("old@example.test")).toBeNull();
+    expect(
+      await consumePasswordResetToken(reset.token, async () => "taken-over"),
+    ).toBe(false);
+  });
+
+  it("keeps the address when it is untrusted or already in use", async () => {
+    await createHostedUser(password("used@example.test"), "Team");
+    const first = await signIn({ email: "mine@example.test", sub: "1" });
+    for (const grant of [
+      { email: "used@example.test", sub: "1" },
+      { email: "other@example.test", sub: "1", claims: '{"hd":null}' },
+    ])
+      expect((await signIn(grant)).user).toMatchObject({
+        id: first.user!.id,
+        email: "mine@example.test",
+      });
   });
 
   it("links a verified account with the same email and keeps its password", async () => {

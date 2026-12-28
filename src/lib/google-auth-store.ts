@@ -2,6 +2,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getSystemDb } from "@/db";
 import {
   emailVerificationTokens,
+  passwordResetTokens,
   userIdentities,
   users,
   workspaceMembers,
@@ -26,6 +27,57 @@ function database() {
   return db;
 }
 
+/**
+ * Moves an account to the address Google now reports, so that whoever receives
+ * mail at the old one cannot recover the account.
+ */
+async function followEmailChange(
+  tx: Parameters<Parameters<ReturnType<typeof database>["transaction"]>[0]>[0],
+  userId: string,
+  previous: string,
+  email: string,
+) {
+  const [user] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, userId),
+        eq(users.email, previous),
+        ne(users.passwordHash, DISABLED_PASSWORD_HASH),
+      ),
+    )
+    .for("update");
+  if (!user) return;
+  const [taken] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, email));
+  if (taken) return;
+  await tx
+    .update(users)
+    .set({ email, updatedAt: now })
+    .where(eq(users.id, userId));
+  await tx
+    .update(userIdentities)
+    .set({ email })
+    .where(
+      and(
+        eq(userIdentities.userId, userId),
+        eq(userIdentities.provider, provider),
+      ),
+    );
+  await tx
+    .update(passwordResetTokens)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(passwordResetTokens.userId, userId),
+        isNull(passwordResetTokens.usedAt),
+      ),
+    );
+}
+
 /** Finds, links or creates the account behind a verified Google profile. */
 async function resolveUser(
   profile: GoogleProfile,
@@ -38,11 +90,18 @@ async function resolveUser(
     );
     const findIdentity = () =>
       tx
-        .select({ userId: userIdentities.userId })
+        .select({
+          userId: userIdentities.userId,
+          email: userIdentities.email,
+        })
         .from(userIdentities)
         .where(bySubject);
     const [identity] = await findIdentity();
-    if (identity) return { userId: identity.userId };
+    if (identity) {
+      if (profile.authoritative && identity.email !== email)
+        await followEmailChange(tx, identity.userId, identity.email, email);
+      return { userId: identity.userId };
+    }
     if (!profile.authoritative) return { error: "untrusted_email" };
 
     const [existing] = await tx
