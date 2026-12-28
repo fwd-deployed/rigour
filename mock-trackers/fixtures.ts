@@ -3,7 +3,11 @@ import type { GitHubPullRequestPayload } from "../src/lib/trackers/github";
 import type { LinearIssuePayload } from "../src/lib/trackers/linear";
 import { sign } from "../src/lib/trackers/signature";
 
-export function linearDone(url: string, title = "Mock issue") {
+export function linearDone(
+  url: string,
+  title = "Mock issue",
+  organizationId?: string,
+) {
   const identifier = new URL(url).pathname.split("/")[3].toUpperCase();
   const now = new Date().toISOString();
   const payload = {
@@ -27,7 +31,7 @@ export function linearDone(url: string, title = "Mock issue") {
     },
     updatedFrom: { stateId: "mock-state-started", updatedAt: now },
     url,
-    organizationId: randomUUID(),
+    organizationId,
     webhookTimestamp: Date.now(),
     webhookId: randomUUID(),
   };

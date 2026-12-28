@@ -120,8 +120,8 @@ export function patchAsk(
     const previous = fields.status ? await getAskStatus(id) : undefined;
     const ask = await updateAsk(id, fields);
     if (ask && fields.status && ask.status !== previous && ask.externalUrl) {
-      const { externalUrl, status } = ask;
-      defer(() => pushAskStatus(externalUrl, status));
+      const { externalUrl, status, workspaceId } = ask;
+      defer(() => pushAskStatus(externalUrl, status, workspaceId));
     }
     return ask ? json({ ask }) : error("Ask not found.", 404);
   });

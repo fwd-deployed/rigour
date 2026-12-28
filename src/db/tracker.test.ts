@@ -158,11 +158,15 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     const large = githubRequest({ ...payload, x: "x".repeat(2 ** 20) }, secret);
     expect((await deliver("github", large)).status).toBe(413);
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", "");
-    const unset = await deliver("github", githubRequest(payload, secret));
-    expect(unset.status).toBe(503);
+    try {
+      const unset = await deliver("github", githubRequest(payload, secret));
+      expect(unset.status).toBe(503);
+    } finally {
+      vi.stubEnv("GITHUB_WEBHOOK_SECRET", secret);
+    }
   });
 
-  it("routes a hosted completion only to workspaces with matching asks", async () => {
+  it("routes a hosted GitHub completion only to workspaces with matching asks", async () => {
     const other = await db
       .insert(schema.workspaces)
       .values([
@@ -171,7 +175,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
       ])
       .returning({ id: schema.workspaces.id });
     const scopes = [workspaceId, ...other.map(({ id }) => id)];
-    const issue = "https://linear.app/acme/issue/HOSTED-1";
+    const issue = "https://github.com/acme/hosted/pull/1";
     const [owner] = await db
       .select({ id: schema.users.id })
       .from(schema.users)
@@ -206,7 +210,7 @@ describe.skipIf(!connectionString)("Tracker webhooks", () => {
     const previousMode = process.env.RIGOUR_DEPLOYMENT_MODE;
     vi.stubEnv("RIGOUR_DEPLOYMENT_MODE", "hosted");
     const complete = () =>
-      deliver("linear", linearRequest(linearDone(issue), secret));
+      deliver("github", githubRequest(githubMerged(issue), secret));
     try {
       const response = await complete();
       expect(response.status).toBe(200);

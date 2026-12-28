@@ -6,6 +6,7 @@ export type CompletedItem = {
   summary: string;
   completedAt: Date;
   actorEmail?: string;
+  externalAccountId?: string;
 };
 
 export interface TrackerAdapter extends IntegrationAdapter<

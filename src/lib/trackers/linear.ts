@@ -1,9 +1,9 @@
 import type { AskFields } from "../asks";
 import { readJson, type Transport } from "../integration-adapter";
+import { linearApiUrl } from "../linear-api";
 import { type TrackerAdapter, parseLink, validDate } from "./adapter";
 import { matchesSignature } from "./signature";
 
-const endpoint = "https://api.linear.app/graphql";
 const stateTypes: Record<AskFields["status"], string> = {
   Open: "unstarted",
   "In Progress": "started",
@@ -15,6 +15,7 @@ const stateTypes: Record<AskFields["status"], string> = {
 export type LinearIssuePayload = {
   action: "create" | "update" | "remove";
   type: string;
+  organizationId?: string;
   actor?: { email?: string };
   data: {
     identifier: string;
@@ -28,6 +29,8 @@ export type LinearIssuePayload = {
 };
 
 type IssueState = { id: string; type: string; position: number };
+type Client = ReturnType<Transport>;
+type LoadClient = () => Promise<Client | undefined>;
 
 function linkKey(url: string) {
   const [workspace, kind, identifier] = parseLink(url, "linear.app") ?? [];
@@ -36,7 +39,32 @@ function linkKey(url: string) {
     : null;
 }
 
-export function createLinearAdapter(transport: Transport): TrackerAdapter {
+function graphqlClient({ fetch, token }: Client) {
+  const endpoint = linearApiUrl("/graphql").href;
+  const authorization =
+    token.startsWith("Bearer ") || token.startsWith("lin_api_")
+      ? token
+      : `Bearer ${token}`;
+  return async (query: string, variables: object) => {
+    const result = await readJson(
+      await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: authorization,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(10_000),
+      }),
+    );
+    if (result.errors?.length) throw new Error(result.errors[0].message);
+    return result.data;
+  };
+}
+
+export function createLinearAdapter(
+  transport: (url: string) => Client | Promise<LoadClient[]>,
+): TrackerAdapter {
   return {
     provider: "linear",
     linkKey,
@@ -68,44 +96,53 @@ export function createLinearAdapter(transport: Transport): TrackerAdapter {
             summary: `Linear ${identifier} completed: ${title}\n${url}`,
             completedAt: validDate(completedAt),
             actorEmail: event.actor?.email,
+            externalAccountId:
+              typeof event.organizationId === "string"
+                ? event.organizationId
+                : undefined,
           }
         : null;
     },
     async pushStatus(url, status) {
       const key = linkKey(url);
       if (!key) return;
-      const { fetch, token } = transport(url);
-      const graphql = async (query: string, variables: object) => {
-        const result = await readJson(
-          await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              Authorization: token,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ query, variables }),
-            signal: AbortSignal.timeout(10_000),
-          }),
+      const available = await transport(url);
+      const clients = Array.isArray(available) ? available : [() => available];
+      const id = key.split("/")[1].toUpperCase();
+      let lookupError: unknown;
+      for (const load of clients) {
+        let graphql: ReturnType<typeof graphqlClient>;
+        let issue;
+        try {
+          const client = await load();
+          if (!client) continue;
+          graphql = graphqlClient(client);
+          const result = await graphql(
+            "query Issue($id: String!) { issue(id: $id) { id url state { type } team { states { nodes { id type position } } } } }",
+            { id },
+          );
+          issue = result?.issue;
+        } catch (cause) {
+          lookupError ??= cause;
+          continue;
+        }
+        // The same identifier may refer to another organization's issue.
+        if (!issue || linkKey(issue.url) !== key) continue;
+        const type = stateTypes[status];
+        if (issue.state.type === type) return;
+        const [state] = (issue.team.states.nodes as IssueState[])
+          .filter((node) => node.type === type)
+          .sort((a, b) => a.position - b.position);
+        if (!state) return;
+        const { issueUpdate } = await graphql(
+          "mutation IssueUpdate($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }",
+          { id: issue.id, stateId: state.id },
         );
-        if (result.errors?.length) throw new Error(result.errors[0].message);
-        return result.data;
-      };
-      const { issue } = await graphql(
-        "query Issue($id: String!) { issue(id: $id) { id url state { type } team { states { nodes { id type position } } } } }",
-        { id: key.split("/")[1].toUpperCase() },
-      );
-      const type = stateTypes[status];
-      // The API key may belong to another workspace with the same identifier.
-      if (linkKey(issue.url) !== key || issue.state.type === type) return;
-      const [state] = (issue.team.states.nodes as IssueState[])
-        .filter((node) => node.type === type)
-        .sort((a, b) => a.position - b.position);
-      if (!state) return;
-      const { issueUpdate } = await graphql(
-        "mutation IssueUpdate($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }",
-        { id: issue.id, stateId: state.id },
-      );
-      if (!issueUpdate.success) throw new Error("Linear rejected the update.");
+        if (!issueUpdate.success)
+          throw new Error("Linear rejected the update.");
+        return;
+      }
+      if (lookupError) throw lookupError;
     },
   };
 }

@@ -39,6 +39,7 @@ export async function completeLinkedAsks(
   adapter: TrackerAdapter,
   item: CompletedItem | null,
   deliveryId: string,
+  workspaceId?: string,
 ) {
   const complete = async (db: WorkspaceDb) => {
     if (
@@ -94,6 +95,8 @@ export async function completeLinkedAsks(
     }
     return completed.length;
   };
+
+  if (workspaceId) return withWorkspaceDb(workspaceId, complete);
 
   if (
     getCurrentWorkspaceId() ||
