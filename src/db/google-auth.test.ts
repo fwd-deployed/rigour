@@ -160,10 +160,11 @@ describe.skipIf(!connectionString)("Google sign-in", () => {
   it("keeps the address when it is untrusted or already in use", async () => {
     await createHostedUser(password("used@example.test"), "Team");
     const first = await signIn({ email: "mine@example.test", sub: "1" });
-    for (const grant of [
+    const grants: Record<string, string>[] = [
       { email: "used@example.test", sub: "1" },
       { email: "other@example.test", sub: "1", claims: '{"hd":null}' },
-    ])
+    ];
+    for (const grant of grants)
       expect((await signIn(grant)).user).toMatchObject({
         id: first.user!.id,
         email: "mine@example.test",
