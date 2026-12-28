@@ -231,9 +231,9 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
       (await db.select().from(schema.calendarEvents))
         .map((event) => event.id)
         .sort();
-    await syncCalendar();
+    await syncCalendar(workspaceId, null);
     const first = await ids();
-    await syncCalendar();
+    await syncCalendar(workspaceId, null);
     expect(first.length).toBeGreaterThan(0);
     expect(await ids()).toEqual(first);
   });
@@ -283,7 +283,7 @@ describe.skipIf(!connectionString)("Slack bot and briefs", () => {
 
   it("renders a pre-call brief and sends it once", async () => {
     const now = new Date();
-    await syncCalendar(now);
+    await syncCalendar(workspaceId, null, now);
     await db.insert(schema.asks).values({
       workspaceId,
       accountId,

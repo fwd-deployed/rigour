@@ -26,18 +26,34 @@ export async function lockCalendarQueue(db: WorkspaceDb) {
   );
 }
 
+function pendingCalendarSync() {
+  return and(
+    eq(backgroundJobs.workspaceId, resolveWorkspaceId()),
+    eq(backgroundJobs.kind, "calendar_sync"),
+    inArray(backgroundJobs.state, ["queued", "running"]),
+  );
+}
+
 export async function hasPendingCalendarSync(db: WorkspaceDb) {
   const [job] = await db
     .select({ id: backgroundJobs.id })
     .from(backgroundJobs)
-    .where(
-      and(
-        eq(backgroundJobs.kind, "calendar_sync"),
-        inArray(backgroundJobs.state, ["queued", "running"]),
-      ),
-    )
+    .where(pendingCalendarSync())
     .limit(1);
   return Boolean(job);
+}
+
+export async function stopCalendarSyncs(db: WorkspaceDb) {
+  await db
+    .update(backgroundJobs)
+    .set({
+      state: "dead_letter",
+      lockedUntil: null,
+      lastError: "Calendar connection changed. Sync again to refresh events.",
+      finishedAt: sql`now()`,
+      updatedAt: sql`now()`,
+    })
+    .where(pendingCalendarSync());
 }
 
 export async function enqueueJob(

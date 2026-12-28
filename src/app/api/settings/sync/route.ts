@@ -1,9 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { withWorkspaceDb } from "@/db/workspaces";
 import { isUuid } from "@/lib/accounts";
+import { calendarSyncTarget } from "@/lib/calendar/connections";
 import {
   enqueueJob,
   listSyncHealth,
+  lockCalendarQueue,
   workspaceSyncKinds,
 } from "@/lib/job-store";
 import { requireWorkspaceRole } from "@/lib/rbac";
@@ -41,9 +43,23 @@ export async function POST(request: NextRequest) {
   const kind = workspaceKind(request.nextUrl.searchParams.get("key"));
   if (!kind) return json({ error: "Integration not found." }, 404);
   try {
-    await withWorkspaceDb(auth.user.workspaceId, (db) =>
-      enqueueJob(db, { kind, activeKey: kind, integrationKey: kind }),
-    );
+    const queued = await withWorkspaceDb(auth.user.workspaceId, async (db) => {
+      let payload;
+      if (kind === "calendar_sync") {
+        await lockCalendarQueue(db);
+        const connectionId = await calendarSyncTarget(db);
+        if (connectionId === undefined) return false;
+        payload = { connectionId };
+      }
+      await enqueueJob(db, {
+        kind,
+        activeKey: kind,
+        integrationKey: kind,
+        payload,
+      });
+      return true;
+    });
+    if (!queued) return json({ error: "Connect Google Calendar first." }, 409);
     return json({ ok: true }, 202);
   } catch {
     return json({ error: "Could not queue the sync. Try again shortly." }, 503);

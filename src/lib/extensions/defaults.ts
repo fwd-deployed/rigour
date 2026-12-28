@@ -23,6 +23,11 @@ const oauthEnv: Partial<
     clientSecret: "GOOGLE_SIGNIN_CLIENT_SECRET",
     signingSecret: undefined,
   },
+  google_calendar: {
+    clientId: "GOOGLE_CALENDAR_CLIENT_ID",
+    clientSecret: "GOOGLE_CALENDAR_CLIENT_SECRET",
+    signingSecret: undefined,
+  },
 };
 
 export const defaultExtensions: Readonly<Extensions> = {

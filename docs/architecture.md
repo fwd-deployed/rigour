@@ -291,7 +291,7 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 
 ## Calendar sync
 
-[`GoogleCalendarAdapter`](../src/lib/calendar/index.ts) returns Calendar API v3 events from an in-process mock feed (default) or the real API. [`calendar/store.ts`](../src/lib/calendar/store.ts) [matches](../src/lib/calendar/match.ts) them and replaces `calendar_events`, a cache that the Command Center reads. Contact names are joined at read time. `POST /api/calendar/sync` refreshes the cache; `DELETE` clears it. The optional [brief schedule](self-hosting.md#rigour-bot-and-briefs) can also refresh a live calendar.
+[`GoogleCalendarAdapter`](../src/lib/calendar/index.ts) returns Calendar API v3 events from an in-process mock feed (default) or from a workspace's [Google Calendar OAuth connection](integrations.md#google-calendar-oauth). [`calendar/store.ts`](../src/lib/calendar/store.ts) [matches](../src/lib/calendar/match.ts) them and replaces that workspace and connection's rows in `calendar_events`, a cache that the Command Center reads. Contact names are joined at read time. `POST /api/calendar/sync` refreshes the cache; `DELETE` clears it. The optional [brief schedule](self-hosting.md#rigour-bot-and-briefs) can also refresh a live calendar.
 
 ## Docs and repo indexing
 
