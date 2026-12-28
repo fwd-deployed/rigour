@@ -91,9 +91,12 @@ test("clicking outside closes the command palette and the agent panel", async ({
     ["Control+k", "Search and quick add"],
     ["Control+j", "Context agent"],
   ]) {
-    await page.keyboard.press(open);
     const dialog = page.getByRole("dialog", { name });
-    await expect(dialog).toBeVisible();
+    // The shortcut listener only exists once the page has hydrated.
+    await expect(async () => {
+      await page.keyboard.press(open);
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await dialog.click({ position: { x: 8, y: 200 } });
     await expect(dialog).toBeVisible();
     await page.mouse.click(10, 300);
