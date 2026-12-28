@@ -193,6 +193,19 @@ export async function aiConfig() {
 
   // In hosted mode, ignore legacy Ollama or custom base URL values on read so
   // /integrations can still load and let admins update migrated settings.
+  const customWorkspaceAnthropicUrl = isCustomWorkspaceUrl(
+    rawSaved?.llmBaseUrl,
+    officialEndpoints.anthropic,
+  );
+  const customWorkspaceOpenaiUrl = isCustomWorkspaceUrl(
+    rawSaved?.llmBaseUrl,
+    officialEndpoints.openai,
+  );
+  const customWorkspaceEmbeddingsUrl = isCustomWorkspaceUrl(
+    rawSaved?.embeddingsBaseUrl,
+    officialEndpoints.openai,
+  );
+
   const saved =
     hosted && rawSaved
       ? {
@@ -200,10 +213,19 @@ export async function aiConfig() {
           mode: rawSaved.mode === "ollama" ? null : rawSaved.mode,
           llmProvider:
             rawSaved.llmProvider === "ollama" ? null : rawSaved.llmProvider,
+          llmModel:
+            rawSaved.mode === "ollama" || rawSaved.llmProvider === "ollama"
+              ? null
+              : rawSaved.llmModel,
           embeddingsProvider:
             rawSaved.embeddingsProvider === "ollama"
               ? null
               : rawSaved.embeddingsProvider,
+          embeddingsModel:
+            rawSaved.mode === "ollama" ||
+            rawSaved.embeddingsProvider === "ollama"
+              ? null
+              : rawSaved.embeddingsModel,
           llmBaseUrl: null,
           embeddingsBaseUrl: null,
         }
@@ -286,19 +308,6 @@ export async function aiConfig() {
         : undefined) ||
     undefined;
 
-  const customWorkspaceAnthropicUrl = isCustomWorkspaceUrl(
-    saved?.llmBaseUrl,
-    officialEndpoints.anthropic,
-  );
-  const customWorkspaceOpenaiUrl = isCustomWorkspaceUrl(
-    saved?.llmBaseUrl,
-    officialEndpoints.openai,
-  );
-  const customWorkspaceEmbeddingsUrl = isCustomWorkspaceUrl(
-    saved?.embeddingsBaseUrl,
-    officialEndpoints.openai,
-  );
-
   return {
     workspaceId,
     mode,
@@ -306,19 +315,23 @@ export async function aiConfig() {
     embeddings: { ...embeddings, baseUrl: embeddingsBaseUrl },
     anthropicKey: () => {
       if (mode === "managed") return "";
+      if (hosted && customWorkspaceAnthropicUrl) return "";
       const workspaceKey = stored(saved?.anthropicKey, "anthropic");
       if (hosted || customWorkspaceAnthropicUrl) return workspaceKey;
       return workspaceKey || process.env.ANTHROPIC_API_KEY || "";
     },
     openaiKey: () => {
       if (mode === "managed") return "";
+      if (hosted && customWorkspaceOpenaiUrl) return "";
       const workspaceKey = stored(saved?.openaiKey, "openai");
       if (hosted || customWorkspaceOpenaiUrl) return workspaceKey;
       return workspaceKey || process.env.OPENAI_API_KEY || "";
     },
-    // A custom embeddings endpoint never receives the operator's deployment key.
+    // A custom embeddings endpoint never receives the operator's deployment key,
+    // and in hosted mode a key saved for a custom endpoint is never sent to OpenAI.
     embeddingsKey: () => {
       if (mode === "managed") return "";
+      if (hosted && customWorkspaceEmbeddingsUrl) return "";
       const workspaceKey = stored(saved?.openaiKey, "openai");
       if (hosted || customWorkspaceEmbeddingsUrl) return workspaceKey;
       if (!saved?.embeddingsBaseUrl && process.env.EMBEDDINGS_BASE_URL) {

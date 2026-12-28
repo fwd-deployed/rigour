@@ -44,14 +44,27 @@ export async function getAiSettings(workspaceId?: string) {
     const hosted = isHostedMode();
     return {
       hosted,
-      mode: saved?.mode ?? "",
+      mode: hosted && saved?.mode === "ollama" ? "" : (saved?.mode ?? ""),
       activeMode: resolved.mode,
-      llmProvider: saved?.llmProvider ?? "",
-      llmModel: saved?.llmModel ?? "",
-      llmBaseUrl: saved?.llmBaseUrl ?? "",
-      embeddingsProvider: saved?.embeddingsProvider ?? "",
-      embeddingsModel: saved?.embeddingsModel ?? "",
-      embeddingsBaseUrl: saved?.embeddingsBaseUrl ?? "",
+      llmProvider:
+        hosted && saved?.llmProvider === "ollama"
+          ? ""
+          : (saved?.llmProvider ?? ""),
+      llmModel:
+        hosted && (saved?.mode === "ollama" || saved?.llmProvider === "ollama")
+          ? ""
+          : (saved?.llmModel ?? ""),
+      llmBaseUrl: hosted ? "" : (saved?.llmBaseUrl ?? ""),
+      embeddingsProvider:
+        hosted && saved?.embeddingsProvider === "ollama"
+          ? ""
+          : (saved?.embeddingsProvider ?? ""),
+      embeddingsModel:
+        hosted &&
+        (saved?.mode === "ollama" || saved?.embeddingsProvider === "ollama")
+          ? ""
+          : (saved?.embeddingsModel ?? ""),
+      embeddingsBaseUrl: hosted ? "" : (saved?.embeddingsBaseUrl ?? ""),
       active: {
         llm: { provider: resolved.llm.provider, model: resolved.llm.model },
         embeddings: {
