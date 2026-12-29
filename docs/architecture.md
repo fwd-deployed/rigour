@@ -1,6 +1,6 @@
 # Architecture
 
-Rigour is a single Next.js application. Next.js serves the workspace, sign-in pages, and APIs; there is no separate backend service. The browser doesn't connect to PostgreSQL directly.
+Next.js serves the workspace, sign-in pages, and APIs. A separate worker runs background jobs from a PostgreSQL queue. The browser doesn't connect to PostgreSQL directly.
 
 ## Request flow
 
@@ -46,7 +46,7 @@ flowchart LR
     Db -->|"Workspace transactions and system queries"| Postgres
 ```
 
-The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session cookie to look up the user. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/me`. Signup creates the first usable user only; demo users are excluded from that check.
+The [workspace layout](../src/app/%28app%29/layout.tsx) uses the session cookie to look up a server-backed session and its workspace membership. Requests without a valid session redirect to `/login`. The [auth handlers](../src/lib/auth-handlers.ts) expose signup, login, logout, session lookup, email verification, and password reset. Self-hosted signup creates the first usable user only; demo users are excluded from that check. Hosted signup creates a workspace for the new owner and requires email verification before password sign-in.
 
 | Workspace route                     | Responsibility                                                                                                                                                                                                                                                                                                                               |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -55,10 +55,11 @@ The [workspace layout](../src/app/%28app%29/layout.tsx) uses the signed session 
 | `/use-cases`, `/use-cases/[id]`     | Browse the stage board or list, create a use case, and manage its details. Use Case detail has Overview, Asks, and Activity tabs; its asks and activities are scoped to that use case.                                                                                                                                                       |
 | `/deployments`, `/deployments/[id]` | Filter and manage per-account infrastructure, networking, connectors and private links, and see which use cases run there.                                                                                                                                                                                                                   |
 | `/feedback`                         | [Product Feedback](../src/lib/feedback.ts) filters Product Feedback asks on active accounts and generates a Markdown digest. It does not read directly from an issue tracker.                                                                                                                                                                |
-| `/integrations`                     | Connect and map Slack, sync the calendar, index context, configure AI, and manage MCP tokens.                                                                                                                                                                                                                                                |
+| `/integrations`                     | Connect Slack, Linear, Google Calendar, and GitHub; sync the calendar and context index; configure AI and MCP.                                                                                                                                                                                                                               |
 | `/briefs`                           | Open a pre-call brief from Upcoming Calls or send it to your Slack DM.                                                                                                                                                                                                                                                                       |
 | `/patterns`                         | Group similar Product Feedback and Blocker asks across active accounts.                                                                                                                                                                                                                                                                      |
-| `/closeouts`                        | Review drafts produced by Rigour Live before writing to the CRM.                                                                                                                                                                                                                                                                             |
+| `/closeouts`, `/closeouts/new`      | Draft a closeout from an existing transcript and review drafts from the web or Rigour Live before writing to the CRM.                                                                                                                                                                                                                        |
+| `/settings/team`, `/settings/audit` | View membership and manage invitations, roles, and approved-summary indexing; admins can view recent audit events.                                                                                                                                                                                                                           |
 
 The [workspace sidebar](../src/components/workspace-sidebar.tsx) hosts the [command palette](../src/components/command-palette/command-palette.tsx), navigation, and account menu. Select **Search** or press Cmd+K / Ctrl+K to open the palette; results link to accounts, use cases, deployments, contacts, and asks. Quick-add actions use the same record APIs as the detail views.
 
@@ -92,12 +93,12 @@ The production Compose healthcheck calls [`GET /api/health`](../src/app/api/heal
 
 Roles belong to a user's membership in a workspace. Higher roles inherit lower-role permissions.
 
-| Minimum role | API permissions                                                                                                                                                                                                                                                       | Workspace UI                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `viewer`     | Read CRM records (accounts, deployments, use cases, contacts, asks, and activities), search, view briefs and patterns, look up active calls and live context, and read the team roster. AI answers, agent Q&A, and live queries are read-only even when sent as POST. | Browse records and team members, search, and ask questions; no CRM editing controls or pending invites.                 |
-| `member`     | Create, update, and delete CRM records; submit closeouts and approve or dismiss items; find patterns; sync or clear calendar events; manage account context sources and run indexing.                                                                                 | Use CRM editing tools, including quick-add, and run calendar sync and context indexing.                                 |
-| `admin`      | Manage AI settings, MCP tokens, Slack connections and channels, pending team invites, and members who aren't owners.                                                                                                                                                  | Configure AI, MCP, and Slack and manage the team. Non-admins see a read-only notice instead of those integration forms. |
-| `owner`      | Invite, assign, change, or remove owners as well as exercising all lower-role permissions. The workspace must keep at least one owner.                                                                                                                                | Manage owner roles in Team settings.                                                                                    |
+| Minimum role | API permissions                                                                                                                                                                                                                                                       | Workspace UI                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `viewer`     | Read CRM records (accounts, deployments, use cases, contacts, asks, and activities), search, view briefs and patterns, look up active calls and live context, and read the team roster. AI answers, agent Q&A, and live queries are read-only even when sent as POST. | Browse records and team members, search, and ask questions; no CRM editing controls or pending invites. |
+| `member`     | Create, update, and delete CRM records; submit closeouts and approve or dismiss items; find patterns; sync or clear calendar events; manage account context sources and run indexing.                                                                                 | Use CRM editing tools, including quick-add, and run calendar sync and context indexing.                 |
+| `admin`      | Manage AI settings, MCP tokens, integration connections and Slack channels, approved-summary indexing, pending team invites, and members who aren't owners. View workspace audit events.                                                                              | Configure connections, AI, and MCP, manage the team, and view Audit.                                    |
+| `owner`      | Invite, assign, change, or remove owners as well as exercising all lower-role permissions. The workspace must keep at least one owner.                                                                                                                                | Manage owner roles in Team settings.                                                                    |
 
 [`requireWorkspaceRole(request, minRole)`](../src/lib/rbac.ts) verifies the session cookie and compares the current workspace membership role with the minimum. It returns `401` for an invalid or missing session and `403` for insufficient permission. Server-rendered UI uses the same role hierarchy to show controls; hiding a control does not replace authorization in its handler. Public auth and invitation endpoints, signed webhooks, and token-authenticated MCP use their own access checks.
 
@@ -113,6 +114,12 @@ Accounts are the customer organizations. Use Cases are implementation projects, 
 
 ```mermaid
 erDiagram
+    workspaces ||..o{ workspace_members : has
+    users ||..o{ workspace_members : joins
+    workspaces ||..o{ sessions : scopes
+    users ||..o{ sessions : signs_in
+    workspaces ||..o{ accounts : scopes
+    workspaces ||..o{ integration_connections : scopes
     users ||..o{ accounts : owns
     users ||..o{ use_cases : owns
     users ||..o{ activities : authors
@@ -135,6 +142,24 @@ erDiagram
     asks |o..o| slack_captures : "captured as"
     activities |o..o| slack_captures : "captured as"
 
+    workspaces {
+        uuid id PK
+        text slug UK
+        boolean index_approved_closeouts
+    }
+    workspace_members {
+        uuid id PK
+        uuid workspace_id FK
+        uuid user_id FK
+        workspace_role role
+    }
+    sessions {
+        uuid id PK
+        uuid workspace_id FK
+        uuid user_id FK
+        text token_hash UK
+        timestamptz expires_at
+    }
     users {
         uuid id PK
         text email UK
@@ -148,6 +173,7 @@ erDiagram
     }
     accounts {
         uuid id PK
+        uuid workspace_id FK
         text name
         text domain UK "nullable"
         text industry "nullable"
@@ -207,6 +233,7 @@ erDiagram
     }
     integration_connections {
         uuid id PK
+        uuid workspace_id FK
         text provider
         text external_account_id
         integration_auth_type auth_type
@@ -232,11 +259,11 @@ erDiagram
     }
 ```
 
-The diagram shows the core delivery and context relationships; see the [Drizzle schema](../src/db/schema.ts) for all tables. Users are global. `workspace_members` links users to `workspaces`, with a single owner, admin, member, or viewer role per membership. All tenant records, including API tokens, carry a required `workspace_id`. A composite foreign key on `(workspace_id, parent_id)` prevents a record from linking to a parent in another workspace. This protects relationships, not query visibility; the app still runs against one default workspace and this migration does not enable row-level security.
+The diagram shows selected relationships; see the [Drizzle schema](../src/db/schema.ts) for all tables. Users are global. Each membership assigns one role: owner, admin, member, or viewer. Tenant records, including API tokens, carry a required `workspace_id`. Composite foreign keys on `(workspace_id, parent_id)` prevent cross-workspace links. Separately, [migration 0016](../drizzle/0016_rls_policies.sql) enables and forces row-level security on tenant data tables. [`withWorkspaceDb()`](../src/db/workspaces.ts) sets the non-bypass `rigour_app` role and `app.workspace_id` locally for each transaction, so workspace filters also apply at the database boundary. The separate system pool handles operations such as workspace discovery and webhook routing; see [database roles](self-hosting.md#database-roles-and-workspace-mode).
 
 Required account links use `ON DELETE CASCADE`: deleting an account deletes its use cases, deployments, contacts, asks, activities, context chunks, Slack channel mappings, synced calendar events, context sources, and call closeouts (which in turn delete their draft items). Deleting a deployment unlinks its use cases, deleting a use case clears its optional links in asks, activities, calendar events, and context chunks, and deleting an ask clears `activities.ask_id`. Deleting an integration connection clears `context_chunks.connection_id` and removes calendar events tied to that connection. These unlinks leave `workspace_id` intact. The required owner and author links to users use `NO ACTION`.
 
-Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and unique within a workspace when set. Slack delivery keys and call closeout keys are also workspace-scoped. Calendar event IDs are unique per workspace and connection; legacy calendar events have no connection and remain unique within the workspace. Each workspace has at most one AI settings row. The external integration key `(provider, external_account_id)` remains globally unique so one external account cannot be linked to multiple workspaces. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
+Archiving an account sets `accounts.archived_at` and excludes it and its related records from workspace views without triggering a cascade. The account domain is optional and unique within a workspace when set. Webhook delivery keys and call closeout keys are workspace-scoped. Calendar event IDs are unique per workspace and connection; legacy calendar events have no connection and remain unique within the workspace. Each workspace has at most one AI settings row. The external integration key `(provider, external_account_id)` remains globally unique; Google Calendar includes the workspace ID in its external identifier, so the same calendar can be connected separately to multiple workspaces. Logging activity advances the account's `last_activity_at` when the new entry is more recent.
 
 Moving a use case to another account reassigns its linked asks, activities, and context chunks to the destination account in the same transaction. Records linked only to the original account stay there. The use case drops its previous deployment link unless it explicitly selects a deployment in the new account.
 
@@ -263,7 +290,7 @@ Chunks without an embedding are found by keyword only. The account **Context** t
 
 ## Slack
 
-A workspace is connected with OAuth or a pasted bot token, and each channel is mapped to one account on the Integrations page (`slack_channels`). [`/api/slack/events`](../src/lib/slack-events.ts) has no session; it verifies Slack's request signature, acknowledges, and processes the event after responding.
+A Slack workspace is connected with OAuth or a pasted bot token, and each channel is mapped to one account on the Integrations page (`slack_channels`). The [event handler](../src/lib/slack-handlers.ts) verifies Slack's signature, routes the event to the connected Rigour workspace, and deduplicates and enqueues it before acknowledging delivery.
 
 - **Ingestion** ([`slack-ingest.ts`](../src/lib/slack-ingest.ts)) stores one thread per `source_id` (`channel:thread_ts`), split into chunks. A new, edited, or deleted message refetches and replaces the thread. The account's `last_activity_at` advances to the newest message.
 - **Tokens** ([`token-refresh.ts`](../src/lib/token-refresh.ts)): `getValidAccessToken()` refreshes an expiring rotating token under a Postgres advisory lock and commits it apart from the caller's transaction. See [token rotation](integrations.md#token-rotation).
@@ -272,11 +299,11 @@ A workspace is connected with OAuth or a pasted bot token, and each channel is m
 - **Embeddings** come from the configured [AI provider](self-hosting.md#ai-providers).
 - Removing a channel mapping deletes its chunks. Disconnecting a workspace keeps them. Asks and follow-ups are kept in both cases. Archived accounts receive nothing.
 
-Events are not queued durably: if processing fails or the server stops, use **Sync** to recover messages, and remove and re-add a reaction to retry a capture.
+The [worker](../src/lib/job-worker.ts) processes queued events and channel syncs. Jobs use leases and are retried with backoff; see [worker operations](self-hosting.md#background-worker).
 
 ## Tracker status sync
 
-Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), an [`IntegrationAdapter`](../src/lib/integration-adapter.ts). An ask is linked by its `external_url`; no connection record is needed. With a [GitHub App](integrations.md#github), an `integration_connections` row (`provider = 'github'`) records each installation ID: writes and repository indexing are limited to its repositories with tokens minted on demand, webhooks are routed to its workspace, and indexed chunks carry its `connection_id`.
+Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), an [`IntegrationAdapter`](../src/lib/integration-adapter.ts). An ask links to a tracker item by its `external_url`; the link itself does not need a connection. [Linear OAuth](integrations.md#linear) stores a workspace connection for organization-scoped webhook routing and outbound updates. With a [GitHub App](integrations.md#github), an `integration_connections` row (`provider = 'github'`) records each installation ID: writes and repository indexing are limited to its repositories with tokens minted on demand, webhooks are routed to its workspace, and indexed chunks carry its `connection_id`.
 
 - **Inbound:** `/api/linear/webhook` and `/api/github/webhook` have no session. They verify the provider's HMAC signature (and Linear's one-minute timestamp window), then [`tracker-store.ts`](../src/lib/tracker-store.ts) marks linked asks Done and logs Milestones in one transaction. Only asks that were not already Done change, so redeliveries do nothing.
 - **Outbound:** after `PATCH /api/asks/[id]` changes a status, the adapter pushes it after the response. `TRACKER_SYNC_MODE` selects only the transport: an in-process mock (default) or the real API.
@@ -287,7 +314,7 @@ Linear and GitHub implement [`TrackerAdapter`](../src/lib/trackers/adapter.ts), 
 
 ## Docs and repo indexing
 
-[`context-index`](../src/lib/context-index/store.ts) loads GitHub and Markdown documents through [adapters](../src/lib/context-index/adapters.ts) (mock fixtures by default), renders deployment records as text, and writes them to `context_chunks` with `source`, `source_id`, and `source_url`. Unchanged documents are not rewritten; their chunks are re-embedded if embeddings are missing or use a different model. `POST /api/context/index` runs indexing on demand. [`instrumentation.ts`](../src/instrumentation.ts) starts optional indexing, pattern clustering, and brief schedules.
+[`context-index`](../src/lib/context-index/store.ts) loads GitHub and Markdown documents through [adapters](../src/lib/context-index/adapters.ts) (mock fixtures by default), renders deployment records as text, and writes them to `context_chunks` with `source`, `source_id`, and `source_url`. Unchanged documents are not rewritten; their chunks are re-embedded if embeddings are missing or use a different model. `POST /api/context/index` indexes synchronously. The Integrations page queues **Index all accounts** and **Sync calendar** through `POST /api/settings/sync`. The [worker](../src/lib/job-worker.ts) also enqueues optional context indexing, pattern clustering, calendar refresh, and brief schedules.
 
 ## AI providers and cited answers
 
@@ -307,9 +334,13 @@ The model has three tools: `propose_ask`, `propose_follow_up`, and `propose_acti
 
 [`apps/desktop`](../apps/desktop/) is a Tauri app: a React window over Rust commands. [`auth.rs`](../apps/desktop/src-tauri/src/auth.rs) signs in to the web API and keeps the session cookie in memory. [`audio.rs`](../apps/desktop/src-tauri/src/audio.rs) captures the microphone and system audio as 16 kHz mono. [`stt.rs`](../apps/desktop/src-tauri/src/stt.rs) streams it to local Whisper, Deepgram or a test double, and [`transcript.rs`](../apps/desktop/src-tauri/src/transcript.rs) keeps a rolling in-memory transcript. [`calls.rs`](../apps/desktop/src-tauri/src/calls.rs) binds it to the current call from `GET /api/calendar/active` ([`active.ts`](../src/lib/calendar/active.ts)). `POST /api/live/context` ([`src/lib/live/`](../src/lib/live/)) matches recent lines against the account's records, by rules and optionally through the model. `POST /api/live/query` is a two-line form of the Context Agent. When a call ends, `POST /api/live/closeouts` ([`src/lib/closeouts/`](../src/lib/closeouts/)) stores drafts in `call_closeouts` and `closeout_items` ([`0012_call_closeouts.sql`](../drizzle/0012_call_closeouts.sql)); approving an item on `/closeouts` writes the record through the same stores as the web forms. See [Rigour Live](desktop.md).
 
+### Web call closeouts
+
+The [web closeout form](web-call-closeouts.md) parses pasted or uploaded transcripts in the browser and submits them to the same `POST /api/live/closeouts` endpoint as the desktop app. Neither path stores the raw transcript. On approval, a call summary becomes a timeline activity; if the workspace opts in, it also becomes an indexed `meeting` chunk.
+
 ## MCP and patterns
 
-The [MCP server](mcp.md) exposes five tools through `POST /api/mcp`. It authenticates with a bearer token, not a browser session. Tokens are issued and revoked from Integrations via `POST /api/settings/tokens` and `DELETE /api/settings/tokens/[id]`; `api_tokens` stores each token's hash, owner, workspace, scopes (`read`, `write`), and optional expiry. Each request checks that the token has not expired and that its owner is still a workspace member; each tool checks its scope.
+The [MCP server](mcp.md) exposes five tools through `POST /api/mcp`. It authenticates with a bearer token, not a browser session. Admins and owners issue and revoke tokens from Integrations via `POST /api/settings/tokens` and `DELETE /api/settings/tokens/[id]`; `api_tokens` stores each token's hash, owner, workspace, scopes (`read`, `write`), and optional expiry. Each request checks that the token has not expired and that its owner is still a workspace member; each tool checks its scope.
 
 [`src/lib/patterns/`](../src/lib/patterns/) groups similar asks using embeddings or a keyword fallback. `pattern_runs` records the most recent grouping; the [Patterns page](self-hosting.md#cross-account-patterns) reads current account and ask data when displaying it.
 
@@ -342,7 +373,7 @@ Vitest covers authentication, record API handlers, health, search helpers, feedb
 
 ## Deployment
 
-For [local development](local-setup.md), PostgreSQL runs in Docker Compose and Next.js runs directly on the host. The [production Compose stack](../compose.production.yml) runs both in containers. The app's port is published only on loopback for a trusted HTTPS reverse proxy, and PostgreSQL has no published host port. Run the one-off `tools` service to apply migrations before starting the app. See [Self-host Rigour](self-hosting.md) for setup and operations.
+For [local development](local-setup.md), PostgreSQL runs in Docker Compose and the web app and worker run on the host. The [production Compose stack](../compose.production.yml) runs them all in containers, along with Ollama. The app's port is published only on loopback for a trusted HTTPS reverse proxy, and PostgreSQL has no published host port. Run the one-off `tools` service to apply migrations before starting the app and worker. See [Self-host Rigour](self-hosting.md) for setup and operations.
 
 ```mermaid
 flowchart LR
@@ -350,9 +381,14 @@ flowchart LR
     Proxy -->|"Loopback host port"| App
     subgraph Production["Production Docker Compose"]
         App["Next.js app"]
+        Worker["Background worker"]
+        Ollama["Ollama"]
         Tools["One-off migration service"]
         Data[("PostgreSQL 16 + pgvector")]
         App -->|"Application queries"| Data
+        Worker -->|"Jobs and heartbeat"| Data
+        App -->|"Local AI"| Ollama
+        Worker -->|"Local AI"| Ollama
         Tools -->|"Drizzle migrations enable vector"| Data
     end
 ```
@@ -365,6 +401,6 @@ The 01 Loop identity lives in the [shared logo component](../src/components/bran
 
 The root layout also loads Inter for body text and Plus Jakarta Sans for display text, and sets link preview metadata. The [manifest](../src/app/manifest.ts) declares the app icons and theme colors.
 
-Rigour is a single-workspace internal CRM, not a customer portal.
+Rigour is an internal CRM, not a customer portal. Self-hosted mode serves a single workspace; hosted mode scopes each session and tenant's data to a workspace.
 
 The [extension registry](extensions.md) is the boundary where a hosted or commercial distribution replaces the open-source defaults.

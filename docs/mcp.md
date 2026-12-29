@@ -24,7 +24,7 @@ The three tools that only read need the `read` scope; `create_ask` and `log_mile
 
 ## Create a token
 
-Sign in, open **Integrations** (`/integrations`), and under **Coding agents (MCP)** name the token and select **Create token**. It is shown once. It acts as you and can read every active account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash.
+As a workspace admin or owner, open **Integrations** (`/integrations`), and under **Coding agents (MCP)** name the token and select **Create token**. It is shown once. It acts as you and can read every active account in the workspace, so give each client its own and revoke the ones you no longer use. Rigour stores only a hash.
 
 - **Access:** **Read and write** (the default) or **Read only**.
 - **Expires:** **Never** (the default), or after 30 days, 90 days, or a year.

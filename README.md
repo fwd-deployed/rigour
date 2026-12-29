@@ -23,12 +23,13 @@ Rigour is an open-source CRM for Forward Deployed Engineers (FDEs). It gives del
 - **Spot cross-account patterns** (`/patterns`): [group similar Product Feedback and Blocker asks](docs/self-hosting.md#cross-account-patterns) with the ARR and accounts behind each theme, and past workarounds.
 - **Ask and act with the context agent** (Cmd+J / Ctrl+J): cited answers, and drafts that are only saved when you approve them. It runs on [local Ollama by default](docs/self-hosting.md#ai-providers).
 - **Get help on calls** with [Rigour Live](docs/desktop.md): transcription, context cards, quick questions, and closeout drafts to approve.
+- **Draft a closeout from an existing transcript** in the [web app](docs/web-call-closeouts.md), without running Rigour Live.
 - **Work from your coding agent** over [MCP](docs/mcp.md).
 - **Share account or use case status**: select **Export Status** on a detail page to preview, copy, or download a Markdown report.
 
 Slack channels can optionally be [ingested into accounts](docs/self-hosting.md#slack), with emoji reactions that create asks and follow-ups. An ask that links to a Linear issue or GitHub pull request is [marked Done when that work completes](docs/self-hosting.md#linear-and-github).
 
-The account **Context** tab uses [hybrid context search](docs/architecture.md#integration-context) for indexed Slack threads, docs, and deployment topology. The context agent combines indexed text with current CRM records. The command palette searches CRM records, not indexed text.
+The account **Context** tab uses [hybrid context search](docs/architecture.md#integration-context) for indexed Slack threads, docs, deployment topology, and optionally approved call summaries. The context agent combines indexed text with current CRM records. The command palette searches CRM records, not indexed text.
 
 Rigour uses Node.js 24, Next.js (App Router), React, TypeScript, Tailwind CSS, PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector), and Drizzle ORM. The app pairs Rigour’s 01 Loop visual identity with two Old School RuneScape-inspired themes: **Mist Parchment** (Light, the default) and **Night Stone** (Dark). Open the account menu in the sidebar footer to switch themes. Rigour remembers the choice in a browser cookie.
 
@@ -46,7 +47,7 @@ For a local trial, run the open-source app with PostgreSQL on your own machine.
 
 With Git, Node.js 24, npm, and Docker with Compose installed:
 
-**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim the initial owner account. After setup, invite teammates from **Settings → Team**.
 
 ```sh
 git clone https://github.com/fwd-deployed/rigour.git
@@ -61,17 +62,18 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace's sign-in account, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. The app runs on your host. Press `Cmd+J` / `Ctrl+J` for the [context agent](docs/architecture.md#context-agent). AI answers and embeddings use a local [Ollama](docs/local-setup.md#ai-with-ollama) by default, with no API keys. See [local setup](docs/local-setup.md) for a demo walkthrough or [self-hosting](docs/self-hosting.md) for the separate production Compose stack.
+Open [localhost:3000/signup](http://localhost:3000/signup) to create the workspace owner, then use [localhost:3000/login](http://localhost:3000/login) on subsequent visits. The app and worker run on your host. Press `Cmd+J` / `Ctrl+J` for the [context agent](docs/architecture.md#context-agent). AI answers and embeddings use a local [Ollama](docs/local-setup.md#ai-with-ollama) by default, with no API keys. See [local setup](docs/local-setup.md) for a demo walkthrough or [self-hosting](docs/self-hosting.md) for the separate production Compose stack.
 
 ## Documentation
 
 - [Local setup](docs/local-setup.md) — install, run, test, and troubleshoot Rigour.
 - [Rigour Live](docs/desktop.md) — the macOS desktop companion for calls.
 - [Web Call Closeouts](docs/web-call-closeouts.md) — paste or upload a transcript and approve the extracted drafts.
-- [Integrations](docs/integrations.md) — set up the Slack app.
+- [Integrations](docs/integrations.md) — connect Slack, Linear, Google Calendar, and GitHub.
 - [MCP server](docs/mcp.md) — use Rigour from Cursor, Claude Code, and Devin.
 - [Going live](docs/self-hosting.md#going-live) — replace the mocked integrations with real ones.
-- [v2 release checklist](docs/v2-release-checklist.md) — verify core workflows, integrations, and release readiness.
+- [v3 release checklist](docs/v3-release-checklist.md) — verify workspace upgrades, access, integrations, and release readiness.
+- [Extensions](docs/extensions.md) — how hosted distributions plug into the open-source app.
 - [Architecture](docs/architecture.md) — how requests flow and how the data fits together.
 - [Contributing](CONTRIBUTING.md) — how to make changes and open a pull request.
 - [Self-hosting](docs/self-hosting.md) — deploy and operate Rigour in production.
@@ -101,7 +103,7 @@ npx playwright install chromium
 E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
 ```
 
-On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts its own server at `127.0.0.1:3022` and migrates, seeds, and normally drops a randomly named test database. It does not alter the database named by the connection URL.
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts separate self-hosted (`127.0.0.1:3022`) and hosted (`127.0.0.1:3024`) instances, each with a disposable, migrated database. It seeds the self-hosted database and normally drops both databases at shutdown. It does not alter the database named by the connection URL.
 
 The [theme workflow](e2e/theme.spec.ts) checks both theme switches, reload persistence, and the Command Center follow-up dialog at a mobile viewport.
 

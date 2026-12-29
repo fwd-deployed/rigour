@@ -38,7 +38,7 @@ If the format check fails, run `npm run format` and review the diff. CI provisio
 node --env-file=.env node_modules/vitest/vitest.mjs run
 ```
 
-For deployment or release changes, use the [self-hosting guide](docs/self-hosting.md) and [v2 release checklist](docs/v2-release-checklist.md).
+For deployment or release changes, use the [self-hosting guide](docs/self-hosting.md) and [v3 release checklist](docs/v3-release-checklist.md).
 
 ## Database changes
 

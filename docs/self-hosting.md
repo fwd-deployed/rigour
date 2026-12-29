@@ -1,6 +1,6 @@
 # Self-host Rigour
 
-Rigour is an internal, single-workspace CRM. Run it behind HTTPS and a team-only access layer (for example, a VPN or identity-aware proxy). Slack, Linear, and GitHub links do not require integration credentials; [Slack ingestion](#slack) is optional.
+In the default self-hosted mode, Rigour serves one internal workspace. Run it behind HTTPS and a team-only access layer (for example, a VPN or identity-aware proxy). Adding links to Slack, Linear, and GitHub does not require integration credentials; [Slack ingestion](#slack) is optional.
 
 ## Production Docker Compose
 
@@ -30,7 +30,7 @@ Use Docker Engine with Docker Compose v2. Run from a checked-out release. The de
 
    The [production Compose stack](../compose.production.yml) uses `pgvector/pgvector:0.8.1-pg16`. It waits for the TCP `pg_isready` check before running the tools service, which enables the `vector` extension through [migration 0003](../drizzle/0003_pgvector_context_chunks.sql). Compose checks app liveness; verify readiness separately before routing traffic. PostgreSQL is not published to the host. The app is published on loopback only so a host reverse proxy can reach it.
 
-3. Configure a trusted reverse proxy to terminate TLS for `APP_URL` and forward to `http://127.0.0.1:3000` (or `RIGOUR_PORT`). Preserve the original Host and set `X-Forwarded-Proto: https` at the proxy rather than trusting a client-supplied value. Restrict access to the intended team. Do not expose the app port or PostgreSQL publicly. Open `/signup` over the private HTTPS route to create the first user; `/signup` then closes. Use `/login` thereafter.
+3. Configure a trusted reverse proxy to terminate TLS for `APP_URL` and forward to `http://127.0.0.1:3000` (or `RIGOUR_PORT`). Preserve the original Host and set `X-Forwarded-Proto: https` at the proxy rather than trusting a client-supplied value. Restrict access to the intended team. Do not expose the app port or PostgreSQL publicly. Open `/signup` over the private HTTPS route to create the first owner; public signup then closes in self-hosted mode. Sign in at `/login` and invite teammates from **Settings → Team**.
 
 ### Startup guardrails
 
@@ -112,25 +112,25 @@ The flow has been tested against a mock provider only, so verify it with your ow
 
 ## Going live
 
-Calendar, tracker, and indexing integrations start in mock mode or switched off. Set these in `.env.production`, then rerun the app's `up -d` command. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
+Calendar, tracker, and indexing integrations start in mock mode or switched off. Update `.env.production`, then rerun the startup command for both `app` and `worker`. Slack, Linear, GitHub, and Google Calendar have only been tested against mocks built from their documentation, so check each one with a test record first.
 
-If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For Slack, Linear, and Google Calendar OAuth, the user's browser must also be able to reach the OAuth callback after authorization.
+If you enable webhooks, allow only the enabled event paths below through the reverse proxy's team-only access layer. Keep signup, workspace pages, and the rest of the API private. For Slack, Linear, GitHub App, and Google Calendar OAuth, the user's browser must also be able to reach the OAuth callback after authorization.
 
-| Integration     | How it authenticates                              | To go live                                                                                | Inbound from the internet |
-| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
-| Slack           | OAuth (**Add to Slack**) or a pasted bot token    | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                   | `/api/slack/events`       |
-| Linear          | Webhook secret and workspace OAuth                | Follow [Linear setup](integrations.md#linear); set `TRACKER_SYNC_MODE=live` to write back | `/api/linear/webhook`     |
-| GitHub          | Webhook secret, and a token for updates           | Set `GITHUB_WEBHOOK_SECRET`; `TRACKER_SYNC_MODE=live` and `GITHUB_TOKEN` to write back    | `/api/github/webhook`     |
-| Google Calendar | Read-only OAuth with offline refresh              | Follow [Google Calendar OAuth](integrations.md#google-calendar-oauth)                     | none                      |
-| Docs and repos  | `GITHUB_TOKEN` (optional for public repositories) | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                     | none                      |
+| Integration     | How it authenticates                           | To go live                                                                                                                                      | Inbound from the internet |
+| --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Slack           | OAuth (**Add to Slack**) or a pasted bot token | Leave `SLACK_BASE_URL` unset and follow [Slack](#slack)                                                                                         | `/api/slack/events`       |
+| Linear          | Webhook secret and workspace OAuth             | Follow [Linear setup](integrations.md#linear); set `TRACKER_SYNC_MODE=live` to write back                                                       | `/api/linear/webhook`     |
+| GitHub          | GitHub App, or a repository webhook and token  | Follow [GitHub App setup](integrations.md#github) or the [self-hosted fallback](#linear-and-github); set `TRACKER_SYNC_MODE=live` to write back | `/api/github/webhook`     |
+| Google Calendar | Read-only OAuth with offline refresh           | Follow [Google Calendar OAuth](integrations.md#google-calendar-oauth)                                                                           | none                      |
+| Docs and repos  | GitHub App or `GITHUB_TOKEN` for repo access   | Set `CONTEXT_INDEX_MODE=live`; see [indexing](#docs-and-repo-context)                                                                           | none                      |
 
 If you tried Slack against the mock, disconnect that workspace and connect the real one.
 
 Then set up what your team uses:
 
 1. **Local AI:** the Compose stack's [Ollama](#ai-providers) is the default. Wait for its models to download, then run **Index all accounts**.
-2. **Rigour Live:** [build the desktop app](desktop.md) on each Mac and sign in with your `APP_URL`. It cannot complete a browser sign-in at an identity-aware proxy, so give it a route such as a VPN.
-3. **Coding agents:** create a token on **Integrations** and [configure MCP](mcp.md). Clients must be able to reach `/api/mcp`.
+2. **Rigour Live:** [install or build the desktop app](desktop.md) and sign in with your `APP_URL`. Browser sign-in can handle the interactive login, but the app still needs to reach the API directly, including for the code exchange. If your proxy redirects native API requests to a login page, give the app a route it can reach, such as a VPN.
+3. **Coding agents:** as a workspace admin or owner, create a token on **Integrations** and [configure MCP](mcp.md). Clients must be able to reach `/api/mcp`.
 
 ## Back up, restore, and upgrade
 
@@ -173,11 +173,11 @@ For upgrades, stop writes, take a backup, check out the new release, and rerun t
 
 When upgrading from before the Use Cases split, the [rename migration](../drizzle/0004_rename_delivery_to_use_cases.sql) preserves the old delivery records and their references as use cases. The [next migration](../drizzle/0005_infrastructure_deployments.sql) creates a new, initially empty Deployments table for infrastructure. Add infrastructure records separately and link them to the use cases they host; older links to delivery records under `/deployments` should now use `/use-cases`. Rehearse the upgrade using the [v2 release checklist](v2-release-checklist.md).
 
-When upgrading to the v3 workspace schema, apply [migration 0015](../drizzle/0015_workspaces_and_composite_fks.sql) before starting the new app. It places existing tenant data (including API tokens and any saved AI settings) in the **Default** workspace. It makes the earliest user who can sign in an owner and adds the remaining users as members. If all existing users are disabled demo users, it assigns ownership to the earliest one until first-user signup creates an owner who can sign in. No manual data move or token reissue is needed. Allow time for the migration to update existing rows and validate the new constraints before reopening access.
+When upgrading to v3, run all pending migrations before starting the new app and worker. [Migration 0015](../drizzle/0015_workspaces_and_composite_fks.sql) places existing tenant data (including API tokens and any saved AI settings) in the **Default** workspace. It makes the earliest user who can sign in an owner and adds the remaining users as members. If all existing users are disabled demo users, it assigns ownership to the earliest one until first-user signup creates an owner who can sign in. No manual data move or token reissue is needed. Users must sign in again after the upgrade from signed cookies to server-backed sessions. Allow time for migrations to update existing rows and validate constraints before reopening access. Rehearse the upgrade using the [v3 release checklist](v3-release-checklist.md).
 
 ## Slack
 
-Create the Slack app from the [manifest, scopes, and token rotation guide](integrations.md#slack), set `INTEGRATION_ENCRYPTION_KEY` and the Slack credentials, connect the workspace on the **Integrations** page, and map each channel, including Slack Connect channels, to an account.
+Create the Slack app from the [manifest, scopes, and token rotation guide](integrations.md#slack), set up [integration encryption](#security--key-rotation) and the Slack credentials, connect the workspace on the **Integrations** page, and map each channel, including Slack Connect channels, to an account.
 
 React with `:rigour:` to create an Ask or `:rigour_followup:` to create a Follow-up. Add those as custom emoji in Slack, or set `SLACK_ASK_EMOJI` and `SLACK_FOLLOWUP_EMOJI` to other emoji names.
 
@@ -209,14 +209,14 @@ Grouping compares ask titles and descriptions with the [embeddings provider](#ai
 Asks link to a Linear issue or GitHub pull request through their external URL. Set the webhook secrets in `.env`; each endpoint rejects deliveries until its secret is set. Both providers must reach your instance from the internet.
 
 - **Linear:** follow [Linear OAuth and webhook setup](integrations.md#linear).
-- **GitHub:** create a repository or organization webhook with the URL `https://your-host/api/github/webhook`, content type `application/json`, the secret in `GITHUB_WEBHOOK_SECRET`, and only the **Pull requests** event.
+- **GitHub:** follow [GitHub App setup](integrations.md#github). Alternatively, in self-hosted mode, create a repository or organization webhook with the URL `https://your-host/api/github/webhook`, content type `application/json`, the secret in `GITHUB_WEBHOOK_SECRET`, and only the **Pull requests** event.
 
 When a Linear issue moves into a completed state, or a pull request is merged, linked asks on active accounts become Done and get a Milestone activity. Linear completions are limited to the connected Rigour workspace. The activity's author is the Rigour user with the Linear actor's email, otherwise the account's FDE owner. Closing a pull request without merging, canceling an issue, and reopening either one change nothing.
 
 Outbound updates are off by default (`TRACKER_SYNC_MODE="mock"`), which only logs them. With `TRACKER_SYNC_MODE="live"`, changing a linked ask's status in Rigour:
 
 - moves the Linear issue to a matching workflow state, using the workspace's Linear OAuth connection;
-- comments the new status on the GitHub issue or pull request, using `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
+- comments the new status on the GitHub issue or pull request using the workspace's GitHub App installation or, without an app, `GITHUB_TOKEN` (a fine-grained token with write access to issues and pull requests). It never closes or merges anything.
 
 A [GitHub App](integrations.md#github) replaces both the repository webhook and `GITHUB_TOKEN`, and limits writes and indexing to the repositories it is installed on.
 
@@ -242,7 +242,7 @@ An account's **Context** tab indexes, for hybrid search:
 
 **Index now** covers one account; **Index all accounts** on the Integrations page queues indexing for every active one. Set `CONTEXT_INDEX_INTERVAL_MINUTES` on the worker to also index on a schedule (intervals are capped at about 24 days). A source that fails to load keeps its previous copy. Changes to a deployment or use case appear after the next index. Without working embeddings, search is keyword-only.
 
-The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and serves only built-in fixtures. In either mode, indexed text (including deployment topology and compliance notes) and search queries are sent to the [embeddings provider](#ai-providers). Set it to `live` to read the GitHub Contents API and Markdown URLs. `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Every workspace user can add sources, so any repository the token can read can be indexed: use a fine-grained, read-only token limited to the repositories you mean to share. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
+The default `CONTEXT_INDEX_MODE="mock"` fetches no sources over the network and uses fixtures for external sources. In either mode, indexed text (including deployment topology and compliance notes) and search queries are sent to the [embeddings provider](#ai-providers). Set it to `live` to read the GitHub Contents API and Markdown URLs. With a [GitHub App](integrations.md#github), only repositories included in the workspace's installation can be indexed, even if the repository is public. Without an app, `GITHUB_TOKEN` is optional for public repositories (unauthenticated requests are limited to 60 per hour). Members can add sources, so limit that token to repositories you mean to share; use a fine-grained, read-only token if it is only for indexing. Markdown URLs must be public HTTPS addresses; private network addresses are refused. Live mode has not been verified against GitHub.
 
 ## AI providers
 
@@ -259,6 +259,6 @@ To use other Ollama models, set `LLM_MODEL` or `EMBEDDINGS_MODEL` and list them 
 
 Anthropic has no embeddings API, so embeddings stay on their own setting. `OPENAI_BASE_URL` points OpenAI chat and embeddings at a compatible API. `EMBEDDINGS_BASE_URL` overrides it for embeddings and is sent only `EMBEDDINGS_API_KEY`.
 
-The **AI provider** card on the Integrations page overrides providers, models, and keys without a restart. Keys saved there are encrypted with `INTEGRATION_ENCRYPTION_KEY` and never shown again. Every workspace user can change these settings, including choosing a hosted provider, which sends questions and retrieved customer content to it.
+Workspace owners and admins can override providers, models, and keys for their workspace from the **AI provider** card on the Integrations page without restarting. Saved keys use the [integration encryption configuration](#security--key-rotation) and are never shown again. Choosing an external provider sends requests, potentially including customer content, to that provider.
 
-Embeddings of up to 1536 dimensions are supported. Vectors from different models are never compared; after changing the provider, model, or OpenAI-compatible base URL, run **Index all accounts** to re-embed. This includes upgrading an install that already uses `EMBEDDINGS_BASE_URL`. Archived accounts are not re-embedded.
+Embeddings of up to 1536 dimensions are supported. Vectors from different models are never compared. Saving settings that change the active embedding model in the UI triggers a background re-embed of stale chunks. After changing the provider, model, or OpenAI-compatible base URL through environment variables, run **Index all accounts**. Do the same after upgrading an install that already uses `EMBEDDINGS_BASE_URL`. Archived accounts are not re-embedded.

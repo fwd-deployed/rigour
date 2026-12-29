@@ -1,5 +1,7 @@
 # Rigour v2 release checklist
 
+For current releases, use the [v3 release checklist](v3-release-checklist.md).
+
 Run the [repository checks](../CONTRIBUTING.md#checks-before-opening-a-pr) and use an isolated instance for release smoke tests.
 
 ## Data, access, and operations

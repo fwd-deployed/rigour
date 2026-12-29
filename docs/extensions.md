@@ -10,16 +10,16 @@ Core owns the CRM, self-hosted mode, MCP, bring-your-own-key and local AI, and t
 
 The types are in [`types.ts`](../src/lib/extensions/types.ts) and the defaults in [`defaults.ts`](../src/lib/extensions/defaults.ts).
 
-| Key            | Interface               | Open-source default                                                                   |
-| -------------- | ----------------------- | ------------------------------------------------------------------------------------- |
-| `entitlements` | `EntitlementsProvider`  | Every feature is enabled; seats and integrations are unlimited.                       |
-| `auth`         | `AuthExtensionProvider` | No SSO and no email verification.                                                     |
-| `ai`           | `AiProviderExtension`   | Leaves the AI configuration unchanged, with no caps or metering.                      |
-| `oauth`        | `OAuthConfigProvider`   | Reads Slack, GitHub App, and Google Sign-In credentials and webhook secrets from env. |
-| `audit`        | `AuditSink`             | Writes one JSON line per event to stdout.                                             |
-| `settingsNav`  | `SettingsNavExtension`  | Lists the Integrations page.                                                          |
+| Key            | Interface               | Open-source default                                                                                                                       |
+| -------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `entitlements` | `EntitlementsProvider`  | Every feature is enabled; seats and integrations are unlimited.                                                                           |
+| `auth`         | `AuthExtensionProvider` | No SSO; the hook does not require email verification. Core hosted signup still does.                                                      |
+| `ai`           | `AiProviderExtension`   | Leaves the AI configuration unchanged, with no caps or metering.                                                                          |
+| `oauth`        | `OAuthConfigProvider`   | Reads Slack, Linear, GitHub App, Google Sign-In, and Google Calendar app credentials and applicable webhook secrets from the environment. |
+| `audit`        | `AuditSink`             | Writes one JSON line per event to stdout and appends workspace-scoped events to `audit_logs` when a database is configured.               |
+| `settingsNav`  | `SettingsNavExtension`  | Returns Integrations, Team, and Audit.                                                                                                    |
 
-Registering an extension only affects features that read its hook; Slack and GitHub read their app credentials through `oauth`.
+Registering an extension only affects features that call its hook. For example, team invitations check the seat limit, while hosted signup's email verification is enforced by core, independently of the `auth` hook.
 
 ## Writing a module
 
@@ -43,7 +43,7 @@ Set `RIGOUR_EXTENSIONS_MODULE` to a package name, or to a file path that is abso
 RIGOUR_EXTENSIONS_MODULE=@rigour/cloud
 ```
 
-[`instrumentation.ts`](../src/instrumentation.ts) imports it once when the server starts. Node.js loads it directly, outside the Next.js build, so it must be runnable JavaScript and cannot use the `@/` import alias. A module that cannot be imported or lacks `registerCloudExtensions` stops the server from starting normally rather than falling back to the defaults.
+The [web server](../src/instrumentation.ts) and [worker](../src/worker-cli.ts) each load it at startup. Configure both processes with the same module. Node.js loads it directly, outside the Next.js bundle, so it must be runnable JavaScript and cannot use the `@/` import alias. A module that cannot be imported or lacks `registerCloudExtensions` stops the process from starting normally rather than falling back to the defaults.
 
 ## Reading an extension
 

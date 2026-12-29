@@ -51,7 +51,7 @@ Migrations apply the checked-in SQL, including [migration 0003](../drizzle/0003_
 
 ## 4. Start and verify the app
 
-**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim its only sign-in account.
+**Keep a fresh instance private** (for example, accessible only from localhost) until you finish setup at `/signup`. Anyone who can reach it before then can claim the initial owner account. Invite additional users from **Settings → Team**.
 
 ```sh
 npm run dev
