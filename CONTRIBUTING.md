@@ -32,7 +32,7 @@ npx playwright install --with-deps chromium
 npm run test:e2e
 ```
 
-If the format check fails, run `npm run format` and review the diff. CI provisions PostgreSQL 16 with pgvector for the integration and end-to-end tests. See the [local Playwright instructions](README.md#end-to-end-tests) to run the workflows before opening a PR. If your change affects the schema, migrations, seed, or integration context, run the [local database integration suite](docs/local-setup.md#checks-and-tests) with a local role that can create databases and enable the `vector` extension:
+If the format check fails, run `npm run format` and review the diff. CI provisions PostgreSQL 16 with pgvector for the integration and end-to-end tests. See the [local Playwright instructions](docs/local-setup.md#end-to-end-tests) to run the workflows before opening a PR. If your change affects the schema, migrations, seed, or integration context, run the [local database integration suite](docs/local-setup.md#checks-and-tests) with a local role that can create databases and enable the `vector` extension:
 
 ```sh
 node --env-file=.env node_modules/vitest/vitest.mjs run

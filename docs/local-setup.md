@@ -166,9 +166,22 @@ node --env-file=.env node_modules/vitest/vitest.mjs run
 
 Use a local role with permission to create databases and enable `vector` within them (the default Compose role can do both). The integration suites connect using `DATABASE_URL` and create disposable databases to test migrations, seeding, and integration context behavior, then drop them. They do not apply migrations or fixtures to the database named in the URL.
 
-CI also runs the Playwright workflows against the production build and a disposable PostgreSQL database. See the [local Playwright instructions](../README.md#end-to-end-tests). To run only the [theme workflow](../e2e/theme.spec.ts) and its signup prerequisite, use the same setup and `E2E_DATABASE_URL`, but run `npm run test:e2e -- e2e/theme.spec.ts`.
-
 The desktop app has [its own checks](desktop.md#tests).
+
+### End-to-end tests
+
+Run the same Playwright workflows as CI against a production build with pgvector installed on PostgreSQL and a local role that can create databases and enable the `vector` extension:
+
+```sh
+docker compose up -d --wait postgres
+npm run build
+npx playwright install chromium
+E2E_DATABASE_URL=postgresql://rigour:rigour@127.0.0.1:5432/rigour npm run test:e2e
+```
+
+On Linux, use `npx playwright install --with-deps chromium` if system dependencies are missing. The suite starts separate self-hosted (`127.0.0.1:3022`) and hosted (`127.0.0.1:3024`) instances, each with a disposable, migrated database. It seeds the self-hosted database and normally drops both databases at shutdown. It does not alter the database named by the connection URL.
+
+To run only the [theme workflow](../e2e/theme.spec.ts) and its signup prerequisite, use the same setup and `E2E_DATABASE_URL`, but run `npm run test:e2e -- e2e/theme.spec.ts`.
 
 ## Stop or reset PostgreSQL
 
